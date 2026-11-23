@@ -1,0 +1,53 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+publish/
+
+# Package restore
+packages/
+*.nupkg
+*.snupkg
+.nuget/
+
+# IDE / user state
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userprefs
+*.vssscc
+*.vspscc
+*.DotSettings.user
+
+# Secrets & local settings — never commit real values
+appsettings.*.local.json
+appsettings.Development.json
+*.secrets.json
+.env
+.env.*
+keys.txt
+*.pfx
+*.snk
+
+# Customer data, dumps, uploads
+DataUpload/
+uploads/
+*.sql
+*.bak
+*.mdf
+*.ldf
+*.msg
+
+# Archives & large binaries
+*.rar
+*.zip
+*.7z
+*.exe
+
+# OS
+Thumbs.db
+.DS_Store
