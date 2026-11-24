@@ -26,8 +26,23 @@ controllers, services, mappers and query builders.
 
 **Phase 2 done**: claims-based permissions (deny by default, 401/403, host role) and multi-tenancy
 (tenant pages, shared pages, shared + tenant rows, tenant switching, forged-tenant protection) with a
-cross-tenant leak suite. 127 engine tests.
-Next is phase 2b: events and behaviors. The design and roadmap are in [docs/design.md](docs/design.md).
+cross-tenant leak suite.
+
+**Phase 2b done**: events and behaviors. Page rules go in `CrudPageEvents<TModel>` (override only what
+you need). Cross-page, custom and domain events use `ICrudEventHandler<T>`, after commit or inside the
+transaction. Behaviors wrap whole operations. 147 engine tests.
+Next is phase 3: lookups, master-detail, row actions. The design and roadmap are in [docs/design.md](docs/design.md).
+
+```csharp
+public class CityEvents : CrudPageEvents<CityModel>
+{
+    protected override Task OnDeletingAsync(Deleting<CityModel> e, CancellationToken ct)
+    {
+        if (e.Model.IsCapital) e.Cancel("Capital cities can't be deleted.");   // → 409
+        return Task.CompletedTask;
+    }
+}
+```
 
 ```csharp
 builder.Services

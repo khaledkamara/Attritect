@@ -18,6 +18,7 @@ public sealed class EngineFixture : IAsyncDisposable
 
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddEventLog();
         services.AddDbContext<TestDb>(o => o.UseSqlite(_connection));
         services.AddCrudEngine(o =>
                 {

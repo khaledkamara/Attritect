@@ -25,6 +25,12 @@ public class CrudEngineOptions
     /// </summary>
     public virtual bool CaseInsensitiveText { get; set; }
 
+    /// <summary>
+    /// When an after-commit event handler fails, return the error to the caller instead of logging it.
+    /// Default false: the data is already saved, so the caller gets success and the failure is logged.
+    /// </summary>
+    public virtual bool ThrowOnAfterCommitFailure { get; set; }
+
     /// <summary>The tenant id type when multi-tenancy is on (<see cref="UseMultiTenancy{TKey}"/>), else null.</summary>
     public virtual Type? TenantKeyType { get; private set; }
 

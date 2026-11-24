@@ -1,6 +1,9 @@
+using System.Collections;
 using System.ComponentModel.DataAnnotations;
+using System.Reflection;
 using System.Text.Json;
 using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Events;
 using ArchitectureEngine.Core.Mapping;
 using ArchitectureEngine.Core.Metadata;
 using ArchitectureEngine.Core.Query;
@@ -39,7 +42,8 @@ public class CrudServiceContext<TModel, TEntity>(
     ICrudStore store,
     CrudQueryBuilder<TModel, TEntity> query,
     PageMapper<TModel, TEntity> mapper,
-    IEnumerable<ICrudHooks<TModel>> hooks,
+    IEnumerable<ICrudBehavior<TModel>> behaviors,
+    CrudEventPublisher events,
     ValueParser parser,
     ITenantContext tenant,
     IServiceProvider services)
@@ -58,8 +62,12 @@ public class CrudServiceContext<TModel, TEntity>(
     /// <summary>Mapping.</summary>
     public virtual PageMapper<TModel, TEntity> Mapper { get; } = mapper;
 
-    /// <summary>Registered hooks for this page.</summary>
-    public virtual IReadOnlyList<ICrudHooks<TModel>> Hooks { get; } = hooks?.ToList() ?? [];
+    /// <summary>Behaviors wrapping each operation, outermost first.</summary>
+    public virtual IReadOnlyList<ICrudBehavior<TModel>> Behaviors { get; } =
+        (behaviors ?? []).OrderBy(b => b.Order).ThenBy(b => b.GetType().FullName, StringComparer.Ordinal).ToList();
+
+    /// <summary>Event publishing.</summary>
+    public virtual CrudEventPublisher Events { get; } = events;
 
     /// <summary>Text-to-value parsing.</summary>
     public virtual ValueParser Parser { get; } = parser;
@@ -67,12 +75,13 @@ public class CrudServiceContext<TModel, TEntity>(
     /// <summary>The caller's tenant.</summary>
     public virtual ITenantContext Tenant { get; } = tenant;
 
-    /// <summary>The request's service provider (used by validation attributes).</summary>
+    /// <summary>The request's service provider (validation attributes, events).</summary>
     public virtual IServiceProvider Services { get; } = services;
 }
 
 /// <summary>
-/// Default use-case pipeline for a page. Every step is virtual: subclass and override only the step
+/// Default use-case pipeline for a page. Each public operation runs the behaviors, then its <c>...CoreAsync</c>
+/// step, which publishes events around the work. Every step is virtual: subclass and override only the step
 /// you need. Subclasses are discovered automatically (no registration).
 /// </summary>
 /// <typeparam name="TModel">Page model.</typeparam>
@@ -87,29 +96,71 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>The page.</summary>
     protected virtual PageMetadata PageMetadata => Context.Page;
 
-    // ---------------------------------------------------------------- queries
+    // ================================================================ public operations (behaviors → core)
 
     /// <inheritdoc />
-    public virtual async Task<PagedResult<TModel>> ListAsync(PageQuery query, CancellationToken cancellationToken = default)
+    public virtual Task<PagedResult<TModel>> ListAsync(PageQuery query, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(query);
-        var (page, size) = Context.Query.NormalizePaging(query.Page, query.Size);
-        var filtered = BuildListQuery(query);
+        Func<PageQuery, CancellationToken, Task<PagedResult<TModel>>> next = ListCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (q, ct) => behavior.ListAsync(q, inner, ct);
+        }
 
-        var total = await Context.Store.CountAsync(filtered, cancellationToken).ConfigureAwait(false);
-        var items = await Context.Store.ToListAsync(Context.Query.ApplyPaging(Project(filtered), page, size), cancellationToken)
-            .ConfigureAwait(false);
-
-        return new PagedResult<TModel>(items, total, page, size);
+        return next(query, cancellationToken);
     }
 
     /// <inheritdoc />
-    public virtual async Task<TModel> GetAsync(object id, CancellationToken cancellationToken = default)
+    public virtual Task<TModel> GetAsync(object id, CancellationToken cancellationToken = default)
     {
-        var key = Context.Query.ParseKey(id);
-        var query = Project(Context.Query.ApplyFixedFilters(BaseQuery()).Where(Context.Query.KeyEquals(key)));
-        return await Context.Store.FirstOrDefaultAsync(query, cancellationToken).ConfigureAwait(false)
-            ?? throw NotFound(id);
+        Func<object, CancellationToken, Task<TModel>> next = GetCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (i, ct) => behavior.GetAsync(i, inner, ct);
+        }
+
+        return next(id, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public virtual Task<TModel> CreateAsync(TModel model, CancellationToken cancellationToken = default)
+    {
+        Func<TModel, CancellationToken, Task<TModel>> next = CreateCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (m, ct) => behavior.CreateAsync(m, inner, ct);
+        }
+
+        return next(model, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public virtual Task<TModel> UpdateAsync(object id, TModel model, CancellationToken cancellationToken = default)
+    {
+        Func<object, TModel, CancellationToken, Task<TModel>> next = UpdateCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (i, m, ct) => behavior.UpdateAsync(i, m, inner, ct);
+        }
+
+        return next(id, model, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public virtual Task DeleteAsync(object id, CancellationToken cancellationToken = default)
+    {
+        Func<object, CancellationToken, Task> next = DeleteCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (i, ct) => behavior.DeleteAsync(i, inner, ct);
+        }
+
+        return next(id, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -124,6 +175,217 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
     }
 
+    // ================================================================ core steps
+
+    /// <summary>List: <c>Listing</c> → query (+ handler filters) → <c>Listed</c>.</summary>
+    protected virtual async Task<PagedResult<TModel>> ListCoreAsync(PageQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var listing = new Listing<TModel>(PageMetadata.Id, query, Context.Services);
+        await PublishBeforeAsync(listing, cancellationToken).ConfigureAwait(false);
+        ThrowIfStopped(listing, cancelMeansForbidden: true);
+        query = listing.Query;
+
+        var (page, size) = Context.Query.NormalizePaging(query.Page, query.Size);
+        var projected = Project(BuildListQuery(query));
+        foreach (var filter in listing.Filters)
+            projected = projected.Where(filter);
+
+        var total = await Context.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
+        var items = await Context.Store.ToListAsync(Context.Query.ApplyPaging(projected, page, size), cancellationToken)
+            .ConfigureAwait(false);
+        var result = new PagedResult<TModel>(items, total, page, size);
+
+        await PublishAfterReadAsync(new Listed<TModel>(PageMetadata.Id, query, result, Context.Services), cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Get: <c>Viewing</c> → load → <c>Viewed</c>.</summary>
+    protected virtual async Task<TModel> GetCoreAsync(object id, CancellationToken cancellationToken)
+    {
+        var key = Context.Query.ParseKey(id);
+        var viewing = new Viewing<TModel>(PageMetadata.Id, key, Context.Services);
+        await PublishBeforeAsync(viewing, cancellationToken).ConfigureAwait(false);
+        ThrowIfStopped(viewing, cancelMeansForbidden: true);
+
+        var model = await LoadModelAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+        await PublishAfterReadAsync(new Viewed<TModel>(PageMetadata.Id, key, model, Context.Services), cancellationToken).ConfigureAwait(false);
+        return model;
+    }
+
+    /// <summary>Create: validate (+ <c>Validating</c>) → <c>Creating</c> → map → stamp → save → <c>Created</c>.</summary>
+    protected virtual async Task<TModel> CreateCoreAsync(TModel model, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        EnsureCanWrite();
+        await ValidateAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
+
+        var creating = new Creating<TModel>(PageMetadata.Id, model, Context.Services);
+        await PublishBeforeAsync(creating, cancellationToken).ConfigureAwait(false);
+        ThrowIfStopped(creating);
+
+        var entity = CreateEntity();
+        await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        var domainEvents = TakeDomainEvents(entity);
+
+        return await CommitAsync(
+            async ct =>
+            {
+                await PersistAsync(entity, isNew: true, ct).ConfigureAwait(false);
+                return await MapToModelAsync(entity, ct).ConfigureAwait(false);
+            },
+            saved => new Created<TModel>(PageMetadata.Id, Context.Mapper.GetEntityKey(entity), saved, Context.Services),
+            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Update: load → validate (+ <c>Validating</c>) → <c>Updating</c> → map → stamp → save → <c>Updated</c>.</summary>
+    protected virtual async Task<TModel> UpdateCoreAsync(object id, TModel model, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        EnsureCanWrite();
+        var key = Context.Query.ParseKey(id);
+        var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+        await ValidateAsync(model, key, cancellationToken).ConfigureAwait(false);
+
+        if (Context.Events.HasHandlers(typeof(Updating<TModel>)))
+        {
+            var original = await LoadModelAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+            var updating = new Updating<TModel>(PageMetadata.Id, key, model, original, Context.Services);
+            await PublishBeforeAsync(updating, cancellationToken).ConfigureAwait(false);
+            ThrowIfStopped(updating);
+        }
+
+        await MapToEntityAsync(model, entity, isNew: false, cancellationToken).ConfigureAwait(false);
+        await StampAsync(entity, isNew: false, cancellationToken).ConfigureAwait(false);
+        var domainEvents = TakeDomainEvents(entity);
+
+        return await CommitAsync(
+            async ct =>
+            {
+                await PersistAsync(entity, isNew: false, ct).ConfigureAwait(false);
+                return await MapToModelAsync(entity, ct).ConfigureAwait(false);
+            },
+            saved => new Updated<TModel>(PageMetadata.Id, key, saved, Context.Services),
+            typeof(Updated<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Delete: load → <c>Deleting</c> (can veto) → remove → <c>Deleted</c>.</summary>
+    protected virtual async Task DeleteCoreAsync(object id, CancellationToken cancellationToken)
+    {
+        EnsureCanWrite();
+        var key = Context.Query.ParseKey(id);
+        var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+
+        TModel? model = null;
+        if (Context.Events.HasHandlers(typeof(Deleting<TModel>)) || Context.Events.HasHandlers(typeof(Deleted<TModel>)))
+            model = await LoadModelAsync(key, cancellationToken).ConfigureAwait(false);
+
+        var deleting = new Deleting<TModel>(PageMetadata.Id, key, model!, Context.Services);
+        await PublishBeforeAsync(deleting, cancellationToken).ConfigureAwait(false);
+        ThrowIfStopped(deleting);
+
+        await CommitAsync(
+            async ct =>
+            {
+                await RemoveAsync(entity, ct).ConfigureAwait(false);
+                return true;
+            },
+            _ => new Deleted<TModel>(PageMetadata.Id, key, model!, Context.Services),
+            typeof(Deleted<TModel>), [], cancellationToken).ConfigureAwait(false);
+    }
+
+    // ================================================================ commit & events
+
+    /// <summary>
+    /// Runs a write and its after-event. If any handler of the after-event (or of a domain event) asked for
+    /// <see cref="EventPhase.InTransaction"/>, the write and those handlers share a transaction, so a handler
+    /// failure rolls the write back. After-commit handlers run last; their failures are logged.
+    /// </summary>
+    protected virtual async Task<TResult> CommitAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> write, Func<TResult, object> afterEvent, Type afterEventType,
+        IReadOnlyList<object> domainEvents, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        ArgumentNullException.ThrowIfNull(afterEvent);
+        ArgumentNullException.ThrowIfNull(domainEvents);
+
+        var events = Context.Events;
+        var needsTransaction = events.HasHandlers(afterEventType, EventPhase.InTransaction)
+                               || domainEvents.Any(d => events.HasHandlers(d.GetType(), EventPhase.InTransaction));
+        TResult result;
+        object after;
+
+        if (needsTransaction)
+        {
+            var transaction = await Context.Store.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await using (transaction.ConfigureAwait(false))
+            {
+                result = await write(cancellationToken).ConfigureAwait(false);
+                after = afterEvent(result);
+                await events.PublishAsync(after, EventPhase.InTransaction, tolerateFailures: false, cancellationToken).ConfigureAwait(false);
+                foreach (var domainEvent in domainEvents)
+                    await events.PublishAsync(domainEvent, EventPhase.InTransaction, tolerateFailures: false, cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            result = await write(cancellationToken).ConfigureAwait(false);
+            after = afterEvent(result);
+        }
+
+        await events.PublishAsync(after, EventPhase.AfterCommit, tolerateFailures: true, cancellationToken).ConfigureAwait(false);
+        foreach (var domainEvent in domainEvents)
+            await events.PublishAsync(domainEvent, EventPhase.AfterCommit, tolerateFailures: true, cancellationToken).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Runs a before-event's handlers (failures propagate).</summary>
+    protected virtual Task PublishBeforeAsync(object e, CancellationToken cancellationToken) =>
+        Context.Events.PublishAsync(e, phase: null, tolerateFailures: false, cancellationToken);
+
+    /// <summary>Runs a read after-event's handlers (Listed, Viewed); failures are logged.</summary>
+    protected virtual Task PublishAfterReadAsync(object e, CancellationToken cancellationToken) =>
+        Context.Events.PublishAsync(e, phase: null, tolerateFailures: true, cancellationToken);
+
+    /// <summary>Turns handler errors (400) or a cancel (409, or 403 for reads) into exceptions.</summary>
+    protected virtual void ThrowIfStopped(BeforePageEvent<TModel> e, bool cancelMeansForbidden = false)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (e.Errors.Count > 0)
+            throw new CrudValidationException(e.Errors);
+        if (e.IsCanceled)
+        {
+            var reason = e.CancelReason ?? "The operation was canceled.";
+            throw cancelMeansForbidden ? new CrudForbiddenException(reason) : new CrudConflictException(reason);
+        }
+    }
+
+    /// <summary>
+    /// Collects and clears the entity's domain events, by convention: a public <c>DomainEvents</c> collection,
+    /// cleared with a public <c>ClearDomainEvents()</c> method if present, otherwise by clearing the list.
+    /// The Domain needs no engine reference. They're dispatched after the save (or inside its transaction).
+    /// </summary>
+    protected virtual IReadOnlyList<object> TakeDomainEvents(TEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var property = typeof(TEntity).GetProperty("DomainEvents", BindingFlags.Public | BindingFlags.Instance);
+        if (property?.GetValue(entity) is not IEnumerable source)
+            return [];
+
+        var events = source.Cast<object>().Where(e => e is not null).ToList();
+        if (events.Count == 0)
+            return events;
+
+        var clear = typeof(TEntity).GetMethod("ClearDomainEvents", BindingFlags.Public | BindingFlags.Instance, Type.EmptyTypes);
+        if (clear is not null) clear.Invoke(entity, null);
+        else if (source is IList { IsReadOnly: false } list) list.Clear();
+        return events;
+    }
+
+    // ================================================================ steps
+
     /// <summary>The base query for this page: no tracking, limited to rows the caller may read. Override to add includes or scoping.</summary>
     protected virtual IQueryable<TEntity> BaseQuery() =>
         Context.Query.ApplyTenantScope(Context.Store.Query<TEntity>(), Context.Tenant, forWrite: false);
@@ -134,59 +396,9 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>Projects entities to page models in SQL.</summary>
     protected virtual IQueryable<TModel> Project(IQueryable<TEntity> query) => query.Select(Context.Mapper.Projection);
 
-    // ---------------------------------------------------------------- commands
-
-    /// <inheritdoc />
-    public virtual async Task<TModel> CreateAsync(TModel model, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-        EnsureCanWrite();
-        await ValidateAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
-        await OnBeforeSaveAsync(model, isNew: true, cancellationToken).ConfigureAwait(false);
-
-        var entity = CreateEntity();
-        await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
-        await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
-        await PersistAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
-
-        var saved = await MapToModelAsync(entity, cancellationToken).ConfigureAwait(false);
-        await OnAfterSaveAsync(saved, isNew: true, cancellationToken).ConfigureAwait(false);
-        return saved;
-    }
-
-    /// <inheritdoc />
-    public virtual async Task<TModel> UpdateAsync(object id, TModel model, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-        EnsureCanWrite();
-        var key = Context.Query.ParseKey(id);
-        var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
-
-        await ValidateAsync(model, key, cancellationToken).ConfigureAwait(false);
-        await OnBeforeSaveAsync(model, isNew: false, cancellationToken).ConfigureAwait(false);
-
-        await MapToEntityAsync(model, entity, isNew: false, cancellationToken).ConfigureAwait(false);
-        await StampAsync(entity, isNew: false, cancellationToken).ConfigureAwait(false);
-        await PersistAsync(entity, isNew: false, cancellationToken).ConfigureAwait(false);
-
-        var saved = await MapToModelAsync(entity, cancellationToken).ConfigureAwait(false);
-        await OnAfterSaveAsync(saved, isNew: false, cancellationToken).ConfigureAwait(false);
-        return saved;
-    }
-
-    /// <inheritdoc />
-    public virtual async Task DeleteAsync(object id, CancellationToken cancellationToken = default)
-    {
-        EnsureCanWrite();
-        var key = Context.Query.ParseKey(id);
-        var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
-
-        await OnBeforeDeleteAsync(key, cancellationToken).ConfigureAwait(false);
-        await RemoveAsync(entity, cancellationToken).ConfigureAwait(false);
-        await OnAfterDeleteAsync(key, cancellationToken).ConfigureAwait(false);
-    }
-
-    // ---------------------------------------------------------------- steps
+    /// <summary>Loads one row as a page model (no events), or null.</summary>
+    protected virtual Task<TModel?> LoadModelAsync(object key, CancellationToken cancellationToken) =>
+        Context.Store.FirstOrDefaultAsync(Project(Context.Query.ApplyFixedFilters(BaseQuery()).Where(Context.Query.KeyEquals(key))), cancellationToken);
 
     /// <summary>
     /// Loads a tracked entity by key, limited to rows the caller may change (tenant scope, fixed filters).
@@ -207,8 +419,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <summary>
-    /// Validates the model: DataAnnotations on every property, then <c>[Unique]</c> checks.
-    /// Throws <see cref="CrudValidationException"/> with all errors.
+    /// Validates the model: DataAnnotations on every property, <c>[Unique]</c> checks, then <c>Validating</c>
+    /// handlers. Throws <see cref="CrudValidationException"/> with all errors.
     /// </summary>
     protected virtual async Task ValidateAsync(TModel model, object? existingKey, CancellationToken cancellationToken)
     {
@@ -238,8 +450,15 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
                 Add(property.JsonName, $"{property.Label} '{value}' is already used.");
         }
 
+        var validating = new Validating<TModel>(PageMetadata.Id, existingKey, model, Context.Services);
+        await PublishBeforeAsync(validating, cancellationToken).ConfigureAwait(false);
+        foreach (var (field, messages) in validating.Errors)
+            foreach (var message in messages)
+                Add(field, message);
+
         if (errors.Count > 0)
             throw new CrudValidationException(errors.ToDictionary(e => e.Key, e => e.Value.ToArray()));
+        ThrowIfStopped(validating);
     }
 
     /// <summary>True when another row (not <paramref name="excludeKey"/>) has this value.</summary>
@@ -258,34 +477,6 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         ArgumentNullException.ThrowIfNull(property);
         return Context.Parser.Parse(value, property.EntityType!, property.JsonName);
-    }
-
-    /// <summary>Runs <see cref="ICrudHooks{TModel}.BeforeSaveAsync"/> on every hook.</summary>
-    protected virtual async Task OnBeforeSaveAsync(TModel model, bool isNew, CancellationToken cancellationToken)
-    {
-        foreach (var hook in Context.Hooks)
-            await hook.BeforeSaveAsync(model, isNew, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>Runs <see cref="ICrudHooks{TModel}.AfterSaveAsync"/> on every hook.</summary>
-    protected virtual async Task OnAfterSaveAsync(TModel model, bool isNew, CancellationToken cancellationToken)
-    {
-        foreach (var hook in Context.Hooks)
-            await hook.AfterSaveAsync(model, isNew, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>Runs <see cref="ICrudHooks{TModel}.BeforeDeleteAsync"/> on every hook.</summary>
-    protected virtual async Task OnBeforeDeleteAsync(object key, CancellationToken cancellationToken)
-    {
-        foreach (var hook in Context.Hooks)
-            await hook.BeforeDeleteAsync(key, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>Runs <see cref="ICrudHooks{TModel}.AfterDeleteAsync"/> on every hook.</summary>
-    protected virtual async Task OnAfterDeleteAsync(object key, CancellationToken cancellationToken)
-    {
-        foreach (var hook in Context.Hooks)
-            await hook.AfterDeleteAsync(key, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Creates a new entity.</summary>
@@ -330,9 +521,12 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return Context.Store.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Reloads the saved row through the projection, so computed values are current.</summary>
-    protected virtual Task<TModel> MapToModelAsync(TEntity entity, CancellationToken cancellationToken) =>
-        GetAsync(Context.Mapper.GetEntityKey(entity), cancellationToken);
+    /// <summary>Reloads the saved row through the projection, so computed values are current (no events).</summary>
+    protected virtual async Task<TModel> MapToModelAsync(TEntity entity, CancellationToken cancellationToken)
+    {
+        var key = Context.Mapper.GetEntityKey(entity);
+        return await LoadModelAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(key);
+    }
 
     /// <summary>Creates the not-found error.</summary>
     protected virtual CrudNotFoundException NotFound(object id) => new(PageMetadata.Id, id);

@@ -10,7 +10,7 @@ namespace ArchitectureEngine.Architecture.Tests;
 /// </summary>
 public partial class OverrideRuleTests
 {
-    [GeneratedRegex("(Controller|Service|Builder|Mapper|Store|Provider|Filter|Registry|Parser|Convention|Options|Context)$")]
+    [GeneratedRegex("(Controller|Service|Builder|Mapper|Store|Provider|Filter|Registry|Parser|Convention|Options|Context|Publisher|Catalog|Transaction|Events)$")]
     private static partial Regex ExtensionClassName();
 
     public static TheoryData<string> ExtensionClasses()

@@ -32,4 +32,17 @@ public interface ICrudStore
 
     /// <summary>Executes an existence check.</summary>
     Task<bool> AnyAsync<T>(IQueryable<T> query, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts a transaction for one save (used when an event handler runs inside the transaction). If a
+    /// transaction is already active (e.g. opened by the app), returns one that commits nothing.
+    /// </summary>
+    Task<ICrudTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>A transaction started by <see cref="ICrudStore.BeginTransactionAsync"/>. Disposing without commit rolls back.</summary>
+public interface ICrudTransaction : IAsyncDisposable
+{
+    /// <summary>Commits.</summary>
+    Task CommitAsync(CancellationToken cancellationToken);
 }

@@ -280,10 +280,9 @@ Delete: authorize → load (tenant-filtered) → hooks.BeforeDelete (can veto)
 
 - Every page gets a default `CrudService<TModel, TEntity>`. To change one step, subclass it and
   override only that method (§7.1).
-- `ICrudHooks<TModel>` (phase 1): `BeforeSave`, `AfterSave`, `BeforeDelete`, `AfterDelete`, registered in DI.
-  Phase 2b replaces this with the events model below, keeping the same simplicity.
+- Page rules live in `CrudPageEvents<TModel>` classes (§7.0). `ICrudHooks<TModel>` from phase 1 was removed in phase 2b.
 
-### 7.0 Events, behaviors and the two extension modes (phase 2b, decided)
+### 7.0 Events, behaviors and the two extension modes (implemented in phase 2b)
 
 **Two modes, each team picks one** (an architecture test can enforce it):
 - **Strict:** Application references only `Abstractions` and customizes through events and behaviors.
@@ -328,6 +327,19 @@ everything else.
 
 **What Strict mode can't do:** change entity-level steps (how fields are copied onto the entity, stamping,
 query internals). Those need Pragmatic inheritance, or the domain adapter (postponed).
+
+**As implemented:**
+- Event classes, handler interfaces, `CrudPageEvents<TModel>` and `ICrudBehavior<TModel>` live in
+  `Abstractions`. The publisher (`CrudEventPublisher`) and cache (`CrudEventCatalog`) are in `Core`, and every
+  method on them is virtual.
+- Discovery: any `ICrudEventHandler<T>` or `ICrudBehavior<TModel>` in the scanned assemblies is registered.
+  Generic behaviors (`X<TModel>`) apply to every page. For `CrudPageEvents` subclasses, only the
+  overridden `On...Async` methods are registered, so an event nobody overrides is never even dispatched.
+- `ICrudEventHandlerSettings` (optional) gives a handler `Order` and `Phase`.
+- In-transaction handlers: the engine opens a transaction through `ICrudStore.BeginTransactionAsync`, or
+  joins the app's own transaction if one is already open.
+- Errors: `AddError` → 400, `Cancel` → 409 (403 for `Listing`/`Viewing`). An after-commit failure is logged
+  unless `o.ThrowOnAfterCommitFailure = true`.
 - **Errors are never swallowed.** Validation returns 400 with field errors (ProblemDetails), a missing
   row (or another tenant's row) returns 404, a concurrency conflict returns 409, and an FK-blocked
   delete returns 409 with a readable message. Everything else is logged and returns 500.
@@ -798,7 +810,7 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **0. Skeleton** ✅ done | Engine solution, `Directory.Build.props` (`EngineName`), central packages, `build.ps1` (build → test → pack to local feed), CI, rename script. In the examples repo: the Clean Architecture example's four layers + architecture tests, referencing the packed packages. | CI green; the main example restores and builds from the local feed |
 | **1. Core + EF + API** ✅ done | Attributes, metadata, SQL query engine, projection, CRUD service, HTTP API, schema endpoint, ProblemDetails, OpenAPI | `Nationality`, `City` pages over HTTP, every query verified as SQL |
 | **2. Security + tenancy** ✅ done | Claims permissions (deny by default, 401/403), host role, tenant resolution with switching, engine-enforced scoping (tenant, shared, shared + tenant rows), stamping, per-tenant unique, exception mapping, cross-tenant leak suite | Leak suite green (and fails when the filter is disabled) |
-| **2b. Events & behaviors** | `CrudPageEvents<TModel>` (replaces hooks), `ICrudEventHandler<T>`, custom + domain events, transaction phase per handler, `ICrudBehavior<TModel>`, Strict/Pragmatic architecture tests | The example's capital-city rule moves from a controller override to a `CityEvents` class; a cross-page audit handler logs every create |
+| **2b. Events & behaviors** ✅ done | `CrudPageEvents<TModel>` (replaces hooks), `ICrudEventHandler<T>`, custom + domain events, transaction phase per handler, `ICrudBehavior<TModel>`, Strict/Pragmatic architecture tests | The example's capital-city rule moves from a controller override to a `CityEvents` class; a cross-page audit handler logs every create |
 | **3. Relations & both DB paths** | `[Lookup]`, computed fields, master-detail, row actions, code-first and database-first samples | `Package` → `PackageProgram` in both samples |
 | **4. Localization + first renderer (pro)** | ar/en, RTL/Hijri hints, generic UI with own components | Sample pages usable in a browser with no per-page markup |
 | **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |

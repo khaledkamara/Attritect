@@ -142,11 +142,11 @@ public class CountryModel
 /// <summary>An app/domain exception the Domain throws without knowing the engine.</summary>
 public class DomainRuleException(string message) : Exception(message);
 
-/// <summary>Throws the domain exception for code "BAD" (mapped to 422 in the host).</summary>
-public sealed class GadgetRules : ICrudHooks<GadgetModel>
+/// <summary>Throws the domain exception for code "BAD" (mapped to 422 in the host). Found automatically.</summary>
+public sealed class GadgetRules : CrudPageEvents<GadgetModel>
 {
-    public Task BeforeSaveAsync(GadgetModel model, bool isNew, CancellationToken cancellationToken) =>
-        model.Code == "BAD" ? throw new DomainRuleException("BAD isn't an allowed code.") : Task.CompletedTask;
+    protected override Task OnCreatingAsync(Creating<GadgetModel> e, CancellationToken cancellationToken) =>
+        e.Model.Code == "BAD" ? throw new DomainRuleException("BAD isn't an allowed code.") : Task.CompletedTask;
 }
 
 public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
@@ -245,7 +245,6 @@ public sealed class TestApp : IAsyncDisposable
                 o.HostRole = "host";
                 o.MapException<DomainRuleException>(StatusCodes.Status422UnprocessableEntity);
             });
-        builder.Services.AddScoped<ICrudHooks<GadgetModel>, GadgetRules>();
         configure?.Invoke(builder.Services);
 
         var app = builder.Build();

@@ -60,5 +60,31 @@ public class EfCrudStore<TContext>(TContext context) : ICrudStore
 
     /// <inheritdoc />
     public virtual Task<bool> AnyAsync<T>(IQueryable<T> query, CancellationToken cancellationToken) => query.AnyAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public virtual async Task<ICrudTransaction> BeginTransactionAsync(CancellationToken cancellationToken)
+    {
+        if (DbContext.Database.CurrentTransaction is not null)
+            return new EfCrudTransaction(null); // the app's own transaction is in charge
+
+        var transaction = await DbContext.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        return new EfCrudTransaction(transaction);
+    }
+}
+
+/// <summary>Wraps an EF Core transaction; null means "joined an existing transaction" (nothing to commit).</summary>
+public class EfCrudTransaction(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction) : ICrudTransaction
+{
+    /// <inheritdoc />
+    public virtual Task CommitAsync(CancellationToken cancellationToken) =>
+        transaction?.CommitAsync(cancellationToken) ?? Task.CompletedTask;
+
+    /// <inheritdoc />
+    public virtual async ValueTask DisposeAsync()
+    {
+        if (transaction is not null)
+            await transaction.DisposeAsync().ConfigureAwait(false);
+        GC.SuppressFinalize(this);
+    }
 }
 

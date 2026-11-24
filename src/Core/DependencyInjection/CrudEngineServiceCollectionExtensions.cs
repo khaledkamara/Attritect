@@ -1,6 +1,7 @@
 using System.Reflection;
 using ArchitectureEngine.Abstractions;
 using ArchitectureEngine.Core;
+using ArchitectureEngine.Core.Events;
 using ArchitectureEngine.Core.Mapping;
 using ArchitectureEngine.Core.Metadata;
 using ArchitectureEngine.Core.Query;
@@ -50,12 +51,75 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddScoped<ITenantContext, NoTenantContext>();
         services.TryAddSingleton<CrudQueryContext>();
         services.TryAddScoped(typeof(CrudServiceContext<,>));
+        services.TryAddSingleton<CrudEventCatalog>();
+        services.TryAddScoped<CrudEventPublisher>();
+        services.TryAddScoped<ICrudEventPublisher>(sp => sp.GetRequiredService<CrudEventPublisher>());
 
         var concrete = types.Where(t => t is { IsClass: true, IsAbstract: false } && !t.ContainsGenericParameters).ToArray();
         foreach (var page in pages)
             RegisterPage(services, options, page, concrete);
 
+        RegisterEventHandlers(services, concrete);
+        RegisterBehaviors(services, types);
+
         return new CrudEngineBuilder(services, options, registry);
+    }
+
+    /// <summary>
+    /// Registers every <c>ICrudEventHandler&lt;T&gt;</c> found. For <c>CrudPageEvents&lt;TModel&gt;</c> subclasses,
+    /// only the events whose <c>On...Async</c> method is overridden are registered, so unused events stay free.
+    /// </summary>
+    private static void RegisterEventHandlers(IServiceCollection services, Type[] candidates)
+    {
+        foreach (var type in candidates)
+        {
+            var handled = type.GetInterfaces()
+                .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICrudEventHandler<>))
+                .Where(i => !IsPageEventsClass(type) || OverridesPageEvent(type, i.GetGenericArguments()[0]))
+                .ToList();
+            if (handled.Count == 0)
+                continue;
+
+            services.TryAddScoped(type);
+            foreach (var serviceType in handled)
+                services.AddScoped(serviceType, sp => sp.GetRequiredService(type));
+        }
+    }
+
+    private static bool IsPageEventsClass(Type type)
+    {
+        for (var t = type.BaseType; t is not null; t = t.BaseType)
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(CrudPageEvents<>))
+                return true;
+        return false;
+    }
+
+    private static bool OverridesPageEvent(Type type, Type eventType)
+    {
+        if (!eventType.IsGenericType)
+            return true; // an extra handler interface implemented directly
+        var name = $"On{eventType.Name.Split('`')[0]}Async";
+        var method = type.GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, [eventType, typeof(CancellationToken)]);
+        return method is null || method.DeclaringType != method.GetBaseDefinition().DeclaringType;
+    }
+
+    /// <summary>Registers behaviors: closed ones for their page, open generic ones (<c>X&lt;TModel&gt;</c>) for every page.</summary>
+    private static void RegisterBehaviors(IServiceCollection services, Type[] types)
+    {
+        foreach (var type in types.Where(t => t is { IsClass: true, IsAbstract: false }))
+        {
+            if (type.IsGenericTypeDefinition)
+            {
+                var isOpenBehavior = type.GetGenericArguments().Length == 1 && type.GetInterfaces().Any(i =>
+                    i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICrudBehavior<>) && i.GetGenericArguments()[0].IsGenericParameter);
+                if (isOpenBehavior)
+                    services.AddScoped(typeof(ICrudBehavior<>), type);
+                continue;
+            }
+
+            foreach (var serviceType in type.GetInterfaces().Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICrudBehavior<>)))
+                services.AddScoped(serviceType, type);
+        }
     }
 
     private static void RegisterPage(IServiceCollection services, CrudEngineOptions options, PageMetadata page, Type[] candidates)
