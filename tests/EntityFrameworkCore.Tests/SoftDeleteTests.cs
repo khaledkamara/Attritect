@@ -90,17 +90,20 @@ public sealed class SoftDeleteTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_deleted_row_keeps_its_unique_values_until_purged()
+    public async Task Deleted_rows_free_their_unique_values_and_restore_refuses_a_duplicate()
     {
-        var acme = await Create("Acme");
-        await Delete(acme.Id);
+        var old = await Create("Acme");
+        await Delete(old.Id);
 
-        var ex = await Assert.ThrowsAsync<CrudValidationException>(() => Create("Acme"));
-        Assert.Contains("deleted", ex.Errors["name"][0], StringComparison.Ordinal);
-        Assert.False(await Brands(s => s.IsUniqueAsync("name", "Acme", null, Ct)));
+        Assert.True(await Brands(s => s.IsUniqueAsync("name", "Acme", null, Ct)));
+        var replacement = await Create("Acme");                                            // allowed: the old one is deleted
 
-        await Brands(async s => { await s.PurgeAsync(acme.Id, Ct); return true; });
-        Assert.Equal("Acme", (await Create("Acme")).Name);
+        var ex = await Assert.ThrowsAsync<CrudConflictException>(() => Brands(s => s.RestoreAsync(old.Id, Ct)));
+        Assert.Contains("Acme", ex.Message, StringComparison.Ordinal);
+        Assert.Single((await Brands(s => s.ListDeletedAsync(new PageQuery(), Ct))).Items);  // still deleted
+
+        await Delete(replacement.Id);
+        Assert.Equal(old.Id, (await Brands(s => s.RestoreAsync(old.Id, Ct))).Id);          // free again: restored
     }
 
     [Fact]

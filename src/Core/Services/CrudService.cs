@@ -243,7 +243,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         var typed = ParseFieldValue(property, value);
         var key = excludeId is null ? null : Context.Query.ParseKey(excludeId);
-        return !await ExistsWithValueAsync(property, typed, key, RowState.Any, cancellationToken).ConfigureAwait(false);
+        return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -394,6 +394,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var entity = await FindForUpdateAsync(key, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
         var model = await Context.Reader.LoadAsync(key, consistent: true, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
 
+        await EnsureUniqueOnRestoreAsync(model, key, cancellationToken).ConfigureAwait(false);
+
         var restoring = new Restoring<TModel>(PageMetadata.Id, key, model, Context.Services);
         await PublishBeforeAsync(restoring, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(restoring);
@@ -407,6 +409,23 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             },
             saved => new Restored<TModel>(PageMetadata.Id, key, saved, Context.Services),
             typeof(Restored<TModel>), [], cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Deleted rows don't hold their unique values, so another row may have taken one meanwhile. Restoring
+    /// would then create a duplicate: refuse it (409) and say which value to change first.
+    /// </summary>
+    protected virtual async Task EnsureUniqueOnRestoreAsync(TModel model, object key, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        foreach (var property in PageMetadata.Properties.Where(p => p.IsUnique))
+        {
+            var value = property.Property.GetValue(model);
+            if (value is null || value is string { Length: 0 }) continue;
+            if (await ExistsWithValueAsync(property, value, key, RowState.Active, cancellationToken).ConfigureAwait(false))
+                throw new CrudConflictException(Context.Text.Format("{0} '{1}' is now used by another {2}; change or delete that one before restoring.",
+                    Context.Text.Translate(property.Label), value, Context.Text.Translate(PageMetadata.ItemTitle)));
+        }
     }
 
     /// <summary>Purge: load the deleted row → <c>Purging</c> (can veto) → remove it from the database → <c>Purged</c>.</summary>
@@ -654,9 +673,6 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
                 continue;
             if (await ExistsWithValueAsync(property, value, existingKey, cancellationToken).ConfigureAwait(false))
                 Add(property.JsonName, Context.Text.Format("{0} '{1}' is already used.", Context.Text.Translate(property.Label), value));
-            else if (PageMetadata.IsSoftDelete && await ExistsWithValueAsync(property, value, existingKey, RowState.Deleted, cancellationToken).ConfigureAwait(false))
-                Add(property.JsonName, Context.Text.Format("{0} '{1}' belongs to a deleted {2}; restore it instead.",
-                    Context.Text.Translate(property.Label), value, Context.Text.Translate(PageMetadata.ItemTitle)));
         }
 
         foreach (var property in PageMetadata.Properties.Where(p => p.ReferencedPageModel is not null && p.Field is not null && !errors.ContainsKey(p.JsonName)))

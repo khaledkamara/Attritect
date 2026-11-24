@@ -38,6 +38,12 @@ public class CrudHttpOptions
     /// <summary>Role of the host (super-admin): all permissions, and may work without a tenant across tenants. Null = no host role.</summary>
     public virtual string? HostRole { get; set; }
 
+    /// <summary>
+    /// Permanent deletes of soft-deleted rows need <c>crud:{page}:purge</c> itself (or the host role); wildcards such
+    /// as <c>crud:*</c> don't grant it. Default true.
+    /// </summary>
+    public virtual bool PurgeNeedsExplicitPermission { get; set; } = true;
+
     /// <summary>Claim type listing the tenants a user belongs to (one claim per tenant). Default <c>tenant_id</c>.</summary>
     public virtual string TenantClaimType { get; set; } = "tenant_id";
 

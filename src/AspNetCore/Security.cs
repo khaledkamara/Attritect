@@ -9,6 +9,8 @@ namespace ArchitectureEngine.AspNetCore;
 /// <summary>
 /// Default permission check: the user's claims (<see cref="CrudHttpOptions.PermissionClaimType"/>) must grant
 /// <c>crud:{page}:{action}</c>, <c>crud:{page}:*</c> or <c>crud:*</c>. The host role is allowed everything.
+/// <b>Purge</b> (permanent delete) is never granted by a wildcard: it needs <c>crud:{page}:purge</c> exactly,
+/// or the host role (see <see cref="CrudHttpOptions.PurgeNeedsExplicitPermission"/>).
 /// Anonymous users are denied. Override any step, or register your own <see cref="ICrudPermissionProvider"/>
 /// (e.g. permissions stored in the database).
 /// </summary>
@@ -38,6 +40,8 @@ public class ClaimsPermissionProvider(IHttpContextAccessor accessor, CrudHttpOpt
     protected virtual IEnumerable<string> CandidateValues(string permission, CrudAction action)
     {
         yield return $"crud:{permission}:{action.ToString().ToLowerInvariant()}";
+        if (action == CrudAction.Purge && options.PurgeNeedsExplicitPermission)
+            yield break;
         yield return $"crud:{permission}:*";
         yield return "crud:*";
     }

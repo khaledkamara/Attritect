@@ -15,7 +15,7 @@ public sealed class SoftDeleteHttpTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _app = await TestApp.StartAsync();
-        _a = _app.CreateClient("alice", tenants: "1");
+        _a = _app.CreateClient("alice", permissions: "crud:*,crud:drafts:purge", tenants: "1");
     }
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();
@@ -75,10 +75,28 @@ public sealed class SoftDeleteHttpTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Wildcards_never_grant_purge_but_the_host_may()
+    {
+        var id = await CreateAndDelete("Wild");
+        var wildcard = _app.CreateClient("walt", permissions: "crud:*", tenants: "1");
+        var pageWildcard = _app.CreateClient("pat", permissions: "crud:drafts:*", tenants: "1");
+
+        using var denied = await wildcard.DeleteAsync(U($"/api/crud/drafts/deleted/{id}"), Ct);
+        using var deniedToo = await pageWildcard.DeleteAsync(U($"/api/crud/drafts/deleted/{id}"), Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, deniedToo.StatusCode);
+        Assert.False((await wildcard.GetFromJsonAsync<JsonElement>("/api/crud/drafts/schema", Ct)).GetProperty("permissions").GetProperty("purge").GetBoolean());
+
+        var host = _app.CreateClient("root", permissions: "", roles: "host", activeTenant: null, tenants: "1");
+        using var purged = await host.DeleteAsync(U($"/api/crud/drafts/deleted/{id}"), Ct);
+        Assert.Equal(HttpStatusCode.NoContent, purged.StatusCode);
+    }
+
+    [Fact]
     public async Task Other_tenants_never_see_or_restore_deleted_rows()
     {
         var id = await CreateAndDelete("Tenant one");
-        var b = _app.CreateClient("bob", tenants: "2");
+        var b = _app.CreateClient("bob", permissions: "crud:*,crud:drafts:purge", tenants: "2");
 
         Assert.Equal(0, (await b.GetFromJsonAsync<JsonElement>("/api/crud/drafts/deleted", Ct)).GetProperty("total").GetInt32());
         using var restore = await b.PostAsync(U($"/api/crud/drafts/deleted/{id}/restore"), null, Ct);

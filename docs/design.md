@@ -401,12 +401,15 @@ a soft page's `ReadEntity` doesn't carry the flag.
   lookups, foreign-key checks, update/delete loads and export never see deleted rows.
 - **Like a foreign key:** a soft delete is refused (409) while an active row of another page points at the row
   through a `[Lookup]` or `[Parent]` (any tenant), because the database can't enforce it any more.
-- **Unique values stay taken** by a deleted row until it's purged; the error says it belongs to a deleted row,
-  so the user restores it instead of creating a duplicate.
+- **Deleted rows free their unique values:** a new row may reuse them. Database unique indexes must then
+  ignore deleted rows (`HasIndex(...).IsUnique().HasFilter("IsDeleted = 0")`). **Restoring** a row whose
+  unique value is now used by an active row is refused (409) with the value to change first.
 - **Deleted rows:** `ICrudService.ListDeletedAsync`, `RestoreAsync` (same key) and `PurgeAsync` (removes it),
   with `Restoring`/`Restored`/`Purging`/`Purged` events (before-events can veto). HTTP: `GET {page}/deleted`,
   `POST {page}/deleted/{id}/restore`, `DELETE {page}/deleted/{id}`. Permissions `crud:{page}:restore` and
   `crud:{page}:purge` (new `CrudAction.Restore` / `Purge`); the schema says `softDelete` and both permissions.
+  **Purge is limited:** only the host role or the exact `crud:{page}:purge` claim; wildcards (`crud:*`,
+  `crud:{page}:*`) never grant it (`PurgeNeedsExplicitPermission`, default true).
 - **Audit** records `restore` and `purge`; restoring a soft-deleted row from History brings back the same row.
   **UI:** "Deleted items" on soft pages lists the rows with Restore and Delete permanently.
 - Known gaps: computed values and views (e.g. a count of children) still count soft-deleted children unless
@@ -1137,7 +1140,7 @@ tests proving the other methods keep their default behavior.
 | 22 | License signature | **ECDSA P-256** instead of Ed25519: built into .NET, no third-party library; same offline model (§14.2) |
 | 23 | Audit storage | **In the app's own database**, same transaction by default, through the page's write store (tenant databases included); history is tenant-private; restore goes through the normal service (§14.3) |
 | 24 | Import/export | Own .xlsx and CSV code (no library); import is check-first and creates only when the whole file is valid; PDF through the browser's print (Arabic-safe), server PDF deferred (§14.4) |
-| 25 | Delete mode | `[CrudPage(Delete = ...)]`, **default Auto**: soft when the entity has `IsDeleted`, hard otherwise; deleted rows hidden by the engine, keep unique values, can't be deleted while referenced; restore/purge with their own permissions (§6.7) |
+| 25 | Delete mode | `[CrudPage(Delete = ...)]`, **default Auto**: soft when the entity has `IsDeleted`, hard otherwise; deleted rows hidden by the engine, free their unique values (restore refuses a duplicate), can't be deleted while referenced; restore permission, purge only for the host or an explicit `crud:{page}:purge` (§6.7) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

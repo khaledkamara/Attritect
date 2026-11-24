@@ -59,8 +59,9 @@ database as the change, per-row history, deleted items, and restore of any versi
 The free engine gained `ICrudService.ValidateAsync` (validate without saving).
 
 **Soft delete**: `[CrudPage(Delete = DeleteMode.Auto | Hard | Soft)]`, Auto by default (soft when the entity
-has `IsDeleted`). Deleted rows are hidden everywhere, keep their unique values, can't be deleted while other
-rows use them, and can be listed, restored (same id) or purged with their own permissions.
+has `IsDeleted`). Deleted rows are hidden everywhere, free their unique values (restore refuses a duplicate), can't be
+deleted while other rows use them, and can be listed and restored (same id); purge needs the host role or
+an explicit `crud:{page}:purge`.
 
 211 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
 

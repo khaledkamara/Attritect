@@ -114,7 +114,7 @@ public class TestDb : DbContext
         modelBuilder.Entity<ProductView>().ToView("ProductView").HasKey(v => v.Id);
         modelBuilder.Entity<Product>().HasIndex(p => p.Name).IsUnique();
         modelBuilder.Entity<Product>().HasOne(p => p.Category).WithMany(c => c.Products).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<Brand>().HasIndex(b => b.Name).IsUnique();
+        modelBuilder.Entity<Brand>().HasIndex(b => b.Name).IsUnique().HasFilter("IsDeleted = 0");   // deleted rows free the name
         modelBuilder.Entity<Gadget>().HasOne(g => g.Brand).WithMany().OnDelete(DeleteBehavior.Restrict);
     }
 }
