@@ -56,7 +56,8 @@ public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
 /// <typeparam name="TEntity">Entity.</typeparam>
 public class CrudServiceContext<TModel, TEntity>(
     PageRegistry registry,
-    ICrudStore store,
+    ICrudStoreProvider stores,
+    IPageReader<TModel> reader,
     CrudQueryBuilder<TModel, TEntity> query,
     PageMapper<TModel, TEntity> mapper,
     IEnumerable<ICrudBehavior<TModel>> behaviors,
@@ -73,8 +74,14 @@ public class CrudServiceContext<TModel, TEntity>(
     /// <summary>The page.</summary>
     public virtual PageMetadata Page { get; } = (registry ?? throw new ArgumentNullException(nameof(registry))).GetByModel(typeof(TModel));
 
-    /// <summary>Persistence.</summary>
-    public virtual ICrudStore Store { get; } = store;
+    /// <summary>Store selection (read side, write side; per page, e.g. for tenant databases).</summary>
+    public virtual ICrudStoreProvider Stores { get; } = stores;
+
+    /// <summary>The write side for this page: changes and consistent reads.</summary>
+    public virtual ICrudWriteStore Writes => Stores.WriteStore(Page);
+
+    /// <summary>The read side for this page: lists, gets and lookups (entity or read entity).</summary>
+    public virtual IPageReader<TModel> Reader { get; } = reader;
 
     /// <summary>Query building.</summary>
     public virtual CrudQueryBuilder<TModel, TEntity> Query { get; } = query;
@@ -196,43 +203,14 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
-    public virtual async Task<IReadOnlyList<LookupItem>> LookupAsync(string? search, IReadOnlyList<string>? ids, int take, CancellationToken cancellationToken = default)
-    {
-        var text = PageMetadata.LookupText
-            ?? throw new CrudValidationException("page", $"'{PageMetadata.Id}' can't be used as a lookup (no text property).");
-        var (_, size) = Context.Query.NormalizePaging(1, take);
-
-        var query = Context.Query.ApplyFixedFilters(BaseQuery());
-        if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(Context.Query.BuildComparison(text, Op.Contains, search));
-        if (ids is { Count: > 0 })
-            query = query.Where(Context.Query.BuildIn(PageMetadata.Key, ids.Select(Context.Query.ParseKey).ToList<object?>()));
-
-        query = Context.Query.ApplyOrder(query, text, descending: false, thenBy: false);
-        query = Context.Query.ApplyOrder(query, PageMetadata.Key, descending: false, thenBy: true);
-        return await Context.Store.ToListAsync(Context.Query.ApplyPaging(query.Select(BuildLookupProjection()), 1, size), cancellationToken)
-            .ConfigureAwait(false);
-    }
+    public virtual Task<IReadOnlyList<LookupItem>> LookupAsync(string? search, IReadOnlyList<string>? ids, int take, CancellationToken cancellationToken = default) =>
+        Context.Reader.LookupAsync(search, ids, take, cancellationToken);
 
     /// <inheritdoc />
     public virtual Task<bool> IsVisibleAsync(object id, CancellationToken cancellationToken = default)
     {
         var key = Context.Query.ParseKey(id);
-        return Context.Store.AnyAsync(Context.Query.ApplyFixedFilters(BaseQuery()).Where(Context.Query.KeyEquals(key)), cancellationToken);
-    }
-
-    /// <summary>Builds <c>e =&gt; new LookupItem(e.Key, e.Text)</c>, translated to SQL.</summary>
-    protected virtual System.Linq.Expressions.Expression<Func<TEntity, LookupItem>> BuildLookupProjection()
-    {
-        var e = System.Linq.Expressions.Expression.Parameter(typeof(TEntity), "e");
-        System.Linq.Expressions.Expression Path(PropertyMetadata p) =>
-            p.EntityPath!.Aggregate((System.Linq.Expressions.Expression)e, System.Linq.Expressions.Expression.Property);
-
-        var constructor = typeof(LookupItem).GetConstructor([typeof(object), typeof(string)])!;
-        var body = System.Linq.Expressions.Expression.New(constructor,
-            System.Linq.Expressions.Expression.Convert(Path(PageMetadata.Key), typeof(object)),
-            Path(PageMetadata.LookupText!));
-        return System.Linq.Expressions.Expression.Lambda<Func<TEntity, LookupItem>>(body, e);
+        return Context.Writes.AnyAsync(Context.Query.ApplyFixedFilters(ConsistentQuery()).Where(Context.Query.KeyEquals(key)), cancellationToken);
     }
 
     // ================================================================ core steps
@@ -248,12 +226,12 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         EnsureParentFilter(query);
 
         var (page, size) = Context.Query.NormalizePaging(query.Page, query.Size);
-        var projected = Project(BuildListQuery(query));
+        var projected = Context.Reader.List(query);
         foreach (var filter in listing.Filters)
             projected = projected.Where(filter);
 
-        var total = await Context.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
-        var items = await Context.Store.ToListAsync(Context.Query.ApplyPaging(projected, page, size), cancellationToken)
+        var total = await Context.Reader.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
+        var items = await Context.Reader.Store.ToListAsync(Context.Query.ApplyPaging(projected, page, size), cancellationToken)
             .ConfigureAwait(false);
         var result = new PagedResult<TModel>(items, total, page, size);
 
@@ -269,7 +247,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await PublishBeforeAsync(viewing, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(viewing, cancelMeansForbidden: true);
 
-        var model = await LoadModelAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+        var model = await LoadModelAsync(key, consistent: false, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
         await PublishAfterReadAsync(new Viewed<TModel>(PageMetadata.Id, key, model, Context.Services), cancellationToken).ConfigureAwait(false);
         return model;
     }
@@ -312,7 +290,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         if (Context.Events.HasHandlers(typeof(Updating<TModel>)))
         {
-            var original = await LoadModelAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+            var original = await LoadModelAsync(key, consistent: true, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
             var updating = new Updating<TModel>(PageMetadata.Id, key, model, original, Context.Services);
             await PublishBeforeAsync(updating, cancellationToken).ConfigureAwait(false);
             ThrowIfStopped(updating);
@@ -341,7 +319,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         TModel? model = null;
         if (Context.Events.HasHandlers(typeof(Deleting<TModel>)) || Context.Events.HasHandlers(typeof(Deleted<TModel>)))
-            model = await LoadModelAsync(key, cancellationToken).ConfigureAwait(false);
+            model = await LoadModelAsync(key, consistent: true, cancellationToken).ConfigureAwait(false);
 
         var deleting = new Deleting<TModel>(PageMetadata.Id, key, model!, Context.Services);
         await PublishBeforeAsync(deleting, cancellationToken).ConfigureAwait(false);
@@ -380,7 +358,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         if (needsTransaction)
         {
-            var transaction = await Context.Store.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            var transaction = await Context.Writes.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
             await using (transaction.ConfigureAwait(false))
             {
                 result = await write(cancellationToken).ConfigureAwait(false);
@@ -448,19 +426,16 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
     // ================================================================ steps
 
-    /// <summary>The base query for this page: no tracking, limited to rows the caller may read. Override to add includes or scoping.</summary>
-    protected virtual IQueryable<TEntity> BaseQuery() =>
-        Context.Query.ApplyTenantScope(Context.Store.Query<TEntity>(), Context.Tenant, forWrite: false);
+    /// <summary>
+    /// The page's rows the caller may read, from the <b>write</b> side (current state). Used where reads must be
+    /// consistent: unique checks and foreign-key checks. Lists and gets use the reader (read side).
+    /// </summary>
+    protected virtual IQueryable<TEntity> ConsistentQuery() =>
+        Context.Query.ApplyTenantScope(Context.Writes.Query<TEntity>(), Context.Tenant, forWrite: false);
 
-    /// <summary>The filtered, sorted list query (before projection and paging).</summary>
-    protected virtual IQueryable<TEntity> BuildListQuery(PageQuery query) => Context.Query.Apply(BaseQuery(), query);
-
-    /// <summary>Projects entities to page models in SQL.</summary>
-    protected virtual IQueryable<TModel> Project(IQueryable<TEntity> query) => query.Select(Context.Mapper.Projection);
-
-    /// <summary>Loads one row as a page model (no events), or null.</summary>
-    protected virtual Task<TModel?> LoadModelAsync(object key, CancellationToken cancellationToken) =>
-        Context.Store.FirstOrDefaultAsync(Project(Context.Query.ApplyFixedFilters(BaseQuery()).Where(Context.Query.KeyEquals(key))), cancellationToken);
+    /// <summary>Loads one row as a page model (no events): from the read side, or the write side when <paramref name="consistent"/>.</summary>
+    protected virtual Task<TModel?> LoadModelAsync(object key, bool consistent, CancellationToken cancellationToken) =>
+        Context.Reader.LoadAsync(key, consistent, cancellationToken);
 
     /// <summary>
     /// Loads a tracked entity by key, limited to rows the caller may change (tenant scope, fixed filters).
@@ -468,9 +443,9 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// </summary>
     protected virtual Task<TEntity?> FindForUpdateAsync(object key, CancellationToken cancellationToken)
     {
-        var scoped = Context.Query.ApplyTenantScope(Context.Store.QueryForUpdate<TEntity>(), Context.Tenant, forWrite: true);
+        var scoped = Context.Query.ApplyTenantScope(Context.Writes.QueryForUpdate<TEntity>(), Context.Tenant, forWrite: true);
         var query = Context.Query.ApplyFixedFilters(scoped).Where(Context.Query.KeyEquals(key));
-        return Context.Store.FirstOrDefaultAsync(query, cancellationToken);
+        return Context.Writes.FirstOrDefaultAsync(query, cancellationToken);
     }
 
     /// <summary>Checks write rights that don't depend on the row: shared (global) pages are written by the host only.</summary>
@@ -576,11 +551,11 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(property);
-        var source = property.UniquePerTenant ? BaseQuery() : Context.Store.Query<TEntity>();
+        var source = property.UniquePerTenant ? ConsistentQuery() : Context.Writes.Query<TEntity>();
         var query = Context.Query.ApplyFixedFilters(source).Where(Context.Query.PropertyEquals(property, value));
         if (excludeKey is not null)
             query = query.Where(Context.Query.KeyNotEquals(excludeKey));
-        return Context.Store.AnyAsync(query, cancellationToken);
+        return Context.Writes.AnyAsync(query, cancellationToken);
     }
 
     /// <summary>Parses a text value for a field to its entity type.</summary>
@@ -621,22 +596,22 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual Task PersistAsync(TEntity entity, bool isNew, CancellationToken cancellationToken)
     {
         if (isNew)
-            Context.Store.Add(entity);
-        return Context.Store.SaveChangesAsync(cancellationToken);
+            Context.Writes.Add(entity);
+        return Context.Writes.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Removes and saves.</summary>
     protected virtual Task RemoveAsync(TEntity entity, CancellationToken cancellationToken)
     {
-        Context.Store.Remove(entity);
-        return Context.Store.SaveChangesAsync(cancellationToken);
+        Context.Writes.Remove(entity);
+        return Context.Writes.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Reloads the saved row through the projection, so computed values are current (no events).</summary>
     protected virtual async Task<TModel> MapToModelAsync(TEntity entity, CancellationToken cancellationToken)
     {
         var key = Context.Mapper.GetEntityKey(entity);
-        return await LoadModelAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(key);
+        return await LoadModelAsync(key, consistent: true, cancellationToken).ConfigureAwait(false) ?? throw NotFound(key);
     }
 
     /// <summary>Creates the not-found error.</summary>

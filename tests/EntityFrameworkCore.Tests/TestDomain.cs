@@ -94,8 +94,13 @@ public class CategoryService(CrudServiceContext<CategoryModel, Category> context
     }
 }
 
-public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
+public class TestDb : DbContext
 {
+    public TestDb(DbContextOptions<TestDb> options) : base(options) { }
+
+    /// <summary>For derived contexts (the replica), which pass their own typed options.</summary>
+    protected TestDb(DbContextOptions options) : base(options) { }
+
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
@@ -103,7 +108,43 @@ public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Ticket>().Ignore(t => t.DomainEvents);
+        modelBuilder.Entity<ProductView>().ToView("ProductView").HasKey(v => v.Id);
         modelBuilder.Entity<Product>().HasIndex(p => p.Name).IsUnique();
         modelBuilder.Entity<Product>().HasOne(p => p.Category).WithMany(c => c.Products).OnDelete(DeleteBehavior.Restrict);
     }
+}
+
+/// <summary>A read replica: same model, separate database (simulates replication lag: it starts empty).</summary>
+public class ReplicaDb(DbContextOptions<ReplicaDb> options) : TestDb(options);
+
+// ----------------------------------------------------------------- read model (CQRS): a SQL view
+
+/// <summary>Rows of the ProductView SQL view (pre-joined category name, archived rows excluded).</summary>
+public class ProductView
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public double Price { get; set; }
+    public string CategoryName { get; set; } = "";
+}
+
+/// <summary>Reads from the view, writes to Products.</summary>
+[CrudPage("product-summaries", Entity = typeof(Product), ReadEntity = typeof(ProductView), DefaultSort = "Name")]
+public class ProductSummaryModel
+{
+    public int Id { get; set; }
+
+    [Grid(Sortable = true), Search(Op.Contains), Field, Required]
+    public string Name { get; set; } = "";
+
+    [Grid(Sortable = true), Field]
+    public double Price { get; set; }
+
+    /// <summary>A view column (not a flattened navigation).</summary>
+    [Grid, Search(Op.Eq)]
+    public string? CategoryName { get; set; }
+
+    /// <summary>Written to the entity; not in the view, so it stays empty on reads.</summary>
+    [Field]
+    public int CategoryId { get; set; }
 }

@@ -14,8 +14,9 @@ public sealed class PageMetadata
         string id, Type modelType, Type entityType, string title, string itemTitle, string? group,
         string permission, PropertyMetadata key, IReadOnlyList<PropertyMetadata> properties,
         IReadOnlyList<SortSpec> defaultSort, PageTenancy tenancy = PageTenancy.None, PropertyInfo? tenantProperty = null,
-        PropertyMetadata? lookupText = null, IReadOnlyList<RowActionAttribute>? rowActions = null)
+        PropertyMetadata? lookupText = null, IReadOnlyList<RowActionAttribute>? rowActions = null, Type? readEntityType = null)
     {
+        ReadEntityType = readEntityType;
         Tenancy = tenancy;
         TenantProperty = tenantProperty;
         LookupText = lookupText;
@@ -40,8 +41,14 @@ public sealed class PageMetadata
     /// <summary>The page model type (the class with <see cref="CrudPageAttribute"/>).</summary>
     public Type ModelType { get; }
 
-    /// <summary>The persisted entity type.</summary>
+    /// <summary>The persisted (write) entity type.</summary>
     public Type EntityType { get; }
+
+    /// <summary>The read model type (CQRS), when the page reads from a different type than it writes.</summary>
+    public Type? ReadEntityType { get; }
+
+    /// <summary>The type list, get and lookups read from: <see cref="ReadEntityType"/> or <see cref="EntityType"/>.</summary>
+    public Type ReadType => ReadEntityType ?? EntityType;
 
     /// <summary>Plural title.</summary>
     public string Title { get; }
@@ -99,12 +106,19 @@ public enum PageTenancy
 /// <summary>What the engine knows about one model property.</summary>
 public sealed class PropertyMetadata
 {
+    private readonly IReadOnlyDictionary<Type, IReadOnlyList<PropertyInfo>?> _sourcePaths;
+
     /// <summary>Creates property metadata.</summary>
-    public PropertyMetadata(PropertyInfo property, IReadOnlyList<PropertyInfo>? entityPath)
+    /// <param name="property">The model property.</param>
+    /// <param name="entityPath">Member chain on the (write) entity.</param>
+    /// <param name="sourcePaths">Member chains on other source types, e.g. the page's read entity.</param>
+    public PropertyMetadata(PropertyInfo property, IReadOnlyList<PropertyInfo>? entityPath,
+        IReadOnlyDictionary<Type, IReadOnlyList<PropertyInfo>?>? sourcePaths = null)
     {
         ArgumentNullException.ThrowIfNull(property);
         Property = property;
         EntityPath = entityPath;
+        _sourcePaths = sourcePaths ?? new Dictionary<Type, IReadOnlyList<PropertyInfo>?>();
 
         IsKey = property.IsDefined(typeof(System.ComponentModel.DataAnnotations.KeyAttribute), true);
         Grid = property.GetCustomAttribute<GridAttribute>();
@@ -153,6 +167,13 @@ public sealed class PropertyMetadata
 
     /// <summary>The type at the end of <see cref="EntityPath"/>.</summary>
     public Type? EntityType => EntityPath?[^1].PropertyType;
+
+    /// <summary>The member chain on a given source type: the read entity's own chain, otherwise <see cref="EntityPath"/>.</summary>
+    public IReadOnlyList<PropertyInfo>? PathFor(Type source) =>
+        _sourcePaths.TryGetValue(source, out var path) ? path : EntityPath;
+
+    /// <summary>The type at the end of <see cref="PathFor"/>.</summary>
+    public Type? TypeFor(Type source) => PathFor(source)?[^1].PropertyType;
 
     /// <summary>Is the key.</summary>
     public bool IsKey { get; internal set; }

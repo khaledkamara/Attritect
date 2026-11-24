@@ -12,7 +12,7 @@ public sealed class EngineFixture : IAsyncDisposable
 
     public ServiceProvider Services { get; }
 
-    public EngineFixture(Action<CrudEngineOptions>? configure = null)
+    public EngineFixture(Action<CrudEngineOptions>? configure = null, Action<IServiceCollection, CrudEngineBuilder>? extra = null)
     {
         _connection.Open();
 
@@ -25,12 +25,14 @@ public sealed class EngineFixture : IAsyncDisposable
                     o.AddPagesFrom(typeof(EngineFixture).Assembly);
                     configure?.Invoke(o);
                 })
-                .UseEntityFrameworkCore<TestDb>();
+                .UseEntityFrameworkCore<TestDb>()
+                .Pipe(builder => extra?.Invoke(services, builder));
         Services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
 
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TestDb>();
         db.Database.EnsureCreated();
+        CreateViews(db);
 
         var tools = new Category { Name = "Tools" };
         var garden = new Category { Name = "Garden" };
@@ -45,11 +47,32 @@ public sealed class EngineFixture : IAsyncDisposable
         db.SaveChanges();
     }
 
+    /// <summary>Creates the SQL views (EnsureCreated skips ToView entities).</summary>
+    public static void CreateViews(TestDb db)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        db.Database.ExecuteSqlRaw("""
+            CREATE VIEW ProductView AS
+            SELECT p.Id, p.Name, p.Price, c.Name AS CategoryName
+            FROM Products p JOIN Categories c ON c.Id = p.CategoryId
+            WHERE p.Archived = 0
+            """);
+    }
+
     public AsyncServiceScope Scope() => Services.CreateAsyncScope();
 
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
         await _connection.DisposeAsync();
+    }
+}
+
+internal static class FixtureExtensions
+{
+    public static T Pipe<T>(this T value, Action<T> action)
+    {
+        action(value);
+        return value;
     }
 }

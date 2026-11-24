@@ -11,8 +11,15 @@ public sealed class CrudPageAttribute(string id) : Attribute
     /// <summary>Unique page id (route key).</summary>
     public string Id { get; } = id;
 
-    /// <summary>The persisted entity type this page reads and writes. Required.</summary>
+    /// <summary>The persisted entity type this page writes (and reads, unless <see cref="ReadEntity"/> is set). Required.</summary>
     public Type? Entity { get; set; }
+
+    /// <summary>
+    /// Optional read model (CQRS): list, get and lookups read from this type, e.g. a database view or a
+    /// denormalized read table; creates, updates and deletes still go to <see cref="Entity"/>. Columns,
+    /// search and sorting map to this type; form fields map to <see cref="Entity"/>.
+    /// </summary>
+    public Type? ReadEntity { get; set; }
 
     /// <summary>Plural title, e.g. "Nationalities". Defaults to the page id.</summary>
     public string? Title { get; set; }

@@ -92,7 +92,7 @@ public class PageMapper<TModel, TEntity> : PageMapper
                 $"Page '{PageMetadata.Id}', property '{property.Name}' is [Computed] but no Compute(...) is registered " +
                 $"for it. Add a PageMapper<{typeof(TModel).Name}, {typeof(TEntity).Name}> subclass that calls Compute.");
 
-        return property.EntityPath?.Aggregate((Expression)entity, Expression.Property);
+        return property.PathFor(typeof(TEntity))?.Aggregate((Expression)entity, Expression.Property);
     }
 
     /// <summary>Creates a new entity instance (non-public parameterless constructors are allowed).</summary>

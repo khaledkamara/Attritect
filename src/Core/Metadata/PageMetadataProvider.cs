@@ -26,21 +26,42 @@ public class PageMetadataProvider
         if (modelType.GetConstructor(Type.EmptyTypes) is null)
             throw new InvalidOperationException($"Page model '{modelType.Name}' needs a public parameterless constructor.");
 
+        var readEntityType = page.ReadEntity;
         var properties = GetModelProperties(modelType)
-            .Select(p => BuildProperty(p, entityType))
+            .Select(p => BuildProperty(p, entityType, readEntityType))
             .ToList();
 
         var key = ResolveKey(modelType, properties);
         var title = page.Title ?? page.Id;
         var (tenancy, tenantProperty) = ResolveTenancy(page, entityType, options);
 
+        if (readEntityType is not null && tenantProperty is not null
+            && readEntityType.GetProperty(tenantProperty.Name, BindingFlags.Public | BindingFlags.Instance) is null)
+            throw new InvalidOperationException(
+                $"Page '{page.Id}': the read entity '{readEntityType.Name}' needs '{tenantProperty.Name}' too, so reads stay tenant-scoped.");
+
         var metadata = new PageMetadata(
             page.Id, modelType, entityType, title, page.ItemTitle ?? title, page.Group,
             page.Permission ?? page.Id, key, properties, ParseDefaultSort(page.DefaultSort, key),
-            tenancy, tenantProperty, ResolveLookupText(page, properties), modelType.GetCustomAttributes<RowActionAttribute>().ToList());
+            tenancy, tenantProperty, ResolveLookupText(page, properties), modelType.GetCustomAttributes<RowActionAttribute>().ToList(),
+            readEntityType);
 
         Validate(metadata);
         return metadata;
+    }
+
+    /// <summary>Builds metadata for one property, with its paths on the entity and (if any) the read entity.</summary>
+    public virtual PropertyMetadata BuildProperty(PropertyInfo property, Type entityType, Type? readEntityType)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        if (readEntityType is null)
+            return BuildProperty(property, entityType);
+
+        var sourcePaths = new Dictionary<Type, IReadOnlyList<PropertyInfo>?>
+        {
+            [readEntityType] = ResolveEntityPath(property.Name, readEntityType),
+        };
+        return new PropertyMetadata(property, ResolveEntityPath(property.Name, entityType), sourcePaths);
     }
 
     /// <summary>
@@ -51,7 +72,8 @@ public class PageMetadataProvider
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(properties);
-        bool IsText(PropertyMetadata p) => p.IsMapped && p.EntityType == typeof(string);
+        var source = page.ReadEntity ?? page.Entity!; // lookups read from the read side
+        bool IsText(PropertyMetadata p) => p.TypeFor(source) == typeof(string);
 
         if (page.LookupText is { } name)
         {
@@ -195,29 +217,36 @@ public class PageMetadataProvider
         ArgumentNullException.ThrowIfNull(page);
         string Where(PropertyMetadata p) => $"Page '{page.Id}', property '{p.Name}'";
 
+        // Reads (columns, search, sort) use the read type; writes (fields, unique) use the entity.
+        var read = page.ReadType;
+        var readName = read.Name;
+        bool OnRead(PropertyMetadata p) => p.PathFor(read) is not null;
+
         if (!page.Key.IsMapped)
             throw new InvalidOperationException($"{Where(page.Key)}: the key has no matching property on entity '{page.EntityType.Name}'.");
+        if (!OnRead(page.Key))
+            throw new InvalidOperationException($"{Where(page.Key)}: the key has no matching property on read entity '{readName}'.");
 
         foreach (var p in page.Properties)
         {
-            if (p.Search is not null && !p.IsMapped)
-                throw new InvalidOperationException($"{Where(p)}: [Search] needs a matching entity property.");
-            if (p.Grid?.Sortable == true && !p.IsMapped)
-                throw new InvalidOperationException($"{Where(p)}: sortable columns need a matching entity property.");
-            if (p.Filters.Count > 0 && !p.IsMapped)
-                throw new InvalidOperationException($"{Where(p)}: [Filter] needs a matching entity property.");
+            if (p.Search is not null && !OnRead(p))
+                throw new InvalidOperationException($"{Where(p)}: [Search] needs a matching property on '{readName}'.");
+            if (p.Grid?.Sortable == true && !OnRead(p))
+                throw new InvalidOperationException($"{Where(p)}: sortable columns need a matching property on '{readName}'.");
+            if (p.Filters.Count > 0 && (!OnRead(p) || !p.IsMapped))
+                throw new InvalidOperationException($"{Where(p)}: [Filter] needs a matching property on '{readName}' and on the entity.");
             if (p.IsUnique && !p.IsMapped)
                 throw new InvalidOperationException($"{Where(p)}: [Unique] needs a matching entity property.");
             if (p.Parent is not null && p.Field is null)
                 throw new InvalidOperationException($"{Where(p)}: a [Parent] key must also be a [Field], so new rows can be given their parent.");
-            if (p.Search?.Op is Op.Contains or Op.StartsWith && p.EntityType != typeof(string))
+            if (p.Search?.Op is Op.Contains or Op.StartsWith && p.TypeFor(read) != typeof(string))
                 throw new InvalidOperationException($"{Where(p)}: {p.Search.Op} works on text properties only.");
         }
 
         foreach (var sort in page.DefaultSort)
         {
-            if (page.Find(sort.Field) is not { IsMapped: true })
-                throw new InvalidOperationException($"Page '{page.Id}': DefaultSort field '{sort.Field}' doesn't map to the entity.");
+            if (page.Find(sort.Field) is not { } p || !OnRead(p))
+                throw new InvalidOperationException($"Page '{page.Id}': DefaultSort field '{sort.Field}' doesn't map to '{readName}'.");
         }
     }
 

@@ -8,6 +8,7 @@ using ArchitectureEngine.Core.Query;
 using ArchitectureEngine.Core.Schema;
 using ArchitectureEngine.Core.Security;
 using ArchitectureEngine.Core.Services;
+using ArchitectureEngine.Core.Store;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 // Registration extensions live in the DI namespace (standard .NET convention), so no extra using is needed.
@@ -51,6 +52,8 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddScoped<ITenantContext, NoTenantContext>();
         services.TryAddSingleton<CrudQueryContext>();
         services.TryAddScoped(typeof(CrudServiceContext<,>));
+        services.TryAddScoped(typeof(PageReaderContext<,>));
+        services.TryAddScoped<ICrudStoreProvider, CrudStoreProvider>();
         services.TryAddSingleton<CrudEventCatalog>();
         services.TryAddScoped<CrudEventPublisher>();
         services.TryAddScoped<ICrudEventPublisher>(sp => sp.GetRequiredService<CrudEventPublisher>());
@@ -126,17 +129,25 @@ public static class CrudEngineServiceCollectionExtensions
     {
         var (m, e) = (page.ModelType, page.EntityType);
 
-        var mapperBase = typeof(PageMapper<,>).MakeGenericType(m, e);
-        var mapperType = FindSubclass(candidates, mapperBase, page) ?? mapperBase;
-        services.AddSingleton(mapperBase, sp =>
+        // Mapper and query builder for the entity (writes) and, if the page has one, the read entity (reads).
+        foreach (var source in new[] { e, page.ReadEntityType }.OfType<Type>().Distinct())
         {
-            var mapper = (PageMapper)ActivatorUtilities.CreateInstance(sp, mapperType);
-            mapper.Initialize(page);
-            return mapper;
-        });
+            var mapperBase = typeof(PageMapper<,>).MakeGenericType(m, source);
+            var mapperType = FindSubclass(candidates, mapperBase, page) ?? mapperBase;
+            services.AddSingleton(mapperBase, sp =>
+            {
+                var mapper = (PageMapper)ActivatorUtilities.CreateInstance(sp, mapperType);
+                mapper.Initialize(page);
+                return mapper;
+            });
 
-        var queryBase = typeof(CrudQueryBuilder<,>).MakeGenericType(m, e);
-        services.AddScoped(queryBase, FindSubclass(candidates, queryBase, page) ?? queryBase);
+            var queryBase = typeof(CrudQueryBuilder<,>).MakeGenericType(m, source);
+            services.AddScoped(queryBase, FindSubclass(candidates, queryBase, page) ?? queryBase);
+        }
+
+        // The reader serves lists, gets and lookups from the read side.
+        var readerBase = typeof(PageReader<,>).MakeGenericType(m, page.ReadType);
+        services.AddScoped(typeof(IPageReader<>).MakeGenericType(m), FindSubclass(candidates, readerBase, page) ?? readerBase);
 
         var serviceBase = typeof(CrudService<,>).MakeGenericType(m, e);
         var serviceType = FindSubclass(candidates, serviceBase, page)

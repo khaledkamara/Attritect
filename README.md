@@ -34,8 +34,16 @@ transaction. Behaviors wrap whole operations.
 
 **Phase 3 done**: `[Lookup]` foreign keys with a lookup endpoint (tenant-safe options and validation),
 `[Parent]` master-detail pages, `[RowAction]` and automatic child actions, all in the page schema.
-Both examples (code-first and database-first) show Packages → Courses. 159 engine tests.
-Next is phase 3b: read/write stores (CQRS) and tenant databases. The design and roadmap are in [docs/design.md](docs/design.md).
+Both examples (code-first and database-first) show Packages → Courses.
+
+**Phase 3b done**:
+- **CQRS:** separate read/write stores (`UseReadStore<T>()` for a replica), with built-in consistency (own-write
+  reloads, unique and foreign-key checks use the write side), and `ReadEntity` so a page can read from a view or
+  read table.
+- **Tenant databases:** dedicated and shared databases at the same time, with a host database for global pages
+  (`UseTenantDatabases`).
+
+179 engine tests. Next is phase 4: localization and the first renderer. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>

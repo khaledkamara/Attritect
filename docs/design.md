@@ -307,8 +307,8 @@ app's Domain, and putting them in the engine would make Domain reference the eng
 
 ### 6.6 Read and write sides: stores, replicas and read models (CQRS)
 
-**Planned for phase 3b. Free (MIT): it's architecture, not an enterprise add-on.** Three optional levels;
-an app that uses none of them works exactly as today.
+**Implemented in phase 3b. Free (MIT): it's architecture, not an enterprise add-on.** Three optional
+levels; an app that uses none of them works exactly as before.
 
 **Level 1: separate read and write stores.** `ICrudStore` splits into:
 - `ICrudReadStore`: no-tracking queries and query execution (count, list, first, any).
@@ -336,8 +336,11 @@ engine decides which side each read uses:
 | `[Unique]` checks (on save and the remote endpoint) | **write** | otherwise a duplicate could slip in during lag |
 | Loading the row to update or delete, `Updating.Original`, `Deleting.Model` | **write** | must be the current state |
 
-Each choice is one virtual method on the service (`ReadQuery()` / `ConsistentQuery()`), so it can be
-overridden like everything else.
+As built: reads go through a per-page `IPageReader<TModel>` (default `PageReader<TModel, TSource>`, over
+the entity or the read entity), which uses the read store, or the write store when a consistent read is
+needed. The service's `ConsistentQuery()` and `LoadModelAsync(key, consistent)` decide the rest, and every
+choice is a virtual method. Stores are chosen per page by `ICrudStoreProvider`, which is what tenant
+database routing (§9.5) replaces.
 
 **Level 3: a different read model (full CQRS).**
 
@@ -634,7 +637,7 @@ list, get, update, delete, create-with-forged-tenant, unique checks, tenant swit
 shared rows and shared pages. Deliberately disabling the tenant filter makes it fail (checked). The
 example repeats the key cases for its own pages.
 
-### 9.5 Database per tenant, mixed with shared databases (planned)
+### 9.5 Database per tenant, mixed with shared databases (routing implemented in phase 3b)
 
 **Decided: both models at once.** Most tenants share one database; any tenant (typically a large or
 regulated customer) can have its own. It's chosen per tenant in configuration, and the same app and
@@ -670,7 +673,13 @@ builder.Services.AddCrudEngine(o => o.AddPagesFrom(appAssembly).UseMultiTenancy<
   misrouting. It also makes **moving a tenant** between shared and dedicated a data copy plus a config
   change, with no code change.
 - Unknown tenant or missing connection: 403 with a clear message, never a fallback to another tenant's data.
-- Read replicas (§6.6) combine with this: each database can have its own read connection.
+- Read replicas per tenant database are not built yet: in tenant-database mode, reads use each
+  database's primary connection.
+- **Known limits (by nature of separate databases):** a flattened navigation (`CityName` from `City.Name`)
+  can't join across databases, and a database foreign key can't point into another database. Keep related
+  pages in the same database kind (tenant pages with tenant pages), or use a lookup without a database FK.
+- The host without an active tenant browses tenant pages in the **shared** tenant database only. Dedicated
+  databases are reached by selecting that tenant.
 
 **Free vs pro (§14)**
 - Free: `ITenantConnectionResolver`, per-request routing, configuration-based mapping, validation.
@@ -946,7 +955,7 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **2. Security + tenancy** ✅ done | Claims permissions (deny by default, 401/403), host role, tenant resolution with switching, engine-enforced scoping (tenant, shared, shared + tenant rows), stamping, per-tenant unique, exception mapping, cross-tenant leak suite | Leak suite green (and fails when the filter is disabled) |
 | **2b. Events & behaviors** ✅ done | `CrudPageEvents<TModel>` (replaces hooks), `ICrudEventHandler<T>`, custom + domain events, transaction phase per handler, `ICrudBehavior<TModel>`, Strict/Pragmatic architecture tests | The example's capital-city rule moves from a controller override to a `CityEvents` class; a cross-page audit handler logs every create |
 | **3. Relations & both DB paths** ✅ done | `[Lookup]` + lookup endpoint (tenant-safe foreign keys), `[Parent]` master-detail, `[RowAction]` + automatic child actions, schema parent/children/lookups; code-first and database-first examples | Packages → Package courses (Courses as lookup) in both examples |
-| **3b. Read/write & tenant databases** | `ICrudReadStore`/`ICrudWriteStore` split, `UseReadStore<T>()`, consistency rules, `ReadEntity` (views / read tables); `ITenantConnectionResolver`, `UseTenantDatabases` with a shared + dedicated mix, host database for shared pages | Example reads lists from a view; one tenant on its own database while two others share one, and the leak suite passes across both |
+| **3b. Read/write & tenant databases** ✅ done | `ICrudReadStore`/`ICrudWriteStore` split, `UseReadStore<T>()`, consistency rules, `ReadEntity` (views / read tables); `ITenantConnectionResolver`, `UseTenantDatabases` with a shared + dedicated mix, host database for shared pages | Example reads lists from a view; one tenant on its own database while two others share one, and the leak suite passes across both |
 | **4. Localization + first renderer (pro)** | ar/en, RTL/Hijri hints, generic UI with own components | Sample pages usable in a browser with no per-page markup |
 | **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |
 

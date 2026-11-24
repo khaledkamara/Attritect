@@ -95,8 +95,10 @@ public class CrudQueryBuilder<TModel, TEntity>
     /// <summary>Predicate: the entity's tenant property equals <paramref name="tenantId"/> (null = shared row).</summary>
     public virtual Expression<Func<TEntity, bool>> TenantEquals(object? tenantId)
     {
-        var tenantProperty = PageMetadata.TenantProperty
+        var tenantName = PageMetadata.TenantProperty?.Name
             ?? throw new InvalidOperationException($"Page '{PageMetadata.Id}' has no tenant property.");
+        var tenantProperty = typeof(TEntity).GetProperty(tenantName)
+            ?? throw new InvalidOperationException($"'{typeof(TEntity).Name}' has no '{tenantName}'.");
         var parameter = Expression.Parameter(typeof(TEntity), "e");
         var member = Expression.Property(parameter, tenantProperty);
         var body = tenantId is null
@@ -117,7 +119,7 @@ public class CrudQueryBuilder<TModel, TEntity>
             Expression<Func<TEntity, bool>>? combined = null;
             foreach (var raw in property.Filters)
             {
-                var value = Context.Parser.Convert(raw, property.EntityType!, property.JsonName);
+                var value = Context.Parser.Convert(raw, TypeOf(property), property.JsonName);
                 var predicate = BuildComparison(property, Op.Eq, value);
                 combined = combined is null ? predicate : OrElse(combined, predicate);
             }
@@ -151,7 +153,7 @@ public class CrudQueryBuilder<TModel, TEntity>
         ArgumentNullException.ThrowIfNull(property);
         ArgumentNullException.ThrowIfNull(filters);
         var name = property.JsonName;
-        var type = property.EntityType!;
+        var type = TypeOf(property);
 
         if (op == Op.Between)
         {
@@ -195,7 +197,7 @@ public class CrudQueryBuilder<TModel, TEntity>
             specs = sort.Select(s =>
             {
                 var p = PageMetadata.Find(s.Field);
-                if (p is null || p.Grid?.Sortable != true || !p.IsMapped)
+                if (p is null || p.Grid?.Sortable != true || PathOf(p) is null)
                     throw new CrudValidationException("sort", $"'{s.Field}' isn't a sortable column.");
                 return (p, s.Descending);
             }).ToList();
@@ -265,7 +267,7 @@ public class CrudQueryBuilder<TModel, TEntity>
     public virtual object ParseKey(object id)
     {
         ArgumentNullException.ThrowIfNull(id);
-        var keyType = PageMetadata.Key.EntityType!;
+        var keyType = TypeOf(PageMetadata.Key);
         return (id is string s
             ? Context.Parser.Parse(s, keyType, PageMetadata.Key.JsonName)
             : Context.Parser.Convert(id, keyType, PageMetadata.Key.JsonName))
@@ -349,11 +351,26 @@ public class CrudQueryBuilder<TModel, TEntity>
         return Expression.Lambda<Func<TEntity, bool>>(body, parameter);
     }
 
-    /// <summary>Builds <c>e.A.B</c> for the property's entity path.</summary>
+    /// <summary>The property's member chain on <typeparamref name="TEntity"/> (the entity or the page's read entity).</summary>
+    protected virtual IReadOnlyList<PropertyInfo>? PathOf(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.PathFor(typeof(TEntity));
+    }
+
+    /// <summary>The property's type on <typeparamref name="TEntity"/>.</summary>
+    protected virtual Type TypeOf(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.TypeFor(typeof(TEntity))
+            ?? throw new InvalidOperationException($"Page '{PageMetadata.Id}', property '{property.Name}' doesn't map to '{typeof(TEntity).Name}'.");
+    }
+
+    /// <summary>Builds <c>e.A.B</c> for the property's path on <typeparamref name="TEntity"/>.</summary>
     protected virtual Expression BuildMemberAccess(ParameterExpression parameter, PropertyMetadata property)
     {
         ArgumentNullException.ThrowIfNull(property);
-        var path = property.EntityPath
+        var path = PathOf(property)
             ?? throw new InvalidOperationException($"Page '{PageMetadata.Id}', property '{property.Name}' doesn't map to the entity.");
         return path.Aggregate((Expression)parameter, Expression.Property);
     }

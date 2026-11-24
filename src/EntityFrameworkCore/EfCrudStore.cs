@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace ArchitectureEngine.EntityFrameworkCore;
 
 /// <summary>
-/// EF Core implementation of <see cref="ICrudStore"/> over the app's own <typeparamref name="TContext"/>,
+/// EF Core implementation of <see cref="ICrudWriteStore"/> (which is also an <see cref="ICrudReadStore"/>) over the app's own <typeparamref name="TContext"/>,
 /// so the app's interceptors, conventions and query filters all apply. Every member is virtual.
 /// </summary>
 /// <typeparam name="TContext">The app's DbContext.</typeparam>
-public class EfCrudStore<TContext>(TContext context) : ICrudStore
+public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
     where TContext : DbContext
 {
     /// <summary>The DbContext.</summary>

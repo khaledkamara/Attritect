@@ -60,7 +60,7 @@ public class MetadataTests
     public void Search_on_an_unmapped_property_is_a_clear_startup_error()
     {
         var ex = Assert.Throws<InvalidOperationException>(() => new PageMetadataProvider().Build(typeof(UnmappedSearchModel)));
-        Assert.Contains("[Search] needs a matching entity property", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("[Search] needs a matching property", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -263,7 +263,7 @@ public sealed class TestApp : IAsyncDisposable
         return client;
     }
 
-    public static async Task<TestApp> StartAsync(Action<IServiceCollection>? configure = null)
+    public static async Task<TestApp> StartAsync(Action<IServiceCollection>? configure = null, Action<CrudEngineBuilder>? engine = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(TestApp).Assembly.GetName().Name });
         builder.WebHost.UseTestServer();
@@ -273,13 +273,14 @@ public sealed class TestApp : IAsyncDisposable
         await connection.OpenAsync();
         builder.Services.AddDbContext<TestDb>(o => o.UseSqlite(connection));
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", null);
-        builder.Services.AddCrudEngine(o => o.AddPagesFrom(typeof(TestApp).Assembly).UseMultiTenancy<int>())
+        var engineBuilder = builder.Services.AddCrudEngine(o => o.AddPagesFrom(typeof(TestApp).Assembly).UseMultiTenancy<int>())
             .UseEntityFrameworkCore<TestDb>()
             .AddHttpApi(o =>
             {
                 o.HostRole = "host";
                 o.MapException<DomainRuleException>(StatusCodes.Status422UnprocessableEntity);
             });
+        engine?.Invoke(engineBuilder);
         configure?.Invoke(builder.Services);
 
         var app = builder.Build();

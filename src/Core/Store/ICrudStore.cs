@@ -1,25 +1,16 @@
+using ArchitectureEngine.Core.Metadata;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace ArchitectureEngine.Core.Store;
 
 /// <summary>
-/// The persistence port. Core builds queries; the store executes them. Implemented by
-/// <c>ArchitectureEngine.EntityFrameworkCore</c> (<c>EfCrudStore</c>), so Core never references EF Core.
+/// The read side: no-tracking queries and their execution. May point at a read replica, which can lag
+/// behind the write side. Implemented by <c>EfCrudStore</c>; Core never references EF Core.
 /// </summary>
-public interface ICrudStore
+public interface ICrudReadStore
 {
-    /// <summary>A read-only (no-tracking) query over an entity set.</summary>
+    /// <summary>A no-tracking query over an entity set (or view).</summary>
     IQueryable<TEntity> Query<TEntity>() where TEntity : class;
-
-    /// <summary>A tracking query, for loading entities that will be changed.</summary>
-    IQueryable<TEntity> QueryForUpdate<TEntity>() where TEntity : class;
-
-    /// <summary>Marks a new entity for insertion.</summary>
-    void Add<TEntity>(TEntity entity) where TEntity : class;
-
-    /// <summary>Marks an entity for deletion.</summary>
-    void Remove<TEntity>(TEntity entity) where TEntity : class;
-
-    /// <summary>Saves pending changes. Translates database conflicts to <c>CrudConflictException</c>.</summary>
-    Task SaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>Executes a count.</summary>
     Task<int> CountAsync<T>(IQueryable<T> query, CancellationToken cancellationToken);
@@ -32,6 +23,26 @@ public interface ICrudStore
 
     /// <summary>Executes an existence check.</summary>
     Task<bool> AnyAsync<T>(IQueryable<T> query, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// The write side: tracked loads, changes, saves and transactions. Its <see cref="ICrudReadStore.Query{TEntity}"/>
+/// reads the current state, which the engine uses where reads must be consistent (reloading a row it just
+/// saved, unique checks, foreign-key checks).
+/// </summary>
+public interface ICrudWriteStore : ICrudReadStore
+{
+    /// <summary>A tracking query, for loading entities that will be changed.</summary>
+    IQueryable<TEntity> QueryForUpdate<TEntity>() where TEntity : class;
+
+    /// <summary>Marks a new entity for insertion.</summary>
+    void Add<TEntity>(TEntity entity) where TEntity : class;
+
+    /// <summary>Marks an entity for deletion.</summary>
+    void Remove<TEntity>(TEntity entity) where TEntity : class;
+
+    /// <summary>Saves pending changes. Translates database conflicts to <c>CrudConflictException</c>.</summary>
+    Task SaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Starts a transaction for one save (used when an event handler runs inside the transaction). If a
@@ -40,9 +51,49 @@ public interface ICrudStore
     Task<ICrudTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>A transaction started by <see cref="ICrudStore.BeginTransactionAsync"/>. Disposing without commit rolls back.</summary>
+/// <summary>A transaction started by <see cref="ICrudWriteStore.BeginTransactionAsync"/>. Disposing without commit rolls back.</summary>
 public interface ICrudTransaction : IAsyncDisposable
 {
     /// <summary>Commits.</summary>
     Task CommitAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Chooses the stores for a page. The default uses the registered <see cref="ICrudReadStore"/> and
+/// <see cref="ICrudWriteStore"/> for every page; tenant-database routing replaces it to send each page
+/// to the right database.
+/// </summary>
+public interface ICrudStoreProvider
+{
+    /// <summary>The read side for a page (list, get, lookup options).</summary>
+    ICrudReadStore ReadStore(PageMetadata page);
+
+    /// <summary>The write side for a page (changes and consistent reads).</summary>
+    ICrudWriteStore WriteStore(PageMetadata page);
+}
+
+/// <summary>
+/// Maps tenants to databases, for tenant-database routing (design §9.5). Any tenant can have its own
+/// (dedicated) database while the others share one.
+/// </summary>
+public interface ITenantConnectionResolver
+{
+    /// <summary>The host database: global (shared) pages and untenanted pages. Null if not configured.</summary>
+    string? HostConnection();
+
+    /// <summary>The tenant's database (dedicated, else the shared tenant database), or null if the tenant has none.</summary>
+    string? TenantConnection(object tenantId);
+
+    /// <summary>The shared tenant database (also holds "shared + tenant rows" pages), or null if every tenant is dedicated.</summary>
+    string? SharedConnection();
+}
+
+/// <summary>Default: the same registered stores for every page.</summary>
+public class CrudStoreProvider(IServiceProvider services) : ICrudStoreProvider
+{
+    /// <inheritdoc />
+    public virtual ICrudReadStore ReadStore(PageMetadata page) => services.GetRequiredService<ICrudReadStore>();
+
+    /// <inheritdoc />
+    public virtual ICrudWriteStore WriteStore(PageMetadata page) => services.GetRequiredService<ICrudWriteStore>();
 }
