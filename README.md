@@ -43,7 +43,14 @@ Both examples (code-first and database-first) show Packages → Courses.
 - **Tenant databases:** dedicated and shared databases at the same time, with a host database for global pages
   (`UseTenantDatabases`).
 
-179 engine tests. Next is phase 4: localization and the first renderer. The design and roadmap are in [docs/design.md](docs/design.md).
+**Phase 4 done**:
+- **Localization:** `UseLocalization<TResource>()` translates every title, label and engine message through
+  `IStringLocalizer` (attribute texts are resource keys with literal fallback). The schema carries the
+  culture, text direction (RTL) and display calendar (Hijri Umm al-Qura).
+- **First renderer (pro):** a Blazor admin UI that serves every page at `/admin/{page}` with no per-page markup.
+  It lives in the private `ArchitectureEngine.Pro` repo.
+
+194 engine tests. Next is phase 5: productize (licensing, source generator, audit, import/export, docs). The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>
@@ -75,7 +82,7 @@ Requires the .NET 10 SDK (pinned in `global.json`).
 ./scripts/rename.ps1 -NewName X -WhatIf      # preview a product rename
 ```
 
-## Repository layout (planned)
+## Repository layout
 
 | Path | What it is |
 |---|---|

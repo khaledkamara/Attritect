@@ -24,7 +24,7 @@ Two audiences, in this order:
 - A visual designer or low-code UI. Pages stay defined in C#.
 - Generating database schema. The engine works on top of an existing EF Core model (code-first or database-first, §6.4).
 - Replacing hand-written screens. Complex workflows keep custom pages and use the engine for the simple 80%.
-- **A UI in v1.** v1 ships the API and the JSON page schema. Renderers come after (§11).
+- **A UI in the free packages.** They ship the API and the JSON page schema; renderers are pro (§11).
 
 ---
 
@@ -773,10 +773,28 @@ apps can build their own screens on the API + schema right away.
 - Dates are exchanged in ISO format (Gregorian). Display calendar (Gregorian or Hijri Umm al-Qura via
   .NET's `UmAlQuraCalendar`) and text direction are hints in the schema, applied by renderers.
 
-**Renderers (after v1, pro):** a generic UI that serves any page at `/{page}` with zero per-page markup.
-**Built with the engine's own components, with no third-party UI library**, themed with CSS variables
-and RTL-aware. First target (Blazor or React) to be decided when phase 4 starts. Overrides work per
-field type, per field and per page.
+**Localization (implemented in phase 4, free).** Call `UseLocalization<TResource>()` (any
+`IStringLocalizer` source, e.g. `.resx`). Every title, label, placeholder, row-action label, lookup
+text and engine message (validation, conflict, not found) is a resource key with the literal text as
+the fallback. The schema carries `culture`, `direction` (`ltr`/`rtl`) and `calendar`
+(`gregorian`/`umAlQura`, from `DisplayCalendar`), taken from the request culture
+(`UseRequestLocalization`). `CrudText` is the one virtual place that translates.
+
+**Renderers (pro).** The first renderer is **Blazor** (`ArchitectureEngine.Pro.Ui.Blazor`, in the
+private pro repo). It serves every page at `{BasePath}/{page}` (default `/admin/{page}`) with zero
+per-page markup: navigation by group, grid with sort and paging, search form, add/edit dialog by
+field type, lookups as selects, master-detail through child row actions (`?f.parentId=1`, the parent
+field fixed in the form), server-side field errors, delete confirmation, RTL and Hijri display.
+**Built with its own components, no third-party UI library**, themed with CSS variables
+(`architecture-engine.css`).
+
+- It talks to the engine's HTTP API through `CrudUiClient` (every method virtual). Auth headers,
+  tenant and language are added by `ICrudUiRequestHandler` implementations, so the UI works the same
+  for a same-app Interactive Server UI or a separate front end (`ApiBaseAddress`).
+- Its own button texts come in English and Arabic; `CrudUiOptions.Texts` adds or overrides any language.
+- Known gaps: the client is HTTP-only (an in-process client for cookie-auth Server apps is future
+  work); enum fields have no options in the schema yet; Hijri input uses a Gregorian date picker with
+  a Hijri preview.
 
 ---
 
@@ -983,7 +1001,7 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **2b. Events & behaviors** ✅ done | `CrudPageEvents<TModel>` (replaces hooks), `ICrudEventHandler<T>`, custom + domain events, transaction phase per handler, `ICrudBehavior<TModel>`, Strict/Pragmatic architecture tests | The example's capital-city rule moves from a controller override to a `CityEvents` class; a cross-page audit handler logs every create |
 | **3. Relations & both DB paths** ✅ done | `[Lookup]` + lookup endpoint (tenant-safe foreign keys), `[Parent]` master-detail, `[RowAction]` + automatic child actions, schema parent/children/lookups; code-first and database-first examples | Packages → Package courses (Courses as lookup) in both examples |
 | **3b. Read/write & tenant databases** ✅ done | `ICrudReadStore`/`ICrudWriteStore` split, `UseReadStore<T>()`, consistency rules, `ReadEntity` (views / read tables); `ITenantConnectionResolver`, `UseTenantDatabases` with a shared + dedicated mix, host database for shared pages | Example reads lists from a view; one tenant on its own database while two others share one, and the leak suite passes across both |
-| **4. Localization + first renderer (pro)** | ar/en, RTL/Hijri hints, generic UI with own components | Sample pages usable in a browser with no per-page markup |
+| **4. Localization + first renderer (pro)** ✅ done | ar/en (`UseLocalization<T>`, translated schema + messages), RTL/Hijri hints, Blazor generic UI with own components (pro repo) | Every example page usable at `/admin` in English and Arabic with no per-page markup, including Packages → Package courses |
 | **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
@@ -999,7 +1017,7 @@ tests proving the other methods keep their default behavior.
 | # | Question | Decision (2026-11-24) |
 |---|---|---|
 | 1 | Product name | **ArchitectureEngine**, changeable via `EngineName` (§3.1) |
-| 2 | First UI | **API + schema only for v1.** Renderer target decided at phase 4. |
+| 2 | First UI | **API + schema for v1**; the first renderer is **Blazor** (phase 4, pro, §11) |
 | 3 | UI component library | **Own components, no third-party library** |
 | 4 | Database approach | **Both code-first and database-first**, first-class |
 | 5 | Licensing | **Open core (MIT) + paid pro packages** (§14). Pro features ship as **separate closed-source packages**, activated by **one offline-verified signed license key**. A missing or expired key warns but never blocks production. Licensing is by version. No phone-home. (§14.1–14.2) |
@@ -1008,7 +1026,6 @@ tests proving the other methods keep their default behavior.
 | 8 | Main example | **Clean Architecture** (Domain / Application / Infrastructure / Api); Application depends only on framework-free engine packages, `Abstractions` and `Core` (§13.2). More examples are welcome. |
 | 9 | Extensibility | **Override anything, one method at a time**: every extension class is non-sealed and every public/protected method is virtual. No controller or service by default; page-specific and app-wide subclasses are picked up automatically (§7.1). Enforced by an architecture test. |
 | 10 | DDD | **DDD-compatible, not DDD-imposing**: no DDD base classes in the engine; private setters are never written; aggregates customize writes by calling domain methods in a mapper or service override (§6.5). |
-
 | 11 | Extension modes | **Strict** (Application → Abstractions only; events + behaviors) **and Pragmatic** (+ Core inheritance); each team chooses (§7.0) |
 | 12 | Events vs hooks | Both kept as concepts, **one pipeline**: page rules are `CrudPageEvents<TModel>` (override what you need); cross-page and custom events use `ICrudEventHandler<T>` (§7.0) |
 | 13 | After-event timing | After commit by default; a handler can opt into the transaction. A failed after-commit handler: success + log (setting for 500) |
@@ -1018,6 +1035,8 @@ tests proving the other methods keep their default behavior.
 | 17 | Text case | Follows the database unless `[Search(Case = ...)]` or `CaseInsensitiveText` says otherwise (§5) |
 | 18 | Read/write (CQRS) | Free, three optional levels: read/write store split (replicas), built-in consistency rules (own-write reloads and unique checks hit the write side), and a separate `ReadEntity` per page (§6.6) |
 | 19 | Tenant databases | **Shared and dedicated together**: any tenant can have its own database while others share one, set per tenant; shared pages use a host database; the tenant filter stays on everywhere. Routing is free; provisioning and migration tooling is pro (§9.5) |
+| 20 | Localization | **Free**, through `IStringLocalizer`; attribute texts are resource keys with literal fallback; schema carries culture, direction and calendar (§11) |
+| 21 | Pro repo | `ArchitectureEngine.Pro` is a separate private repo with its own build and local feed; pro packages reference only free packages; examples consume them by package (§14) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

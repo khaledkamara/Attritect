@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json;
 using ArchitectureEngine.Abstractions;
 using ArchitectureEngine.Core.Events;
+using ArchitectureEngine.Core.Localization;
 using ArchitectureEngine.Core.Mapping;
 using ArchitectureEngine.Core.Metadata;
 using ArchitectureEngine.Core.Query;
@@ -64,6 +65,7 @@ public class CrudServiceContext<TModel, TEntity>(
     CrudEventPublisher events,
     ValueParser parser,
     ITenantContext tenant,
+    CrudText text,
     IServiceProvider services)
     where TModel : class
     where TEntity : class
@@ -101,6 +103,9 @@ public class CrudServiceContext<TModel, TEntity>(
 
     /// <summary>The caller's tenant.</summary>
     public virtual ITenantContext Tenant { get; } = tenant;
+
+    /// <summary>Translation of messages and labels.</summary>
+    public virtual CrudText Text { get; } = text;
 
     /// <summary>The request's service provider (validation attributes, events).</summary>
     public virtual IServiceProvider Services { get; } = services;
@@ -484,7 +489,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             if (value is null || value is string { Length: 0 })
                 continue;
             if (await ExistsWithValueAsync(property, value, existingKey, cancellationToken).ConfigureAwait(false))
-                Add(property.JsonName, $"{property.Label} '{value}' is already used.");
+                Add(property.JsonName, Context.Text.Format("{0} '{1}' is already used.", Context.Text.Translate(property.Label), value));
         }
 
         foreach (var property in PageMetadata.Properties.Where(p => p.ReferencedPageModel is not null && p.Field is not null && !errors.ContainsKey(p.JsonName)))
@@ -512,13 +517,13 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         ArgumentNullException.ThrowIfNull(property);
         if (value is null)
-            return property.Parent is not null ? $"{property.Label} is required." : null;
+            return property.Parent is not null ? Context.Text.Format("{0} is required.", Context.Text.Translate(property.Label)) : null;
 
         var target = Context.Registry.GetReferencedPage(property);
         var source = Context.Services.GetRequiredKeyedService<ICrudLookupSource>(target.Id);
         return await source.IsVisibleAsync(value, cancellationToken).ConfigureAwait(false)
             ? null
-            : $"{property.Label} '{value}' doesn't exist.";
+            : Context.Text.Format("{0} '{1}' doesn't exist.", Context.Text.Translate(property.Label), value);
     }
 
     /// <summary>On child pages, listing needs the parent filter (unless the parent says otherwise).</summary>
@@ -532,7 +537,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
                                               && !string.IsNullOrWhiteSpace(f.Value));
         if (!hasValue)
             throw new CrudValidationException(parent.JsonName,
-                $"Choose the {Context.Registry.GetReferencedPage(parent).ItemTitle} first (f.{parent.JsonName}=...).");
+                Context.Text.Format("Choose the {0} first (f.{1}=...).", Context.Text.Translate(Context.Registry.GetReferencedPage(parent).ItemTitle), parent.JsonName));
     }
 
     /// <summary>On child pages, a row can't move to another parent.</summary>
@@ -544,7 +549,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             return;
 
         if (!Equals(foreignKey.GetValue(entity), parent.Property.GetValue(model)))
-            throw new CrudValidationException(parent.JsonName, $"{parent.Label} can't be changed.");
+            throw new CrudValidationException(parent.JsonName, Context.Text.Format("{0} can't be changed.", Context.Text.Translate(parent.Label)));
     }
 
     /// <summary>True when another row (not <paramref name="excludeKey"/>) has this value.</summary>

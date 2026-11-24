@@ -37,6 +37,22 @@ public class CrudEngineOptions
     /// </summary>
     public virtual bool ThrowOnAfterCommitFailure { get; set; }
 
+    /// <summary>The resource type for translating titles, labels and messages (see <see cref="UseLocalization{TResource}"/>).</summary>
+    public virtual Type? LocalizationResource { get; private set; }
+
+    /// <summary>Calendar hint for renderers. Default: from the request culture (ar-SA → Umm al-Qura).</summary>
+    public virtual Localization.DisplayCalendar DisplayCalendar { get; set; } = Localization.DisplayCalendar.FromCulture;
+
+    /// <summary>
+    /// Translates page titles, labels and engine messages with <c>IStringLocalizer&lt;TResource&gt;</c> for the
+    /// request culture. The texts in attributes are the keys. Needs <c>services.AddLocalization()</c>.
+    /// </summary>
+    public virtual CrudEngineOptions UseLocalization<TResource>()
+    {
+        LocalizationResource = typeof(TResource);
+        return this;
+    }
+
     /// <summary>The tenant id type when multi-tenancy is on (<see cref="UseMultiTenancy{TKey}"/>), else null.</summary>
     public virtual Type? TenantKeyType { get; private set; }
 

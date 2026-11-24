@@ -197,7 +197,7 @@ public class CrudQueryBuilder<TModel, TEntity>
             specs = sort.Select(s =>
             {
                 var p = PageMetadata.Find(s.Field);
-                if (p is null || p.Grid?.Sortable != true || PathOf(p) is null)
+                if (p is null || !IsSortable(p) || PathOf(p) is null)
                     throw new CrudValidationException("sort", $"'{s.Field}' isn't a sortable column.");
                 return (p, s.Descending);
             }).ToList();
@@ -217,6 +217,18 @@ public class CrudQueryBuilder<TModel, TEntity>
             query = ApplyOrder(query, PageMetadata.Key, false, ordered);
 
         return query;
+    }
+
+    /// <summary>
+    /// Whether a property may be requested as a sort: sortable columns, plus the key and the page's default-sort
+    /// fields (the engine orders by those anyway, and renderers echo the schema's default sort back).
+    /// </summary>
+    protected virtual bool IsSortable(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.Grid?.Sortable == true
+               || property == PageMetadata.Key
+               || PageMetadata.DefaultSort.Any(d => string.Equals(d.Field, property.Name, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Adds one OrderBy/ThenBy clause.</summary>

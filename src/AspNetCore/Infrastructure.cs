@@ -215,7 +215,7 @@ public class CrudExceptionFilter(CrudHttpOptions options) : IExceptionFilter
 }
 
 /// <summary><c>GET {prefix}/pages</c>: the pages the caller may view (for menus).</summary>
-public class CrudPagesController(PageRegistry registry, ICrudPermissionProvider permissions) : ControllerBase
+public class CrudPagesController(PageRegistry registry, ICrudPermissionProvider permissions, ArchitectureEngine.Core.Localization.CrudText text) : ControllerBase
 {
     /// <summary>Lists visible pages.</summary>
     [HttpGet("")]
@@ -225,7 +225,14 @@ public class CrudPagesController(PageRegistry registry, ICrudPermissionProvider 
         foreach (var page in registry.Pages)
         {
             if (await permissions.IsAllowedAsync(page.Permission, CrudAction.View, cancellationToken).ConfigureAwait(false))
-                visible.Add(new { id = page.Id, title = page.Title, itemTitle = page.ItemTitle, group = page.Group });
+                visible.Add(new
+                {
+                    id = page.Id,
+                    title = text.Translate(page.Title),
+                    itemTitle = text.Translate(page.ItemTitle),
+                    group = page.Group is null ? null : text.Translate(page.Group),
+                    parent = page.ParentProperty is { } parent ? registry.GetReferencedPage(parent).Id : null,
+                });
         }
 
         return Ok(visible);

@@ -6,6 +6,15 @@ public sealed record PageSchema
     /// <summary>Schema format version.</summary>
     public int SchemaVersion { get; init; } = 1;
 
+    /// <summary>UI culture the texts are in, e.g. <c>ar-SA</c>.</summary>
+    public string? Culture { get; init; }
+
+    /// <summary>Text direction for renderers: <c>rtl</c> or <c>ltr</c>.</summary>
+    public string Direction { get; init; } = "ltr";
+
+    /// <summary>Calendar to display and enter dates with: <c>gregorian</c> or <c>umAlQura</c> (values stay ISO/Gregorian).</summary>
+    public string Calendar { get; init; } = "gregorian";
+
     /// <summary>Page id.</summary>
     public required string Page { get; init; }
 

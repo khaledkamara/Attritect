@@ -1,14 +1,21 @@
 using System.Text.Json;
 using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Localization;
 using ArchitectureEngine.Core.Metadata;
 
 namespace ArchitectureEngine.Core.Schema;
 
 /// <summary>Builds the renderer-neutral <see cref="PageSchema"/> from page metadata. Override any step.</summary>
-public class PageSchemaBuilder(PageRegistry registry)
+public class PageSchemaBuilder(PageRegistry registry, CrudText text)
 {
     /// <summary>All pages (for lookups, parents and children).</summary>
     protected virtual PageRegistry Registry { get; } = registry;
+
+    /// <summary>Translation and culture hints for the current request.</summary>
+    protected virtual CrudText Text { get; } = text;
+
+    /// <summary>Translates a display text (attribute strings are resource keys).</summary>
+    protected virtual string T(string value) => Text.Translate(value);
 
     /// <summary>Builds the schema for a page, given the caller's permissions.</summary>
     public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions)
@@ -19,9 +26,12 @@ public class PageSchemaBuilder(PageRegistry registry)
         return new PageSchema
         {
             Page = page.Id,
-            Title = page.Title,
-            ItemTitle = page.ItemTitle,
-            Group = page.Group,
+            Culture = Text.Culture,
+            Direction = Text.Direction,
+            Calendar = Text.Calendar,
+            Title = T(page.Title),
+            ItemTitle = T(page.ItemTitle),
+            Group = page.Group is null ? null : T(page.Group),
             Key = page.Key.JsonName,
             Permissions = permissions,
             Columns = page.Properties.Where(p => p.Grid is not null).OrderBy(p => p.Grid!.Order).Select(BuildColumn).ToList(),
@@ -35,7 +45,7 @@ public class PageSchemaBuilder(PageRegistry registry)
                 ? new ParentSchema(Registry.GetReferencedPage(parent).Id, parent.JsonName, parent.Parent!.RequiredForList)
                 : null,
             Children = Registry.ChildrenOf(page)
-                .Select(c => new ChildSchema(c.Page.Id, c.Page.Title, c.ForeignKey.JsonName))
+                .Select(c => new ChildSchema(c.Page.Id, T(c.Page.Title), c.ForeignKey.JsonName))
                 .ToList(),
         };
     }
@@ -51,7 +61,7 @@ public class PageSchemaBuilder(PageRegistry registry)
     protected virtual ColumnSchema BuildColumn(PropertyMetadata property)
     {
         ArgumentNullException.ThrowIfNull(property);
-        return new ColumnSchema(property.JsonName, property.Grid!.Title ?? property.Label, TypeName(property.ClrType),
+        return new ColumnSchema(property.JsonName, T(property.Grid!.Title ?? property.Label), TypeName(property.ClrType),
             property.Grid.Sortable, property.Grid.Format);
     }
 
@@ -60,7 +70,7 @@ public class PageSchemaBuilder(PageRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(property);
         var op = property.Search!.Op;
-        return new SearchSchema(property.JsonName, property.Search.Label ?? property.Label,
+        return new SearchSchema(property.JsonName, T(property.Search.Label ?? property.Label),
             JsonNamingPolicy.CamelCase.ConvertName(op.ToString()), InputFor(property, FieldType.Auto), TypeName(property.ClrType))
         {
             IgnoreCase = property.Search.Case switch
@@ -76,8 +86,9 @@ public class PageSchemaBuilder(PageRegistry registry)
     protected virtual FieldSchema BuildField(PropertyMetadata property)
     {
         ArgumentNullException.ThrowIfNull(property);
-        return new FieldSchema(property.JsonName, property.Label, InputFor(property, property.Field!.Type), TypeName(property.ClrType),
-            property.IsRequired || property.Parent is not null, property.MaxLength, property.Pattern, property.IsUnique, property.Field.Placeholder)
+        return new FieldSchema(property.JsonName, T(property.Label), InputFor(property, property.Field!.Type), TypeName(property.ClrType),
+            property.IsRequired || property.Parent is not null, property.MaxLength, property.Pattern, property.IsUnique,
+            property.Field.Placeholder is null ? null : T(property.Field.Placeholder))
         {
             Lookup = BuildLookup(property),
         };
@@ -98,13 +109,13 @@ public class PageSchemaBuilder(PageRegistry registry)
 
         actions.AddRange(Registry.ChildrenOf(page).Select(c => new RowActionSchema($"child:{c.Page.Id}")
         {
-            Label = c.Page.Title,
+            Label = T(c.Page.Title),
             Navigate = $"/{c.Page.Id}?f.{c.ForeignKey.JsonName}={{{page.Key.JsonName}}}",
         }));
 
         actions.AddRange(page.RowActions.Select(a => new RowActionSchema(a.Id, a.EnabledBy)
         {
-            Label = a.Label ?? a.Id,
+            Label = T(a.Label ?? a.Id),
             Icon = a.Icon,
             Navigate = a.Navigate,
         }));

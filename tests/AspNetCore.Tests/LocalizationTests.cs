@@ -1,0 +1,92 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Localization;
+
+namespace ArchitectureEngine.AspNetCore.Tests;
+
+/// <summary>A dictionary-based localizer standing in for .resx files: Arabic texts for a few keys.</summary>
+public sealed class TestLocalizerFactory : IStringLocalizerFactory
+{
+    public IStringLocalizer Create(Type resourceSource) => new ArabicLocalizer();
+    public IStringLocalizer Create(string baseName, string location) => new ArabicLocalizer();
+
+    private sealed class ArabicLocalizer : IStringLocalizer
+    {
+        private static readonly Dictionary<string, string> Arabic = new()
+        {
+            ["Widgets"] = "العناصر",
+            ["Widget"] = "عنصر",
+            ["Name"] = "الاسم",
+            ["{0} '{1}' is already used."] = "{0} '{1}' مستخدم من قبل.",
+        };
+
+        public LocalizedString this[string name] =>
+            CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar" && Arabic.TryGetValue(name, out var value)
+                ? new LocalizedString(name, value)
+                : new LocalizedString(name, name, resourceNotFound: true);
+
+        public LocalizedString this[string name, params object[] arguments] => this[name];
+
+        public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures) => [];
+    }
+}
+
+public sealed class LocalizationTests : IAsyncLifetime
+{
+    private TestApp _app = null!;
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => _app = await TestApp.StartAsync();
+
+    public ValueTask DisposeAsync() => _app.DisposeAsync();
+
+    private HttpClient Client(string language)
+    {
+        var client = _app.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+        return client;
+    }
+
+    [Fact]
+    public async Task Arabic_request_gets_translated_texts_rtl_and_the_hijri_calendar()
+    {
+        var schema = await Client("ar-SA").GetFromJsonAsync<JsonElement>("/api/crud/widgets/schema", Ct);
+
+        Assert.Equal("ar-SA", schema.GetProperty("culture").GetString());
+        Assert.Equal("rtl", schema.GetProperty("direction").GetString());
+        Assert.Equal("umAlQura", schema.GetProperty("calendar").GetString());
+        Assert.Equal("العناصر", schema.GetProperty("title").GetString());
+        Assert.Equal("عنصر", schema.GetProperty("itemTitle").GetString());
+        Assert.Equal("الاسم", schema.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("name").GetString() == "name").GetProperty("label").GetString());
+    }
+
+    [Fact]
+    public async Task English_request_keeps_the_attribute_texts()
+    {
+        var schema = await Client("en").GetFromJsonAsync<JsonElement>("/api/crud/widgets/schema", Ct);
+
+        Assert.Equal("ltr", schema.GetProperty("direction").GetString());
+        Assert.Equal("gregorian", schema.GetProperty("calendar").GetString());
+        Assert.Equal("Widgets", schema.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Engine_messages_are_translated()
+    {
+        await Client("en").PostAsJsonAsync("/api/crud/widgets", new { name = "Twice" }, Ct);
+        using var response = await Client("ar-SA").PostAsJsonAsync("/api/crud/widgets", new { name = "Twice" }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("الاسم 'Twice' مستخدم من قبل.", problem.GetProperty("errors").GetProperty("name")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Pages_list_is_translated()
+    {
+        var pages = await Client("ar-SA").GetFromJsonAsync<JsonElement>("/api/crud/pages", Ct);
+        Assert.Contains(pages.EnumerateArray(), p => p.GetProperty("title").GetString() == "العناصر");
+    }
+}

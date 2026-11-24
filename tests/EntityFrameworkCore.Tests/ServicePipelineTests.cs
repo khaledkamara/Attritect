@@ -54,6 +54,17 @@ public sealed class ServicePipelineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Key_and_default_sort_fields_can_always_be_requested()
+    {
+        // CategoryModel's key isn't a [Grid(Sortable)] column, but it's the default sort that renderers echo back.
+        var result = await WithService<CategoryModel, PagedResult<CategoryModel>>(s =>
+            s.ListAsync(new PageQuery { Sort = [new SortSpec("id", Descending: true)] }, Ct));
+
+        Assert.Equal(3, result.Total);
+        Assert.True(result.Items[0].Id > result.Items[^1].Id);
+    }
+
+    [Fact]
     public async Task Projection_flattens_navigations_in_SQL()
     {
         var result = await WithService<ProductModel, PagedResult<ProductModel>>(s =>

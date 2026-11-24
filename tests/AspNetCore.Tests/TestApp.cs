@@ -273,7 +273,9 @@ public sealed class TestApp : IAsyncDisposable
         await connection.OpenAsync();
         builder.Services.AddDbContext<TestDb>(o => o.UseSqlite(connection));
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", null);
-        var engineBuilder = builder.Services.AddCrudEngine(o => o.AddPagesFrom(typeof(TestApp).Assembly).UseMultiTenancy<int>())
+        builder.Services.AddLocalization();
+        builder.Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizerFactory, TestLocalizerFactory>();
+        var engineBuilder = builder.Services.AddCrudEngine(o => o.AddPagesFrom(typeof(TestApp).Assembly).UseMultiTenancy<int>().UseLocalization<TestApp>())
             .UseEntityFrameworkCore<TestDb>()
             .AddHttpApi(o =>
             {
@@ -284,6 +286,10 @@ public sealed class TestApp : IAsyncDisposable
         configure?.Invoke(builder.Services);
 
         var app = builder.Build();
+        app.UseRequestLocalization(new RequestLocalizationOptions()
+            .SetDefaultCulture("en")
+            .AddSupportedCultures("en", "ar-SA")
+            .AddSupportedUICultures("en", "ar-SA"));
         app.UseAuthentication();
         app.MapCrudEngine();
         // App code using the lookup helper on a table directly (tenant-filtered by convention).
