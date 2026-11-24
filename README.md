@@ -50,7 +50,9 @@ Both examples (code-first and database-first) show Packages → Courses.
 - **First renderer (pro):** a Blazor admin UI that serves every page at `/admin/{page}` with no per-page markup.
   It lives in the private `ArchitectureEngine.Pro` repo.
 
-194 engine tests. Next is phase 5: productize (licensing, source generator, audit, import/export, docs). The design and roadmap are in [docs/design.md](docs/design.md).
+**Phase 5a done (pro repo)**: license keys for the pro packages: offline-signed and never blocking.
+
+194 engine tests. Next in phase 5: source generator and analyzers, audit, import/export, docs. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>

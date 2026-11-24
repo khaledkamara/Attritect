@@ -941,8 +941,11 @@ on the free core, and the open-core promise stays honest.
 
 ### 14.2 The license key
 
-**Format:** a signed token (JSON payload + Ed25519 signature, base64), validated **offline** with a
-public key embedded in `Pro.Licensing`. The private signing key never leaves the vendor's machine.
+**Format (implemented in phase 5a):** `AE1.{payload}.{signature}`, both base64url. The payload is the
+license JSON; the signature is **ECDSA P-256 / SHA-256** (built into .NET; .NET has no built-in Ed25519
+and the engine takes no third-party dependencies). Validated **offline** with the public key embedded in
+`LicenseVerifier.VendorPublicKey`. The private signing key never leaves the vendor's machine and is never
+committed.
 
 ```json
 {
@@ -961,9 +964,14 @@ public key embedded in `Pro.Licensing`. The private signing key never leaves the
 `license.key` file next to the app:
 
 ```csharp
-builder.Services.AddCrudEngine(...)
-                .AddPro(o => o.LicenseKey = builder.Configuration["ArchitectureEngine:LicenseKey"]);
+builder.Services.AddProLicense(o => o.LicenseKey = "...");   // optional: every pro package adds licensing itself
 ```
+
+The key is looked up in this order: `ProLicenseOptions.LicenseKey`, configuration
+`ArchitectureEngine:LicenseKey` (so also the environment variable `ArchitectureEngine__LicenseKey`), then a
+`license.key` file in the app folder. Each pro package registers its feature (`AddProFeature("ui", assembly)`);
+`ProLicenseReporter` (a hosted service) logs each feature's state at startup and, while any is unlicensed,
+once a day. `ProLicense.IsLicensed(feature)` is available to pro code, but no pro feature blocks on it.
 
 **Rules:**
 | Situation | Behavior |
@@ -980,7 +988,7 @@ builder.Services.AddCrudEngine(...)
   before `updatesUntil`. Renewal extends updates. Customers never lose versions they paid for.
 - **No obfuscation effort.** .NET IL is easy to decompile. The key keeps honest companies honest, and
   the EULA is the real protection. Effort goes into the product, not into anti-cracking.
-- **Vendor tooling:** a small private CLI (`license-tool issue|verify`) in the pro repo signs keys.
+- **Vendor tooling:** `tools/LicenseTool` in the pro repo (`keygen`, `issue`, `verify`), never packed or shipped.
   A license portal is out of scope until there are customers.
 
 ### 14.3 Feature boundaries can still move
@@ -1002,7 +1010,8 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **3. Relations & both DB paths** ✅ done | `[Lookup]` + lookup endpoint (tenant-safe foreign keys), `[Parent]` master-detail, `[RowAction]` + automatic child actions, schema parent/children/lookups; code-first and database-first examples | Packages → Package courses (Courses as lookup) in both examples |
 | **3b. Read/write & tenant databases** ✅ done | `ICrudReadStore`/`ICrudWriteStore` split, `UseReadStore<T>()`, consistency rules, `ReadEntity` (views / read tables); `ITenantConnectionResolver`, `UseTenantDatabases` with a shared + dedicated mix, host database for shared pages | Example reads lists from a view; one tenant on its own database while two others share one, and the leak suite passes across both |
 | **4. Localization + first renderer (pro)** ✅ done | ar/en (`UseLocalization<T>`, translated schema + messages), RTL/Hijri hints, Blazor generic UI with own components (pro repo) | Every example page usable at `/admin` in English and Arabic with no per-page markup, including Packages → Package courses |
-| **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |
+| **5a. Licensing (pro)** ✅ done | `Pro.Licensing` (offline ECDSA-signed keys, build-date coverage, features, expiry, startup + daily warnings), `license-tool` (keygen / issue / verify), the Blazor UI registered as the `ui` feature | Tampered, foreign, expired and not-covered keys are rejected in tests; the example logs a trial warning and keeps working |
+| **5. Productize** (rest) | Source generator + analyzers, audit, import/export, docs site, NuGet packaging | Used in one new real project |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
 create, update, delete and the unique check, and no query is evaluated in memory. **The override
@@ -1037,6 +1046,7 @@ tests proving the other methods keep their default behavior.
 | 19 | Tenant databases | **Shared and dedicated together**: any tenant can have its own database while others share one, set per tenant; shared pages use a host database; the tenant filter stays on everywhere. Routing is free; provisioning and migration tooling is pro (§9.5) |
 | 20 | Localization | **Free**, through `IStringLocalizer`; attribute texts are resource keys with literal fallback; schema carries culture, direction and calendar (§11) |
 | 21 | Pro repo | `ArchitectureEngine.Pro` is a separate private repo with its own build and local feed; pro packages reference only free packages; examples consume them by package (§14) |
+| 22 | License signature | **ECDSA P-256** instead of Ed25519: built into .NET, no third-party library; same offline model (§14.2) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions
