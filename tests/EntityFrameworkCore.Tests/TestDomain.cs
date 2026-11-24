@@ -104,6 +104,9 @@ public class TestDb : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<Gadget> Gadgets => Set<Gadget>();
+    public DbSet<Memo> Memos => Set<Memo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -111,6 +114,8 @@ public class TestDb : DbContext
         modelBuilder.Entity<ProductView>().ToView("ProductView").HasKey(v => v.Id);
         modelBuilder.Entity<Product>().HasIndex(p => p.Name).IsUnique();
         modelBuilder.Entity<Product>().HasOne(p => p.Category).WithMany(c => c.Products).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Brand>().HasIndex(b => b.Name).IsUnique();
+        modelBuilder.Entity<Gadget>().HasOne(g => g.Brand).WithMany().OnDelete(DeleteBehavior.Restrict);
     }
 }
 

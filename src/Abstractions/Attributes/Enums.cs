@@ -88,4 +88,22 @@ public enum CrudAction
     Update,
     /// <summary>Delete.</summary>
     Delete,
+    /// <summary>See and restore soft-deleted rows.</summary>
+    Restore,
+    /// <summary>Permanently delete soft-deleted rows.</summary>
+    Purge,
+}
+
+/// <summary>What deleting a row does.</summary>
+public enum DeleteMode
+{
+    /// <summary>
+    /// Soft when the entity has the soft-delete flag (default <c>bool IsDeleted</c>), hard otherwise. The app-wide
+    /// default (<c>CrudEngineOptions.DefaultDeleteMode</c>) decides pages left on Auto.
+    /// </summary>
+    Auto,
+    /// <summary>The row is removed from the database.</summary>
+    Hard,
+    /// <summary>The row is marked deleted (flag, plus <c>DeletedAt</c> if present), hidden everywhere, and can be restored or purged. Startup fails if the entity has no flag.</summary>
+    Soft,
 }

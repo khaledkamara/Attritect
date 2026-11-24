@@ -33,6 +33,9 @@ public sealed record PageSchema
     /// <summary>What the current caller may do.</summary>
     public required PermissionsSchema Permissions { get; init; }
 
+    /// <summary>True when deleting marks rows deleted (they can be listed, restored and purged).</summary>
+    public bool SoftDelete { get; init; }
+
     /// <summary>List columns.</summary>
     public IReadOnlyList<ColumnSchema> Columns { get; init; } = [];
 
@@ -85,7 +88,14 @@ public sealed record LookupItem(object Value, string Text);
 /// <param name="Create">May create.</param>
 /// <param name="Update">May update.</param>
 /// <param name="Delete">May delete.</param>
-public sealed record PermissionsSchema(bool View, bool Create, bool Update, bool Delete);
+public sealed record PermissionsSchema(bool View, bool Create, bool Update, bool Delete)
+{
+    /// <summary>May see and restore soft-deleted rows.</summary>
+    public bool Restore { get; init; }
+
+    /// <summary>May permanently delete soft-deleted rows.</summary>
+    public bool Purge { get; init; }
+}
 
 /// <summary>A list column.</summary>
 /// <param name="Name">camelCase field name.</param>

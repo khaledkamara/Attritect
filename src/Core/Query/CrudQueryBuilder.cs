@@ -19,6 +19,17 @@ public class CrudQueryContext(PageRegistry registry, ValueParser parser, CrudEng
     public virtual CrudEngineOptions Options { get; } = options;
 }
 
+/// <summary>Which rows of a soft-delete page a query sees.</summary>
+public enum RowState
+{
+    /// <summary>Rows not deleted (everything normal operations see).</summary>
+    Active,
+    /// <summary>Soft-deleted rows only (the "deleted items" list, restore, purge).</summary>
+    Deleted,
+    /// <summary>Both (e.g. unique checks: a deleted row still holds its unique values).</summary>
+    Any,
+}
+
 /// <summary>
 /// Turns a <see cref="PageQuery"/> into SQL-translatable LINQ: fixed filters, search, sorting and paging.
 /// Everything stays <see cref="IQueryable{T}"/>; values are parameterized. Override any step.
@@ -49,11 +60,14 @@ public class CrudQueryBuilder<TModel, TEntity>
     /// <summary>The page.</summary>
     protected virtual PageMetadata PageMetadata { get; }
 
-    /// <summary>Applies fixed filters, search and sorting (not paging).</summary>
-    public virtual IQueryable<TEntity> Apply(IQueryable<TEntity> query, PageQuery pageQuery)
+    /// <summary>Applies fixed filters, search and sorting (not paging), over active rows.</summary>
+    public virtual IQueryable<TEntity> Apply(IQueryable<TEntity> query, PageQuery pageQuery) => Apply(query, pageQuery, RowState.Active);
+
+    /// <summary>Applies fixed filters, search and sorting (not paging), over the given rows (active or soft-deleted).</summary>
+    public virtual IQueryable<TEntity> Apply(IQueryable<TEntity> query, PageQuery pageQuery, RowState rows)
     {
         ArgumentNullException.ThrowIfNull(pageQuery);
-        query = ApplyFixedFilters(query);
+        query = ApplyFixedFilters(query, rows);
         query = ApplySearch(query, pageQuery.Filters);
         return ApplySort(query, pageQuery.Sort);
     }
@@ -111,9 +125,13 @@ public class CrudQueryBuilder<TModel, TEntity>
     protected virtual CrudForbiddenException NoActiveTenant() =>
         new($"'{PageMetadata.Id}' needs an active tenant. Select a tenant and try again.");
 
-    /// <summary>Applies <c>[Filter]</c> values: ORed within a property, ANDed across properties.</summary>
-    public virtual IQueryable<TEntity> ApplyFixedFilters(IQueryable<TEntity> query)
+    /// <summary>Applies <c>[Filter]</c> values and hides soft-deleted rows.</summary>
+    public virtual IQueryable<TEntity> ApplyFixedFilters(IQueryable<TEntity> query) => ApplyFixedFilters(query, RowState.Active);
+
+    /// <summary>Applies <c>[Filter]</c> values (ORed within a property, ANDed across) and the soft-delete state.</summary>
+    public virtual IQueryable<TEntity> ApplyFixedFilters(IQueryable<TEntity> query, RowState rows)
     {
+        query = ApplyRowState(query, rows);
         foreach (var property in PageMetadata.Properties.Where(p => p.Filters.Count > 0))
         {
             Expression<Func<TEntity, bool>>? combined = null;
@@ -128,6 +146,24 @@ public class CrudQueryBuilder<TModel, TEntity>
         }
 
         return query;
+    }
+
+    /// <summary>
+    /// On soft-delete pages, keeps active rows, deleted rows or both. Other pages have no deleted rows: asking
+    /// for <see cref="RowState.Deleted"/> there returns nothing.
+    /// </summary>
+    public virtual IQueryable<TEntity> ApplyRowState(IQueryable<TEntity> query, RowState rows)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (rows == RowState.Any) return query;
+        if (PageMetadata.SoftDeleteProperty is not { } flag)
+            return rows == RowState.Active ? query : query.Where(_ => false);
+
+        var property = typeof(TEntity).GetProperty(flag.Name)
+            ?? throw new InvalidOperationException($"'{typeof(TEntity).Name}' has no '{flag.Name}' (soft delete).");
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var body = Expression.Equal(Expression.Property(parameter, property), Expression.Constant(rows == RowState.Deleted));
+        return query.Where(Expression.Lambda<Func<TEntity, bool>>(body, parameter));
     }
 
     /// <summary>Applies search filters for properties marked <c>[Search]</c>. Unknown keys and empty values are ignored.</summary>

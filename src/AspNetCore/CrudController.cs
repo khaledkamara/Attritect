@@ -97,6 +97,33 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
         return NoContent();
     }
 
+    /// <summary>Soft-deleted rows (soft-delete pages), with the list's filters, sort and paging. Needs Restore or Purge.</summary>
+    [HttpGet("deleted")]
+    public virtual async Task<IActionResult> ListDeleted(CancellationToken cancellationToken)
+    {
+        if (!await IsAllowedAsync(CrudAction.Restore, cancellationToken).ConfigureAwait(false)
+            && !await IsAllowedAsync(CrudAction.Purge, cancellationToken).ConfigureAwait(false))
+            return ToDeniedResult();
+        return ToActionResult(await Context.Service.ListDeletedAsync(ReadPageQuery(), cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Restores a soft-deleted row (200, the row). Needs Restore.</summary>
+    [HttpPost("deleted/{id}/restore")]
+    public virtual async Task<IActionResult> Restore(string id, CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.Restore, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        return ToActionResult(await Context.Service.RestoreAsync(id, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Permanently deletes a soft-deleted row (204). Needs Purge.</summary>
+    [HttpDelete("deleted/{id}")]
+    public virtual async Task<IActionResult> Purge(string id, CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.Purge, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        await Context.Service.PurgeAsync(id, cancellationToken).ConfigureAwait(false);
+        return NoContent();
+    }
+
     /// <summary>The page schema for the current caller.</summary>
     [HttpGet("schema")]
     public virtual async Task<IActionResult> Schema(CancellationToken cancellationToken)
@@ -178,7 +205,11 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
         await IsAllowedAsync(CrudAction.View, cancellationToken).ConfigureAwait(false),
         await IsAllowedAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false),
         await IsAllowedAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false),
-        await IsAllowedAsync(CrudAction.Delete, cancellationToken).ConfigureAwait(false));
+        await IsAllowedAsync(CrudAction.Delete, cancellationToken).ConfigureAwait(false))
+    {
+        Restore = PageMetadata.IsSoftDelete && await IsAllowedAsync(CrudAction.Restore, cancellationToken).ConfigureAwait(false),
+        Purge = PageMetadata.IsSoftDelete && await IsAllowedAsync(CrudAction.Purge, cancellationToken).ConfigureAwait(false),
+    };
 
     /// <summary>Reads paging, sorting (<c>sort=name:asc,id:desc</c>) and <c>f.*</c> filters from the query string.</summary>
     protected virtual PageQuery ReadPageQuery()

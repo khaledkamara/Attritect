@@ -1,0 +1,81 @@
+using System.ComponentModel.DataAnnotations;
+using ArchitectureEngine.Abstractions;
+
+namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+
+// ----------------------------------------------------------------- soft delete (Auto: the entity has IsDeleted)
+
+public class Brand
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
+}
+
+[CrudPage("brands", Entity = typeof(Brand))]
+public class BrandModel
+{
+    public int Id { get; set; }
+
+    [Grid(Sortable = true), Search(Op.Contains), Field, Required, Unique]
+    public string Name { get; set; } = "";
+}
+
+/// <summary>Hard-deleted rows that point at a brand (the reference check of soft deletes).</summary>
+public class Gadget
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public int BrandId { get; set; }
+    public Brand? Brand { get; set; }
+}
+
+[CrudPage("gadgets", Entity = typeof(Gadget))]
+public class GadgetModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Name { get; set; } = "";
+
+    [Lookup(typeof(BrandModel)), Field, Required]
+    public int BrandId { get; set; }
+}
+
+/// <summary>An entity with the flag whose page forces hard deletes.</summary>
+public class Memo
+{
+    public int Id { get; set; }
+    public string Text { get; set; } = "";
+    public bool IsDeleted { get; set; }
+}
+
+[CrudPage("memos", Entity = typeof(Memo), Delete = DeleteMode.Hard)]
+public class MemoModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Text { get; set; } = "";
+}
+
+public class BrandEvents(EventLog log) : CrudPageEvents<BrandModel>
+{
+    protected override Task OnDeletedAsync(Deleted<BrandModel> e, CancellationToken cancellationToken) => Log($"deleted {e.Model.Name}");
+    protected override Task OnRestoringAsync(Restoring<BrandModel> e, CancellationToken cancellationToken)
+    {
+        if (e.Model.Name == "Locked") e.Cancel("Locked brands stay deleted.");
+        return Log($"restoring {e.Model.Name}");
+    }
+
+    protected override Task OnRestoredAsync(Restored<BrandModel> e, CancellationToken cancellationToken) => Log($"restored {e.Model.Name}");
+    protected override Task OnPurgingAsync(Purging<BrandModel> e, CancellationToken cancellationToken) => Log($"purging {e.Model.Name}");
+    protected override Task OnPurgedAsync(Purged<BrandModel> e, CancellationToken cancellationToken) => Log($"purged {e.Model.Name}");
+
+    private Task Log(string text)
+    {
+        log.Add(text);
+        return Task.CompletedTask;
+    }
+}

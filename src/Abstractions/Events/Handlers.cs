@@ -54,13 +54,15 @@ public abstract class CrudPageEvents<TModel> :
     ICrudEventHandler<Validating<TModel>>,
     ICrudEventHandler<Creating<TModel>>, ICrudEventHandler<Created<TModel>>,
     ICrudEventHandler<Updating<TModel>>, ICrudEventHandler<Updated<TModel>>,
-    ICrudEventHandler<Deleting<TModel>>, ICrudEventHandler<Deleted<TModel>>
+    ICrudEventHandler<Deleting<TModel>>, ICrudEventHandler<Deleted<TModel>>,
+    ICrudEventHandler<Restoring<TModel>>, ICrudEventHandler<Restored<TModel>>,
+    ICrudEventHandler<Purging<TModel>>, ICrudEventHandler<Purged<TModel>>
     where TModel : class
 {
     /// <summary>Lower runs first. Default 0.</summary>
     public virtual int Order => 0;
 
-    /// <summary>Phase for this class's after-events (Created, Updated, Deleted). Default after commit.</summary>
+    /// <summary>Phase for this class's after-events (Created, Updated, Deleted, Restored, Purged). Default after commit.</summary>
     public virtual EventPhase Phase => EventPhase.AfterCommit;
 
     /// <summary>Before a list is read: change the query, add model filters, or cancel (403).</summary>
@@ -96,6 +98,18 @@ public abstract class CrudPageEvents<TModel> :
     /// <summary>After a delete.</summary>
     protected virtual Task OnDeletedAsync(Deleted<TModel> e, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    /// <summary>Before a soft-deleted row is restored: cancel to veto (409).</summary>
+    protected virtual Task OnRestoringAsync(Restoring<TModel> e, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>After a soft-deleted row was restored.</summary>
+    protected virtual Task OnRestoredAsync(Restored<TModel> e, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>Before a soft-deleted row is purged: cancel to veto (409).</summary>
+    protected virtual Task OnPurgingAsync(Purging<TModel> e, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>After a soft-deleted row was purged.</summary>
+    protected virtual Task OnPurgedAsync(Purged<TModel> e, CancellationToken cancellationToken) => Task.CompletedTask;
+
     Task ICrudEventHandler<Listing<TModel>>.HandleAsync(Listing<TModel> e, CancellationToken ct) => OnListingAsync(e, ct);
     Task ICrudEventHandler<Listed<TModel>>.HandleAsync(Listed<TModel> e, CancellationToken ct) => OnListedAsync(e, ct);
     Task ICrudEventHandler<Viewing<TModel>>.HandleAsync(Viewing<TModel> e, CancellationToken ct) => OnViewingAsync(e, ct);
@@ -107,6 +121,10 @@ public abstract class CrudPageEvents<TModel> :
     Task ICrudEventHandler<Updated<TModel>>.HandleAsync(Updated<TModel> e, CancellationToken ct) => OnUpdatedAsync(e, ct);
     Task ICrudEventHandler<Deleting<TModel>>.HandleAsync(Deleting<TModel> e, CancellationToken ct) => OnDeletingAsync(e, ct);
     Task ICrudEventHandler<Deleted<TModel>>.HandleAsync(Deleted<TModel> e, CancellationToken ct) => OnDeletedAsync(e, ct);
+    Task ICrudEventHandler<Restoring<TModel>>.HandleAsync(Restoring<TModel> e, CancellationToken ct) => OnRestoringAsync(e, ct);
+    Task ICrudEventHandler<Restored<TModel>>.HandleAsync(Restored<TModel> e, CancellationToken ct) => OnRestoredAsync(e, ct);
+    Task ICrudEventHandler<Purging<TModel>>.HandleAsync(Purging<TModel> e, CancellationToken ct) => OnPurgingAsync(e, ct);
+    Task ICrudEventHandler<Purged<TModel>>.HandleAsync(Purged<TModel> e, CancellationToken ct) => OnPurgedAsync(e, ct);
 }
 
 /// <summary>

@@ -1,4 +1,6 @@
 using System.Collections;
+using System.Globalization;
+using System.Linq.Expressions;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Text.Json;
@@ -57,6 +59,15 @@ public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
     /// <see cref="CrudValidationException"/> with every error. Used by import checks and forms.
     /// </summary>
     Task ValidateAsync(TModel model, object? id = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Soft-deleted rows (soft-delete pages only), with the same filters, sort and paging as a list.</summary>
+    Task<PagedResult<TModel>> ListDeletedAsync(PageQuery query, CancellationToken cancellationToken = default);
+
+    /// <summary>Brings a soft-deleted row back (same key) and returns it.</summary>
+    Task<TModel> RestoreAsync(object id, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes a soft-deleted row from the database for good.</summary>
+    Task PurgeAsync(object id, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Dependencies of <see cref="CrudService{TModel, TEntity}"/>, bundled so subclass constructors stay stable.</summary>
@@ -211,6 +222,19 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
+    public virtual Task<PagedResult<TModel>> ListDeletedAsync(PageQuery query, CancellationToken cancellationToken = default)
+    {
+        EnsureSoftDelete();
+        return ListRowsAsync(query, RowState.Deleted, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public virtual Task<TModel> RestoreAsync(object id, CancellationToken cancellationToken = default) => RestoreCoreAsync(id, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task PurgeAsync(object id, CancellationToken cancellationToken = default) => PurgeCoreAsync(id, cancellationToken);
+
+    /// <inheritdoc />
     public virtual async Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default)
     {
         var property = PageMetadata.Find(field ?? string.Empty);
@@ -219,7 +243,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         var typed = ParseFieldValue(property, value);
         var key = excludeId is null ? null : Context.Query.ParseKey(excludeId);
-        return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
+        return !await ExistsWithValueAsync(property, typed, key, RowState.Any, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -236,7 +260,11 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     // ================================================================ core steps
 
     /// <summary>List: <c>Listing</c> → query (+ handler filters) → <c>Listed</c>.</summary>
-    protected virtual async Task<PagedResult<TModel>> ListCoreAsync(PageQuery query, CancellationToken cancellationToken)
+    protected virtual Task<PagedResult<TModel>> ListCoreAsync(PageQuery query, CancellationToken cancellationToken) =>
+        ListRowsAsync(query, RowState.Active, cancellationToken);
+
+    /// <summary>Lists active or soft-deleted rows; <c>Listing</c> handlers (and their filters) apply to both.</summary>
+    protected virtual async Task<PagedResult<TModel>> ListRowsAsync(PageQuery query, RowState rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         var listing = new Listing<TModel>(PageMetadata.Id, query, Context.Services);
@@ -246,7 +274,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         EnsureParentFilter(query);
 
         var (page, size) = Context.Query.NormalizePaging(query.Page, query.Size);
-        var projected = Context.Reader.List(query);
+        var projected = Context.Reader.List(query, rows);
         foreach (var filter in listing.Filters)
             projected = projected.Where(filter);
 
@@ -344,6 +372,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var deleting = new Deleting<TModel>(PageMetadata.Id, key, model!, Context.Services);
         await PublishBeforeAsync(deleting, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(deleting);
+        if (PageMetadata.IsSoftDelete)
+            await EnsureNotReferencedAsync(key, cancellationToken).ConfigureAwait(false);
 
         await CommitAsync(
             async ct =>
@@ -353,6 +383,54 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             },
             _ => new Deleted<TModel>(PageMetadata.Id, key, model!, Context.Services),
             typeof(Deleted<TModel>), [], cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Restore: load the deleted row → <c>Restoring</c> (can veto) → clear the flag → <c>Restored</c>.</summary>
+    protected virtual async Task<TModel> RestoreCoreAsync(object id, CancellationToken cancellationToken)
+    {
+        EnsureSoftDelete();
+        EnsureCanWrite();
+        var key = Context.Query.ParseKey(id);
+        var entity = await FindForUpdateAsync(key, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+        var model = await Context.Reader.LoadAsync(key, consistent: true, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+
+        var restoring = new Restoring<TModel>(PageMetadata.Id, key, model, Context.Services);
+        await PublishBeforeAsync(restoring, cancellationToken).ConfigureAwait(false);
+        ThrowIfStopped(restoring);
+
+        MarkDeleted(entity, deleted: false);
+        return await CommitAsync(
+            async ct =>
+            {
+                await Context.Writes.SaveChangesAsync(ct).ConfigureAwait(false);
+                return await MapToModelAsync(entity, ct).ConfigureAwait(false);
+            },
+            saved => new Restored<TModel>(PageMetadata.Id, key, saved, Context.Services),
+            typeof(Restored<TModel>), [], cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Purge: load the deleted row → <c>Purging</c> (can veto) → remove it from the database → <c>Purged</c>.</summary>
+    protected virtual async Task PurgeCoreAsync(object id, CancellationToken cancellationToken)
+    {
+        EnsureSoftDelete();
+        EnsureCanWrite();
+        var key = Context.Query.ParseKey(id);
+        var entity = await FindForUpdateAsync(key, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+        var model = await Context.Reader.LoadAsync(key, consistent: true, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+
+        var purging = new Purging<TModel>(PageMetadata.Id, key, model, Context.Services);
+        await PublishBeforeAsync(purging, cancellationToken).ConfigureAwait(false);
+        ThrowIfStopped(purging);
+
+        await CommitAsync(
+            async ct =>
+            {
+                Context.Writes.Remove(entity);
+                await Context.Writes.SaveChangesAsync(ct).ConfigureAwait(false);
+                return true;
+            },
+            _ => new Purged<TModel>(PageMetadata.Id, key, model, Context.Services),
+            typeof(Purged<TModel>), [], cancellationToken).ConfigureAwait(false);
     }
 
     // ================================================================ commit & events
@@ -461,11 +539,82 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// Loads a tracked entity by key, limited to rows the caller may change (tenant scope, fixed filters).
     /// Another tenant's row is simply not found (404), so its existence isn't revealed.
     /// </summary>
-    protected virtual Task<TEntity?> FindForUpdateAsync(object key, CancellationToken cancellationToken)
+    protected virtual Task<TEntity?> FindForUpdateAsync(object key, CancellationToken cancellationToken) =>
+        FindForUpdateAsync(key, RowState.Active, cancellationToken);
+
+    /// <summary>Loads a tracked entity among active or soft-deleted rows the caller may change.</summary>
+    protected virtual Task<TEntity?> FindForUpdateAsync(object key, RowState rows, CancellationToken cancellationToken)
     {
         var scoped = Context.Query.ApplyTenantScope(Context.Writes.QueryForUpdate<TEntity>(), Context.Tenant, forWrite: true);
-        var query = Context.Query.ApplyFixedFilters(scoped).Where(Context.Query.KeyEquals(key));
+        var query = Context.Query.ApplyFixedFilters(scoped, rows).Where(Context.Query.KeyEquals(key));
         return Context.Writes.FirstOrDefaultAsync(query, cancellationToken);
+    }
+
+    /// <summary>Restore, purge and the deleted list only exist on soft-delete pages.</summary>
+    protected virtual void EnsureSoftDelete()
+    {
+        if (!PageMetadata.IsSoftDelete)
+            throw new CrudValidationException("page", Context.Text.Format("'{0}' deletes rows permanently; it has no deleted rows.", PageMetadata.Id));
+    }
+
+    /// <summary>
+    /// A soft delete keeps the row, so the database can't stop it the way a foreign key stops a hard delete.
+    /// This does it instead: if any active row of another page points at this one (<c>[Lookup]</c> or
+    /// <c>[Parent]</c>), the delete is a conflict (409), across tenants like a real foreign key.
+    /// </summary>
+    protected virtual async Task EnsureNotReferencedAsync(object key, CancellationToken cancellationToken)
+    {
+        var seen = new HashSet<(Type, string)>();
+        foreach (var page in Context.Registry.Pages)
+        {
+            foreach (var property in page.Properties.Where(p => p.ReferencedPageModel == typeof(TModel) && p.Field is not null && p.EntityPath is [_]))
+            {
+                var foreignKey = property.EntityPath![0];
+                if (!seen.Add((page.EntityType, foreignKey.Name))) continue;
+
+                var store = Context.Stores.WriteStore(page);
+                var task = (Task<bool>)AnyReferenceMethod.MakeGenericMethod(page.EntityType)
+                    .Invoke(this, [store, foreignKey, page.SoftDeleteProperty, key, cancellationToken])!;
+                if (await task.ConfigureAwait(false))
+                    throw new CrudConflictException(Context.Text.Format("{0} is still used in {1}; remove it there first.",
+                        Context.Text.Translate(PageMetadata.ItemTitle), Context.Text.Translate(page.Title)));
+            }
+        }
+    }
+
+    private static readonly MethodInfo AnyReferenceMethod =
+        typeof(CrudService<TModel, TEntity>).GetMethod(nameof(AnyReferenceAsync), BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    /// <summary>True when an active row of <typeparamref name="TReference"/> has <paramref name="foreignKey"/> = <paramref name="key"/> (parameterized).</summary>
+    protected virtual Task<bool> AnyReferenceAsync<TReference>(ICrudReadStore store, PropertyInfo foreignKey, PropertyInfo? softDelete, object key, CancellationToken cancellationToken)
+        where TReference : class
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(foreignKey);
+        ArgumentNullException.ThrowIfNull(key);
+        var targetType = Nullable.GetUnderlyingType(foreignKey.PropertyType) ?? foreignKey.PropertyType;
+        var holderType = typeof(ReferenceKey<>).MakeGenericType(foreignKey.PropertyType);
+        var holder = Activator.CreateInstance(holderType)!;
+        holderType.GetProperty("Value")!.SetValue(holder, Convert.ChangeType(key, targetType, CultureInfo.InvariantCulture));
+
+        var e = Expression.Parameter(typeof(TReference), "e");
+        Expression body = Expression.Equal(Expression.Property(e, foreignKey), Expression.Property(Expression.Constant(holder), "Value"));
+        if (softDelete is not null)
+            body = Expression.AndAlso(body, Expression.Equal(Expression.Property(e, softDelete), Expression.Constant(false)));
+
+        var query = store.Query<TReference>().Where(Expression.Lambda<Func<TReference, bool>>(body, e));
+        return store.AnyAsync(query, cancellationToken);
+    }
+
+    /// <summary>Sets or clears the soft-delete flag and the deletion time.</summary>
+    protected virtual void MarkDeleted(TEntity entity, bool deleted)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        PageMetadata.SoftDeleteProperty!.SetValue(entity, deleted);
+        if (PageMetadata.DeletedAtProperty is not { } at) return;
+        var now = (Context.Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+        object? value = !deleted ? null : at.PropertyType == typeof(DateTimeOffset?) ? (object)now : now.UtcDateTime;
+        at.SetValue(entity, value);
     }
 
     /// <summary>Checks write rights that don't depend on the row: shared (global) pages are written by the host only.</summary>
@@ -505,6 +654,9 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
                 continue;
             if (await ExistsWithValueAsync(property, value, existingKey, cancellationToken).ConfigureAwait(false))
                 Add(property.JsonName, Context.Text.Format("{0} '{1}' is already used.", Context.Text.Translate(property.Label), value));
+            else if (PageMetadata.IsSoftDelete && await ExistsWithValueAsync(property, value, existingKey, RowState.Deleted, cancellationToken).ConfigureAwait(false))
+                Add(property.JsonName, Context.Text.Format("{0} '{1}' belongs to a deleted {2}; restore it instead.",
+                    Context.Text.Translate(property.Label), value, Context.Text.Translate(PageMetadata.ItemTitle)));
         }
 
         foreach (var property in PageMetadata.Properties.Where(p => p.ReferencedPageModel is not null && p.Field is not null && !errors.ContainsKey(p.JsonName)))
@@ -568,11 +720,15 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <summary>True when another row (not <paramref name="excludeKey"/>) has this value.</summary>
-    protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, CancellationToken cancellationToken)
+    protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, CancellationToken cancellationToken) =>
+        ExistsWithValueAsync(property, value, excludeKey, RowState.Active, cancellationToken);
+
+    /// <summary>True when another row among <paramref name="rows"/> (not <paramref name="excludeKey"/>) has this value.</summary>
+    protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, RowState rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(property);
         var source = property.UniquePerTenant ? ConsistentQuery() : Context.Writes.Query<TEntity>();
-        var query = Context.Query.ApplyFixedFilters(source).Where(Context.Query.PropertyEquals(property, value));
+        var query = Context.Query.ApplyFixedFilters(source, rows).Where(Context.Query.PropertyEquals(property, value));
         if (excludeKey is not null)
             query = query.Where(Context.Query.KeyNotEquals(excludeKey));
         return Context.Writes.AnyAsync(query, cancellationToken);
@@ -620,10 +776,11 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return Context.Writes.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Removes and saves.</summary>
+    /// <summary>Removes and saves; on soft-delete pages, marks the row deleted instead.</summary>
     protected virtual Task RemoveAsync(TEntity entity, CancellationToken cancellationToken)
     {
-        Context.Writes.Remove(entity);
+        if (PageMetadata.IsSoftDelete) MarkDeleted(entity, deleted: true);
+        else Context.Writes.Remove(entity);
         return Context.Writes.SaveChangesAsync(cancellationToken);
     }
 
@@ -636,4 +793,11 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
     /// <summary>Creates the not-found error.</summary>
     protected virtual CrudNotFoundException NotFound(object id) => new(PageMetadata.Id, id);
+}
+
+/// <summary>Holds a key so EF Core sends it as a parameter (the reference check in soft deletes).</summary>
+/// <typeparam name="T">Key type.</typeparam>
+internal sealed class ReferenceKey<T>
+{
+    public T Value { get; set; } = default!;
 }

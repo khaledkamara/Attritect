@@ -55,6 +55,25 @@ public class GadgetModel
     public string Code { get; set; } = "";
 }
 
+/// <summary>Soft delete (Auto: the entity has IsDeleted), tenant-owned.</summary>
+public class Draft
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public string Title { get; set; } = "";
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
+}
+
+[CrudPage("drafts", Entity = typeof(Draft))]
+public class DraftModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Title { get; set; } = "";
+}
+
 // ----------------------------------------------------------------- overrides (one method each)
 
 /// <summary>Page-specific controller: overrides only Delete.</summary>
@@ -191,6 +210,7 @@ public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<NoteComment> NoteComments => Set<NoteComment>();
+    public DbSet<Draft> Drafts => Set<Draft>();
 }
 
 // ----------------------------------------------------------------- test sign-in

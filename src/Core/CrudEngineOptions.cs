@@ -59,6 +59,18 @@ public class CrudEngineOptions
     /// <summary>The entity property holding the tenant id. Default <c>TenantId</c>.</summary>
     public virtual string TenantPropertyName { get; private set; } = "TenantId";
 
+    /// <summary>
+    /// Delete behavior for pages left on <c>DeleteMode.Auto</c>. Default Auto: soft when the entity has
+    /// <see cref="SoftDeletePropertyName"/>, hard otherwise. Set Hard or Soft to force one app-wide.
+    /// </summary>
+    public virtual ArchitectureEngine.Abstractions.DeleteMode DefaultDeleteMode { get; set; } = ArchitectureEngine.Abstractions.DeleteMode.Auto;
+
+    /// <summary>The entity's soft-delete flag (a <c>bool</c>). Default <c>IsDeleted</c>.</summary>
+    public virtual string SoftDeletePropertyName { get; set; } = "IsDeleted";
+
+    /// <summary>Optional entity property stamped when a row is soft-deleted (<c>DateTime?</c> or <c>DateTimeOffset?</c>). Default <c>DeletedAt</c>.</summary>
+    public virtual string DeletedAtPropertyName { get; set; } = "DeletedAt";
+
     /// <summary>True when multi-tenancy is on.</summary>
     public virtual bool IsMultiTenant => TenantKeyType is not null;
 

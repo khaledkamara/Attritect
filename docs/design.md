@@ -387,6 +387,31 @@ database routing (§9.5) replaces.
 Combined with tenancy (§9): the read side gets the same tenant scope; `ReadEntity` must carry the tenant
 property when the page is tenant-owned.
 
+### 6.7 Hard and soft delete
+
+`[CrudPage(Delete = DeleteMode.Auto | Hard | Soft)]`. **Default Auto:** soft when the entity has the
+soft-delete flag (`bool IsDeleted`, name set by `SoftDeletePropertyName`), hard otherwise, like
+`TenantScope.Auto`. `CrudEngineOptions.DefaultDeleteMode` changes the default app-wide. Startup fails when
+a page asks for Soft without the flag, when the flag isn't a settable `bool`, when it's a `[Field]`, or when
+a soft page's `ReadEntity` doesn't carry the flag.
+
+- **Delete** sets the flag (and `DeletedAt` if the entity has a `DateTime?`/`DateTimeOffset?` property of that
+  name). `Deleting`/`Deleted` events run as usual.
+- **Hidden everywhere, enforced by the engine:** the flag is applied with the fixed filters, so lists, get,
+  lookups, foreign-key checks, update/delete loads and export never see deleted rows.
+- **Like a foreign key:** a soft delete is refused (409) while an active row of another page points at the row
+  through a `[Lookup]` or `[Parent]` (any tenant), because the database can't enforce it any more.
+- **Unique values stay taken** by a deleted row until it's purged; the error says it belongs to a deleted row,
+  so the user restores it instead of creating a duplicate.
+- **Deleted rows:** `ICrudService.ListDeletedAsync`, `RestoreAsync` (same key) and `PurgeAsync` (removes it),
+  with `Restoring`/`Restored`/`Purging`/`Purged` events (before-events can veto). HTTP: `GET {page}/deleted`,
+  `POST {page}/deleted/{id}/restore`, `DELETE {page}/deleted/{id}`. Permissions `crud:{page}:restore` and
+  `crud:{page}:purge` (new `CrudAction.Restore` / `Purge`); the schema says `softDelete` and both permissions.
+- **Audit** records `restore` and `purge`; restoring a soft-deleted row from History brings back the same row.
+  **UI:** "Deleted items" on soft pages lists the rows with Restore and Delete permanently.
+- Known gaps: computed values and views (e.g. a count of children) still count soft-deleted children unless
+  they filter the flag themselves; behaviors (`ICrudBehavior`) don't wrap restore and purge yet.
+
 ---
 
 ## 7. Services, hooks and the write pipeline
@@ -1017,8 +1042,9 @@ app.MapCrudAudit();
   new key). Validation, events and the audit itself all apply.
 - **UI:** `AddCrudUi(o => o.ShowHistory = true)` adds "History" on rows (changes, who, when, restore) and
   "Deleted items" on pages.
-- Known gaps: a deleted item stays in the list after it was restored; history uses the row's current key
-  (a re-created row starts a new history); entries can't be purged yet (retention is future work).
+- Known gaps on hard-delete pages: a deleted item stays in the list after it was restored, and a re-created
+  row gets a new key and a new history (soft-delete pages, §6.7, restore the same row). Entries can't be purged
+  yet (retention is future work).
 
 ### 14.4 Import and export (implemented in phase 5c, pro)
 
@@ -1111,6 +1137,7 @@ tests proving the other methods keep their default behavior.
 | 22 | License signature | **ECDSA P-256** instead of Ed25519: built into .NET, no third-party library; same offline model (§14.2) |
 | 23 | Audit storage | **In the app's own database**, same transaction by default, through the page's write store (tenant databases included); history is tenant-private; restore goes through the normal service (§14.3) |
 | 24 | Import/export | Own .xlsx and CSV code (no library); import is check-first and creates only when the whole file is valid; PDF through the browser's print (Arabic-safe), server PDF deferred (§14.4) |
+| 25 | Delete mode | `[CrudPage(Delete = ...)]`, **default Auto**: soft when the entity has `IsDeleted`, hard otherwise; deleted rows hidden by the engine, keep unique values, can't be deleted while referenced; restore/purge with their own permissions (§6.7) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

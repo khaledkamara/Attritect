@@ -14,11 +14,17 @@ namespace ArchitectureEngine.Core.Services;
 /// <typeparam name="TModel">Page model.</typeparam>
 public interface IPageReader<TModel> where TModel : class
 {
-    /// <summary>The store that executes <see cref="List"/> queries (the read side).</summary>
+    /// <summary>The store that executes <see cref="List(PageQuery)"/> queries (the read side).</summary>
     ICrudReadStore Store { get; }
 
     /// <summary>Filtered, sorted, projected rows (no paging), from the read side.</summary>
     IQueryable<TModel> List(PageQuery query);
+
+    /// <summary>The list query over active or soft-deleted rows.</summary>
+    IQueryable<TModel> List(PageQuery query, RowState rows);
+
+    /// <summary>One row as a page model, among active or soft-deleted rows.</summary>
+    Task<TModel?> LoadAsync(object key, bool consistent, RowState rows, CancellationToken cancellationToken);
 
     /// <summary>
     /// One row as a page model, or null. <paramref name="consistent"/> reads from the write side (current
@@ -74,13 +80,20 @@ public class PageReader<TModel, TSource>(PageReaderContext<TModel, TSource> cont
     public virtual ICrudReadStore Store => Context.Stores.ReadStore(Context.Page);
 
     /// <inheritdoc />
-    public virtual IQueryable<TModel> List(PageQuery query) =>
-        Context.Query.Apply(Source(consistent: false), query).Select(Context.Mapper.Projection);
+    public virtual IQueryable<TModel> List(PageQuery query) => List(query, RowState.Active);
 
     /// <inheritdoc />
-    public virtual Task<TModel?> LoadAsync(object key, bool consistent, CancellationToken cancellationToken)
+    public virtual IQueryable<TModel> List(PageQuery query, RowState rows) =>
+        Context.Query.Apply(Source(consistent: false), query, rows).Select(Context.Mapper.Projection);
+
+    /// <inheritdoc />
+    public virtual Task<TModel?> LoadAsync(object key, bool consistent, CancellationToken cancellationToken) =>
+        LoadAsync(key, consistent, RowState.Active, cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<TModel?> LoadAsync(object key, bool consistent, RowState rows, CancellationToken cancellationToken)
     {
-        var query = Context.Query.ApplyFixedFilters(Source(consistent)).Where(Context.Query.KeyEquals(key)).Select(Context.Mapper.Projection);
+        var query = Context.Query.ApplyFixedFilters(Source(consistent), rows).Where(Context.Query.KeyEquals(key)).Select(Context.Mapper.Projection);
         return StoreFor(consistent).FirstOrDefaultAsync(query, cancellationToken);
     }
 

@@ -77,6 +77,15 @@ public sealed class PageMetadata
     /// <summary>The entity's tenant property, when the page has tenant rows.</summary>
     public PropertyInfo? TenantProperty { get; }
 
+    /// <summary>The entity's soft-delete flag (<c>bool</c>) when deletes are soft, else null (hard deletes).</summary>
+    public PropertyInfo? SoftDeleteProperty { get; init; }
+
+    /// <summary>The entity property stamped with the deletion time on soft delete, if any.</summary>
+    public PropertyInfo? DeletedAtProperty { get; init; }
+
+    /// <summary>True when deleting marks rows deleted instead of removing them.</summary>
+    public bool IsSoftDelete => SoftDeleteProperty is not null;
+
     /// <summary>The text shown when other pages look this page up, or null if the page can't be looked up.</summary>
     public PropertyMetadata? LookupText { get; }
 

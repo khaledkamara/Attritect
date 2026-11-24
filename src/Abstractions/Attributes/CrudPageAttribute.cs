@@ -44,4 +44,7 @@ public sealed class CrudPageAttribute(string id) : Attribute
 
     /// <summary>How the page relates to tenants. Default <see cref="TenantScope.Auto"/>.</summary>
     public TenantScope Tenancy { get; set; } = TenantScope.Auto;
+
+    /// <summary>Hard or soft delete. Default <see cref="DeleteMode.Auto"/>: soft when the entity has the soft-delete flag.</summary>
+    public DeleteMode Delete { get; set; } = DeleteMode.Auto;
 }

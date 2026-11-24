@@ -34,6 +34,7 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
             Group = page.Group is null ? null : T(page.Group),
             Key = page.Key.JsonName,
             Permissions = permissions,
+            SoftDelete = page.IsSoftDelete,
             Columns = page.Properties.Where(p => p.Grid is not null).OrderBy(p => p.Grid!.Order).Select(BuildColumn).ToList(),
             Search = page.Properties.Where(p => p.Search is not null).Select(BuildSearch).ToList(),
             Fields = page.Properties.Where(p => p.Field is not null && p != page.Key).OrderBy(p => p.Field!.Order).Select(BuildField).ToList(),

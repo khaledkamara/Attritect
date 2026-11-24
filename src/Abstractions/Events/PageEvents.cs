@@ -46,6 +46,14 @@ public interface IUpdated : IPageEvent;
 public interface IDeleting : IPageEvent;
 /// <summary>After a delete (any page).</summary>
 public interface IDeleted : IPageEvent;
+/// <summary>Before a soft-deleted row is restored (any page).</summary>
+public interface IRestoring : IPageEvent;
+/// <summary>After a soft-deleted row was restored (any page).</summary>
+public interface IRestored : IPageEvent;
+/// <summary>Before a soft-deleted row is purged (any page).</summary>
+public interface IPurging : IPageEvent;
+/// <summary>After a soft-deleted row was purged (any page).</summary>
+public interface IPurged : IPageEvent;
 
 /// <summary>Base class of the page events.</summary>
 /// <typeparam name="TModel">Page model.</typeparam>
@@ -196,4 +204,24 @@ public sealed class Deleting<TModel>(string page, object id, TModel model, IServ
 /// <summary>After a delete. <c>Model</c> is the row as it was.</summary>
 public sealed class Deleted<TModel>(string page, object id, TModel model, IServiceProvider services)
     : PageEvent<TModel>(page, id, model, services), IDeleted
+    where TModel : class;
+
+/// <summary>Before a soft-deleted row is restored. <c>Model</c> is the row as stored. Cancel to veto (409).</summary>
+public sealed class Restoring<TModel>(string page, object id, TModel model, IServiceProvider services)
+    : BeforePageEvent<TModel>(page, id, model, services), IRestoring
+    where TModel : class;
+
+/// <summary>After a soft-deleted row was restored. <c>Model</c> is the row as stored.</summary>
+public sealed class Restored<TModel>(string page, object id, TModel model, IServiceProvider services)
+    : PageEvent<TModel>(page, id, model, services), IRestored
+    where TModel : class;
+
+/// <summary>Before a soft-deleted row is removed for good. <c>Model</c> is the row. Cancel to veto (409).</summary>
+public sealed class Purging<TModel>(string page, object id, TModel model, IServiceProvider services)
+    : BeforePageEvent<TModel>(page, id, model, services), IPurging
+    where TModel : class;
+
+/// <summary>After a soft-deleted row was removed for good. <c>Model</c> is the row as it was.</summary>
+public sealed class Purged<TModel>(string page, object id, TModel model, IServiceProvider services)
+    : PageEvent<TModel>(page, id, model, services), IPurged
     where TModel : class;

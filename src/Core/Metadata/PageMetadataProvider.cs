@@ -40,11 +40,23 @@ public class PageMetadataProvider
             throw new InvalidOperationException(
                 $"Page '{page.Id}': the read entity '{readEntityType.Name}' needs '{tenantProperty.Name}' too, so reads stay tenant-scoped.");
 
+        var (softDelete, deletedAt) = ResolveDelete(page, entityType, options);
+        if (softDelete is not null && readEntityType is not null
+            && readEntityType.GetProperty(softDelete.Name, BindingFlags.Public | BindingFlags.Instance)?.PropertyType != typeof(bool))
+            throw new InvalidOperationException(
+                $"Page '{page.Id}': the read entity '{readEntityType.Name}' needs 'bool {softDelete.Name}' too, so deleted rows stay hidden (or set Delete = DeleteMode.Hard).");
+        if (softDelete is not null && properties.FirstOrDefault(p => p.Name == softDelete.Name) is { Field: not null })
+            throw new InvalidOperationException($"Page '{page.Id}': '{softDelete.Name}' is managed by the engine (soft delete) and can't be a [Field].");
+
         var metadata = new PageMetadata(
             page.Id, modelType, entityType, title, page.ItemTitle ?? title, page.Group,
             page.Permission ?? page.Id, key, properties, ParseDefaultSort(page.DefaultSort, key),
             tenancy, tenantProperty, ResolveLookupText(page, properties), modelType.GetCustomAttributes<RowActionAttribute>().ToList(),
-            readEntityType);
+            readEntityType)
+        {
+            SoftDeleteProperty = softDelete,
+            DeletedAtProperty = deletedAt,
+        };
 
         Validate(metadata);
         return metadata;
@@ -85,6 +97,34 @@ public class PageMetadataProvider
 
         return properties.FirstOrDefault(p => IsText(p) && p.Name is "Name" or "Title")
             ?? properties.FirstOrDefault(p => IsText(p) && p.Grid is not null);
+    }
+
+    /// <summary>
+    /// Resolves hard or soft delete from <see cref="CrudPageAttribute.Delete"/>, else
+    /// <see cref="CrudEngineOptions.DefaultDeleteMode"/>; Auto means soft when the entity has the flag.
+    /// Returns the flag (null = hard delete) and the optional deletion-time property.
+    /// </summary>
+    public virtual (PropertyInfo? Flag, PropertyInfo? DeletedAt) ResolveDelete(CrudPageAttribute page, Type entityType, CrudEngineOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(entityType);
+        ArgumentNullException.ThrowIfNull(options);
+        var mode = page.Delete == DeleteMode.Auto ? options.DefaultDeleteMode : page.Delete;
+        if (mode == DeleteMode.Hard) return (null, null);
+
+        var flag = entityType.GetProperty(options.SoftDeletePropertyName, BindingFlags.Public | BindingFlags.Instance);
+        if (flag is not null && (flag.PropertyType != typeof(bool) || !flag.CanWrite))
+            throw new InvalidOperationException(
+                $"Page '{page.Id}': '{entityType.Name}.{flag.Name}' must be a settable bool to be the soft-delete flag (or set Delete = DeleteMode.Hard).");
+        if (flag is null)
+            return mode == DeleteMode.Soft
+                ? throw new InvalidOperationException($"Page '{page.Id}': Delete = Soft, but '{entityType.Name}' has no 'bool {options.SoftDeletePropertyName}'.")
+                : (null, null);
+
+        var deletedAt = entityType.GetProperty(options.DeletedAtPropertyName, BindingFlags.Public | BindingFlags.Instance);
+        if (deletedAt is not null && (!deletedAt.CanWrite || deletedAt.PropertyType != typeof(DateTime?) && deletedAt.PropertyType != typeof(DateTimeOffset?)))
+            deletedAt = null;
+        return (flag, deletedAt);
     }
 
     /// <summary>Resolves the page's tenancy from <see cref="CrudPageAttribute.Tenancy"/> and the entity.</summary>
