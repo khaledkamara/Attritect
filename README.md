@@ -70,7 +70,10 @@ Hard-deleted rows restored from the audit come back under their old id when the 
 `ArchitectureEngine.Contracts` package; created/modified/deleted at and by are filled on every save, and an EF Core
 named filter hides soft-deleted rows in your own queries too.
 
-235 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
+**Phase 5d done**: the startup rules are also compile-time checks (CRUD001–CRUD013) that ship inside the
+Abstractions package: mistakes like a text search on a number or a misspelled sort field fail the build.
+
+239 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>
@@ -107,7 +110,7 @@ Requires the .NET 10 SDK (pinned in `global.json`).
 | Path | What it is |
 |---|---|
 | `docs/` | Design and architecture documents |
-| `src/` | Engine packages (`ArchitectureEngine.*`): Contracts, Abstractions, Core, EntityFrameworkCore, AspNetCore |
+| `src/` | Engine packages (`ArchitectureEngine.*`): Contracts, Abstractions (with the analyzers from `src/Analyzers`), Core, EntityFrameworkCore, AspNetCore |
 | `tests/` | Engine unit and integration tests |
 | `build.ps1` | Build, test, and pack to `artifacts/packages` (the local NuGet feed) |
 

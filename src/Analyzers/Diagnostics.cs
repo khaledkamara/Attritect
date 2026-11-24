@@ -1,0 +1,66 @@
+using Microsoft.CodeAnalysis;
+
+namespace ArchitectureEngine.Analyzers;
+
+/// <summary>The checks, each the compile-time twin of a startup rule (same meaning, same wording where possible).</summary>
+public static class Diagnostics
+{
+    private const string Category = "CrudPages";
+
+    private static DiagnosticDescriptor Rule(string id, string title, string message, DiagnosticSeverity severity, params string[] tags) =>
+        new(id, title, message, Category, severity, isEnabledByDefault: true, customTags: tags);
+
+    /// <summary>CRUD001: the page has no entity.</summary>
+    public static readonly DiagnosticDescriptor MissingEntity = Rule("CRUD001", "Page without an entity",
+        "Page '{0}' needs Entity = typeof(...)", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD002: no key, or more than one.</summary>
+    public static readonly DiagnosticDescriptor Key = Rule("CRUD002", "Page model key",
+        "Page model '{0}' {1}", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD003: a property doesn't map where it must.</summary>
+    public static readonly DiagnosticDescriptor Unmapped = Rule("CRUD003", "Property doesn't map to the entity",
+        "Property '{0}': {1}", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD004: Contains / StartsWith on a non-text property.</summary>
+    public static readonly DiagnosticDescriptor TextOnlySearch = Rule("CRUD004", "Text search on a non-text property",
+        "Property '{0}': {1} works on text properties only", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD005: a [Parent] key that isn't a [Field].</summary>
+    public static readonly DiagnosticDescriptor ParentNotField = Rule("CRUD005", "Parent key must be a field",
+        "Property '{0}': a [Parent] key must also be a [Field], so new rows can be given their parent", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD006: DefaultSort names a field that doesn't map.</summary>
+    public static readonly DiagnosticDescriptor DefaultSort = Rule("CRUD006", "Unknown default sort field",
+        "Page '{0}': DefaultSort field '{1}' doesn't map to '{2}'", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD007: LookupText isn't a mapped text property.</summary>
+    public static readonly DiagnosticDescriptor LookupText = Rule("CRUD007", "Lookup text isn't a text property",
+        "Page '{0}': LookupText '{1}' must be a text property that maps to the entity", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD008: [Lookup]/[Parent] points at a type that isn't a page.</summary>
+    public static readonly DiagnosticDescriptor NotAPage = Rule("CRUD008", "Lookup or parent target isn't a page",
+        "Property '{0}': '{1}' isn't a [CrudPage] model", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD009: the model can't be created.</summary>
+    public static readonly DiagnosticDescriptor NoConstructor = Rule("CRUD009", "Page model needs a parameterless constructor",
+        "Page model '{0}' needs a public parameterless constructor", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD010: two pages share an id.</summary>
+    public static readonly DiagnosticDescriptor DuplicateId = Rule("CRUD010", "Duplicate page id",
+        "Page id '{0}' is used by more than one page model", DiagnosticSeverity.Error, WellKnownDiagnosticTags.CompilationEnd);
+
+    /// <summary>CRUD011: Delete = Soft without a flag the analyzer can see.</summary>
+    public static readonly DiagnosticDescriptor SoftWithoutFlag = Rule("CRUD011", "Soft delete without a flag",
+        "Page '{0}': Delete = Soft, but '{1}' has no soft-delete flag; implement ISoftDelete or add 'bool IsDeleted' (ignore this if you map your own interface with MapAuditFields)",
+        DiagnosticSeverity.Warning);
+
+    /// <summary>CRUD012: a property that looks like a misspelled soft-delete flag.</summary>
+    public static readonly DiagnosticDescriptor MisspelledFlag = Rule("CRUD012", "Looks like a soft-delete flag",
+        "'{0}.{1}' looks like a soft-delete flag but isn't used as one; implement ISoftDelete, map it with MapAuditFields, or rename it to 'IsDeleted' (a settable bool)",
+        DiagnosticSeverity.Warning);
+
+    /// <summary>CRUD013: the soft-delete flag has the wrong type, or is a form field, or is missing on the read entity.</summary>
+    public static readonly DiagnosticDescriptor FlagMisuse = Rule("CRUD013", "Soft-delete flag misuse",
+        "Page '{0}': {1}", DiagnosticSeverity.Error);
+}

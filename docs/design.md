@@ -441,6 +441,32 @@ layer can reference it): `ISoftDelete`, `ICreationAudited`, `IModificationAudite
   the API sends `...Z`. The Blazor UI shows marked times in the browser's time zone (or `CrudUiOptions.TimeZone`);
   times without a marker, such as a date-time a user entered, are shown as stored.
 
+### 6.9 Compile-time checks (analyzers, implemented in phase 5d)
+
+The startup rules are also Roslyn analyzers, shipped **inside the Abstractions package**
+(`analyzers/dotnet/cs`), so any project using the attributes sees mistakes in the editor and the build fails
+instead of the app failing at startup. Same rules and wording as `PageMetadataProvider`:
+
+| Id | Severity | Rule |
+|---|---|---|
+| CRUD001 | Error | `[CrudPage]` without `Entity` |
+| CRUD002 | Error | no key (no `[Key]`, no `Id`) or more than one `[Key]` |
+| CRUD003 | Error | a key, `[Search]`, sortable column, `[Filter]` or `[Unique]` that doesn't map to the (read) entity |
+| CRUD004 | Error | `Contains`/`StartsWith` on a non-text property |
+| CRUD005 | Error | `[Parent]` without `[Field]` |
+| CRUD006 | Error | `DefaultSort` field that doesn't map |
+| CRUD007 | Error | `LookupText` that isn't a mapped text property |
+| CRUD008 | Error | `[Lookup]`/`[Parent]` target that isn't a `[CrudPage]` model |
+| CRUD009 | Error | page model without a public parameterless constructor |
+| CRUD010 | Error | two pages with the same id (reported on full builds) |
+| CRUD011 | Warning | `Delete = Soft` without a visible flag (a `MapAuditFields` mapping can't be seen at compile time) |
+| CRUD012 | Warning | a bool that looks like a misspelled soft-delete flag (`IsDelete`) |
+| CRUD013 | Error | soft-delete flag of the wrong type, used as a `[Field]`, or missing on the `ReadEntity` |
+
+Attributes are recognized by name in a namespace ending in `.Abstractions` (`ISoftDelete` in `.Contracts`), so
+a product rename keeps working. The analyzer targets netstandard2.0 with Roslyn 4.8 so it loads in older IDEs.
+Not yet: code fixes (e.g. "implement ISoftDelete"), and the source generator (§15).
+
 ---
 
 ## 7. Services, hooks and the write pipeline
@@ -1131,7 +1157,8 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **5a. Licensing (pro)** ✅ done | `Pro.Licensing` (offline ECDSA-signed keys, build-date coverage, features, expiry, startup + daily warnings), `license-tool` (keygen / issue / verify), the Blazor UI registered as the `ui` feature | Tampered, foreign, expired and not-covered keys are rejected in tests; the example logs a trial warning and keeps working |
 | **5b. Audit & history (pro)** ✅ done | `Pro.Audit` + `Pro.Audit.AspNetCore`: in-transaction audit in the row's own database, history and deleted-items API with tenant isolation, restore through the page service; Blazor History / Deleted items | Unit tests (rollback, isolation, restore, permissions) and HTTP tests in the example; restore verified in the browser in English and Arabic |
 | **5c. Import & export (pro)** ✅ done | `Pro.ImportExport` + `.AspNetCore`: own xlsx/CSV reader-writer, grid export, check-first import with lookups by text and a per-row report; free `ICrudService.ValidateAsync`; Blazor Export / Print / Import | Unit tests (formats, import rules, tenancy, permissions) and HTTP tests in the example; export, check, import (Arabic headers and digits) and print verified in the browser |
-| **5. Productize** (rest) | Source generator + analyzers, docs site, NuGet packaging | Used in one new real project |
+| **5d. Analyzers** ✅ done | Startup rules as compile-time errors/warnings (CRUD001–CRUD013), shipped inside the Abstractions package | Each rule tested on an in-memory compilation; a broken example page fails the build with the same message the startup would give |
+| **5. Productize** (rest) | Source generator, docs site, NuGet packaging | Used in one new real project |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
 create, update, delete and the unique check, and no query is evaluated in memory. **The override

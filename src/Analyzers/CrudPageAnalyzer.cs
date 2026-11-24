@@ -1,0 +1,241 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace ArchitectureEngine.Analyzers;
+
+/// <summary>
+/// Checks every <c>[CrudPage]</c> model at compile time with the same rules the engine applies at startup
+/// (<c>PageMetadataProvider.Validate</c> and friends), so mistakes show up in the editor instead of when the app starts.
+/// Attributes are recognized by name in a namespace ending in <c>.Abstractions</c> (and <c>.Contracts</c> for
+/// <c>ISoftDelete</c>), so a product rename doesn't break the checks.
+/// </summary>
+[DiagnosticAnalyzer(LanguageNames.CSharp)]
+public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
+{
+    // Op and DeleteMode values, as declared in the Abstractions enums.
+    private const int OpContains = 2;
+    private const int OpStartsWith = 3;
+    private const int DeleteHard = 1;
+    private const int DeleteSoft = 2;
+
+    /// <inheritdoc />
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(
+        Diagnostics.MissingEntity, Diagnostics.Key, Diagnostics.Unmapped, Diagnostics.TextOnlySearch, Diagnostics.ParentNotField,
+        Diagnostics.DefaultSort, Diagnostics.LookupText, Diagnostics.NotAPage, Diagnostics.NoConstructor, Diagnostics.DuplicateId,
+        Diagnostics.SoftWithoutFlag, Diagnostics.MisspelledFlag, Diagnostics.FlagMisuse);
+
+    /// <inheritdoc />
+    public override void Initialize(AnalysisContext context)
+    {
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+        context.EnableConcurrentExecution();
+        context.RegisterCompilationStartAction(start =>
+        {
+            var ids = new ConcurrentDictionary<string, ConcurrentBag<Location>>(StringComparer.Ordinal);
+            start.RegisterSymbolAction(c => AnalyzeType(c, ids), SymbolKind.NamedType);
+            start.RegisterCompilationEndAction(end =>
+            {
+                foreach (var pair in ids.Where(p => p.Value.Count > 1))
+                    foreach (var location in pair.Value)
+                        end.ReportDiagnostic(Diagnostic.Create(Diagnostics.DuplicateId, location, pair.Key));
+            });
+        });
+    }
+
+    private static void AnalyzeType(SymbolAnalysisContext context, ConcurrentDictionary<string, ConcurrentBag<Location>> ids)
+    {
+        var model = (INamedTypeSymbol)context.Symbol;
+        if (model.TypeKind != TypeKind.Class || model.IsAbstract || model.IsGenericType) return;
+        var page = Find(model.GetAttributes(), "CrudPageAttribute");
+        if (page is null) return;
+
+        var report = context.ReportDiagnostic;
+        var pageLocation = page.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken).GetLocation() ?? model.Locations[0];
+        var id = page.ConstructorArguments.Length > 0 ? page.ConstructorArguments[0].Value as string ?? model.Name : model.Name;
+        ids.GetOrAdd(id, _ => []).Add(pageLocation);
+
+        if (!model.InstanceConstructors.Any(c => c.Parameters.Length == 0 && c.DeclaredAccessibility == Accessibility.Public))
+            report(Diagnostic.Create(Diagnostics.NoConstructor, model.Locations[0], model.Name));
+
+        if (Named(page, "Entity") is not INamedTypeSymbol entity)
+        {
+            report(Diagnostic.Create(Diagnostics.MissingEntity, pageLocation, id));
+            return;
+        }
+
+        var read = Named(page, "ReadEntity") as INamedTypeSymbol ?? entity;
+        var readName = read.Name;
+        var properties = ModelProperties(model).ToList();
+
+        // Key: one [Key], or a property named Id; it must map to the entity and the read entity.
+        var keys = properties.Where(p => Has(p, "KeyAttribute", "System.ComponentModel.DataAnnotations")).ToList();
+        var key = keys.Count > 1 ? null : keys.FirstOrDefault() ?? properties.FirstOrDefault(p => string.Equals(p.Name, "Id", StringComparison.OrdinalIgnoreCase));
+        if (keys.Count > 1)
+            report(Diagnostic.Create(Diagnostics.Key, keys[1].Locations[0], model.Name, "has more than one [Key]; composite keys aren't supported"));
+        else if (key is null)
+            report(Diagnostic.Create(Diagnostics.Key, model.Locations[0], model.Name, "needs a [Key] property (or one named Id)"));
+        else if (Path(key.Name, entity) is null)
+            report(Diagnostic.Create(Diagnostics.Unmapped, key.Locations[0], key.Name, $"the key has no matching property on entity '{entity.Name}'"));
+        else if (Path(key.Name, read) is null)
+            report(Diagnostic.Create(Diagnostics.Unmapped, key.Locations[0], key.Name, $"the key has no matching property on read entity '{readName}'"));
+
+        foreach (var p in properties)
+        {
+            var attributes = p.GetAttributes();
+            var onRead = Path(p.Name, read);
+            var onEntity = Path(p.Name, entity);
+            var where = p.Locations[0];
+
+            if (Find(attributes, "SearchAttribute") is { } search)
+            {
+                if (onRead is null)
+                    report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"[Search] needs a matching property on '{readName}'"));
+                else if (search.ConstructorArguments.Length > 0 && search.ConstructorArguments[0].Value is int op
+                         && op is OpContains or OpStartsWith && !IsString(onRead[onRead.Count - 1].Type))
+                    report(Diagnostic.Create(Diagnostics.TextOnlySearch, where, p.Name, op == OpContains ? "Contains" : "StartsWith"));
+            }
+
+            if (Find(attributes, "GridAttribute") is { } grid && Named(grid, "Sortable") is true && onRead is null)
+                report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"sortable columns need a matching property on '{readName}'"));
+            if (Find(attributes, "FilterAttribute") is not null && (onRead is null || onEntity is null))
+                report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"[Filter] needs a matching property on '{readName}' and on the entity"));
+            if (Find(attributes, "UniqueAttribute") is not null && onEntity is null)
+                report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, "[Unique] needs a matching entity property"));
+
+            var parent = Find(attributes, "ParentAttribute");
+            if (parent is not null && Find(attributes, "FieldAttribute") is null)
+                report(Diagnostic.Create(Diagnostics.ParentNotField, where, p.Name));
+            foreach (var target in new[] { parent, Find(attributes, "LookupAttribute") })
+            {
+                if (target?.ConstructorArguments.Length > 0 && target.ConstructorArguments[0].Value is INamedTypeSymbol targetType
+                    && Find(targetType.GetAttributes(), "CrudPageAttribute") is null)
+                    report(Diagnostic.Create(Diagnostics.NotAPage, where, p.Name, targetType.Name));
+            }
+        }
+
+        // DefaultSort ("Name desc, Id").
+        if (Named(page, "DefaultSort") is string defaultSort)
+        {
+            foreach (var part in defaultSort.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var field = part.Trim().Split(' ')[0];
+                var property = properties.FirstOrDefault(p => string.Equals(p.Name, field, StringComparison.OrdinalIgnoreCase));
+                if (field.Length > 0 && (property is null || Path(property.Name, read) is null))
+                    report(Diagnostic.Create(Diagnostics.DefaultSort, pageLocation, id, field, readName));
+            }
+        }
+
+        // LookupText: a mapped text property.
+        if (Named(page, "LookupText") is string lookupText)
+        {
+            var property = properties.FirstOrDefault(p => string.Equals(p.Name, lookupText, StringComparison.OrdinalIgnoreCase));
+            var path = property is null ? null : Path(property.Name, read);
+            if (path is null || !IsString(path[path.Count - 1].Type))
+                report(Diagnostic.Create(Diagnostics.LookupText, pageLocation, id, lookupText));
+        }
+
+        AnalyzeDelete(report, page, pageLocation, id, model, properties, entity, read);
+    }
+
+    private static void AnalyzeDelete(
+        Action<Diagnostic> report, AttributeData page, Location pageLocation, string id,
+        INamedTypeSymbol model, List<IPropertySymbol> properties, INamedTypeSymbol entity, INamedTypeSymbol read)
+    {
+        var mode = Named(page, "Delete") is int m ? m : 0;
+        if (mode == DeleteHard) return;
+
+        var entityProperties = AllProperties(entity).ToList();
+        var implementsContract = entity.AllInterfaces.Any(i => i.Name == "ISoftDelete" && EndsWith(i.ContainingNamespace, "Contracts"));
+        var named = entityProperties.FirstOrDefault(p => string.Equals(p.Name, "IsDeleted", StringComparison.OrdinalIgnoreCase));
+
+        if (!implementsContract && named is not null && (named.Type.SpecialType != SpecialType.System_Boolean || named.SetMethod is null))
+        {
+            report(Diagnostic.Create(Diagnostics.FlagMisuse, pageLocation, id,
+                $"'{entity.Name}.{named.Name}' must be a settable bool to be the soft-delete flag (or set Delete = DeleteMode.Hard)"));
+            return;
+        }
+
+        var flag = implementsContract ? entityProperties.FirstOrDefault(p => p.Name == "IsDeleted") : named;
+        if (flag is null)
+        {
+            if (mode == DeleteSoft)
+                report(Diagnostic.Create(Diagnostics.SoftWithoutFlag, pageLocation, id, entity.Name));
+            foreach (var look in entityProperties.Where(p => IsBool(p.Type) && p.Name.IndexOf("delet", StringComparison.OrdinalIgnoreCase) >= 0))
+                report(Diagnostic.Create(Diagnostics.MisspelledFlag, pageLocation, entity.Name, look.Name));
+            return;
+        }
+
+        if (properties.FirstOrDefault(p => p.Name == flag.Name) is { } asField && Find(asField.GetAttributes(), "FieldAttribute") is not null)
+            report(Diagnostic.Create(Diagnostics.FlagMisuse, asField.Locations[0], id,
+                $"'{flag.Name}' is managed by the engine (soft delete) and can't be a [Field]"));
+
+        if (!SymbolEqualityComparer.Default.Equals(read, entity)
+            && AllProperties(read).FirstOrDefault(p => p.Name == flag.Name) is not { Type.SpecialType: SpecialType.System_Boolean })
+            report(Diagnostic.Create(Diagnostics.FlagMisuse, pageLocation, id,
+                $"the read entity '{read.Name}' needs 'bool {flag.Name}' too, so deleted rows stay hidden (or set Delete = DeleteMode.Hard)"));
+    }
+
+    // ------------------------------------------------------------ helpers (mirror PageMetadataProvider)
+
+    /// <summary>The entity path of a model property: same name, or a navigation prefix + the rest (e.g. CategoryName → Category.Name).</summary>
+    private static List<IPropertySymbol>? Path(string name, ITypeSymbol type)
+    {
+        var direct = AllProperties(type).FirstOrDefault(p => p.Name == name);
+        if (direct is not null) return [direct];
+
+        for (var i = 1; i < name.Length; i++)
+        {
+            if (!char.IsUpper(name[i])) continue;
+            var navigation = AllProperties(type).FirstOrDefault(p => p.Name == name.Substring(0, i));
+            if (navigation is null || IsScalar(navigation.Type)) continue;
+            var rest = Path(name.Substring(i), navigation.Type);
+            if (rest is not null) return [navigation, .. rest];
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<IPropertySymbol> ModelProperties(INamedTypeSymbol model) =>
+        AllProperties(model).Where(p => p.GetMethod is not null);
+
+    private static IEnumerable<IPropertySymbol> AllProperties(ITypeSymbol type)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var t = type; t is not null && t.SpecialType != SpecialType.System_Object; t = t.BaseType)
+            foreach (var p in t.GetMembers().OfType<IPropertySymbol>())
+                if (!p.IsStatic && !p.IsIndexer && p.DeclaredAccessibility == Accessibility.Public && seen.Add(p.Name))
+                    yield return p;
+    }
+
+    private static bool IsScalar(ITypeSymbol type)
+    {
+        var t = type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n ? n.TypeArguments[0] : type;
+        if (t.SpecialType != SpecialType.None || t.TypeKind == TypeKind.Enum) return true;   // primitives, string, decimal, DateTime
+        if (t is IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Byte }) return true;
+        return t.ContainingNamespace?.ToDisplayString() == "System" && t.Name is "Guid" or "DateTimeOffset" or "DateOnly" or "TimeOnly" or "TimeSpan";
+    }
+
+    private static bool IsString(ITypeSymbol type) => type.SpecialType == SpecialType.System_String;
+
+    private static bool IsBool(ITypeSymbol type) =>
+        type.SpecialType == SpecialType.System_Boolean
+        || type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } n && n.TypeArguments[0].SpecialType == SpecialType.System_Boolean;
+
+    private static AttributeData? Find(ImmutableArray<AttributeData> attributes, string name) =>
+        attributes.FirstOrDefault(a => a.AttributeClass?.Name == name && EndsWith(a.AttributeClass.ContainingNamespace, "Abstractions"));
+
+    private static bool Has(IPropertySymbol property, string name, string ns) =>
+        property.GetAttributes().Any(a => a.AttributeClass?.Name == name && a.AttributeClass.ContainingNamespace?.ToDisplayString() == ns);
+
+    private static object? Named(AttributeData attribute, string name)
+    {
+        foreach (var pair in attribute.NamedArguments)
+            if (pair.Key == name) return pair.Value.Value;
+        return null;
+    }
+
+    private static bool EndsWith(INamespaceSymbol? ns, string last) =>
+        ns is not null && (ns.Name == last || ns.ToDisplayString().EndsWith("." + last, StringComparison.Ordinal));
+}

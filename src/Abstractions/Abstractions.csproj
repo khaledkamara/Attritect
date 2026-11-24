@@ -9,4 +9,14 @@
     <Description>Attributes, page schema and extension points for $(EngineName). Has no dependencies beyond the .NET base library.</Description>
   </PropertyGroup>
 
+  <!--
+    The compile-time checks (src/Analyzers) ship inside this package, so every project that uses the attributes
+    gets them. Built first, not referenced as an assembly (Abstractions itself still depends on nothing).
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Analyzers\Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\Analyzers\bin\$(Configuration)\netstandard2.0\$(EngineName).Analyzers.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
 </Project>
