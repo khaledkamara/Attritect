@@ -172,4 +172,32 @@ public interface ICrudBehavior<TModel> where TModel : class
         ArgumentNullException.ThrowIfNull(next);
         return next(id, cancellationToken);
     }
+
+    /// <summary>Wraps CreateWithKey (a create under a chosen key, e.g. restoring a hard-deleted row).</summary>
+    Task<TModel> CreateWithKeyAsync(TModel model, object key, Func<TModel, object, CancellationToken, Task<TModel>> next, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        return next(model, key, cancellationToken);
+    }
+
+    /// <summary>Wraps ListDeleted (soft-delete pages).</summary>
+    Task<PagedResult<TModel>> ListDeletedAsync(PageQuery query, Func<PageQuery, CancellationToken, Task<PagedResult<TModel>>> next, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        return next(query, cancellationToken);
+    }
+
+    /// <summary>Wraps Restore (soft-delete pages).</summary>
+    Task<TModel> RestoreAsync(object id, Func<object, CancellationToken, Task<TModel>> next, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        return next(id, cancellationToken);
+    }
+
+    /// <summary>Wraps Purge (soft-delete pages).</summary>
+    Task PurgeAsync(object id, Func<object, CancellationToken, Task> next, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        return next(id, cancellationToken);
+    }
 }

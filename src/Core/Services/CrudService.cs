@@ -230,21 +230,56 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
-    public virtual Task<TModel> CreateWithKeyAsync(TModel model, object key, CancellationToken cancellationToken = default) =>
-        CreateWithKeyCoreAsync(model, key, cancellationToken);
+    public virtual Task<TModel> CreateWithKeyAsync(TModel model, object key, CancellationToken cancellationToken = default)
+    {
+        Func<TModel, object, CancellationToken, Task<TModel>> next = CreateWithKeyCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (m, k, ct) => behavior.CreateWithKeyAsync(m, k, inner, ct);
+        }
+
+        return next(model, key, cancellationToken);
+    }
 
     /// <inheritdoc />
     public virtual Task<PagedResult<TModel>> ListDeletedAsync(PageQuery query, CancellationToken cancellationToken = default)
     {
-        EnsureSoftDelete();
-        return ListRowsAsync(query, RowState.Deleted, cancellationToken);
+        Func<PageQuery, CancellationToken, Task<PagedResult<TModel>>> next = ListDeletedCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (q, ct) => behavior.ListDeletedAsync(q, inner, ct);
+        }
+
+        return next(query, cancellationToken);
     }
 
     /// <inheritdoc />
-    public virtual Task<TModel> RestoreAsync(object id, CancellationToken cancellationToken = default) => RestoreCoreAsync(id, cancellationToken);
+    public virtual Task<TModel> RestoreAsync(object id, CancellationToken cancellationToken = default)
+    {
+        Func<object, CancellationToken, Task<TModel>> next = RestoreCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (i, ct) => behavior.RestoreAsync(i, inner, ct);
+        }
+
+        return next(id, cancellationToken);
+    }
 
     /// <inheritdoc />
-    public virtual Task PurgeAsync(object id, CancellationToken cancellationToken = default) => PurgeCoreAsync(id, cancellationToken);
+    public virtual Task PurgeAsync(object id, CancellationToken cancellationToken = default)
+    {
+        Func<object, CancellationToken, Task> next = PurgeCoreAsync;
+        foreach (var behavior in Context.Behaviors.Reverse())
+        {
+            var inner = next;
+            next = (i, ct) => behavior.PurgeAsync(i, inner, ct);
+        }
+
+        return next(id, cancellationToken);
+    }
 
     /// <inheritdoc />
     public virtual async Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default)
@@ -274,6 +309,13 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>List: <c>Listing</c> → query (+ handler filters) → <c>Listed</c>.</summary>
     protected virtual Task<PagedResult<TModel>> ListCoreAsync(PageQuery query, CancellationToken cancellationToken) =>
         ListRowsAsync(query, RowState.Active, cancellationToken);
+
+    /// <summary>ListDeleted: soft-delete pages only, then like a list over deleted rows.</summary>
+    protected virtual Task<PagedResult<TModel>> ListDeletedCoreAsync(PageQuery query, CancellationToken cancellationToken)
+    {
+        EnsureSoftDelete();
+        return ListRowsAsync(query, RowState.Deleted, cancellationToken);
+    }
 
     /// <summary>Lists active or soft-deleted rows; <c>Listing</c> handlers (and their filters) apply to both.</summary>
     protected virtual async Task<PagedResult<TModel>> ListRowsAsync(PageQuery query, RowState rows, CancellationToken cancellationToken)

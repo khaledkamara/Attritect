@@ -79,3 +79,38 @@ public class BrandEvents(EventLog log) : CrudPageEvents<BrandModel>
         return Task.CompletedTask;
     }
 }
+
+/// <summary>Wraps the soft-delete operations: logs them, and refuses to purge brands named "Keep".</summary>
+public class BrandLifecycleBehavior(EventLog log) : ICrudBehavior<BrandModel>
+{
+    public async Task<PagedResult<BrandModel>> ListDeletedAsync(PageQuery query, Func<PageQuery, CancellationToken, Task<PagedResult<BrandModel>>> next, CancellationToken cancellationToken)
+    {
+        var result = await next(query, cancellationToken);
+        log.Add($"behavior listed {result.Total} deleted");
+        return result;
+    }
+
+    public async Task<BrandModel> RestoreAsync(object id, Func<object, CancellationToken, Task<BrandModel>> next, CancellationToken cancellationToken)
+    {
+        log.Add("behavior before restore");
+        var restored = await next(id, cancellationToken);
+        log.Add($"behavior after restore {restored.Name}");
+        return restored;
+    }
+
+    public Task PurgeAsync(object id, Func<object, CancellationToken, Task> next, CancellationToken cancellationToken)
+    {
+        log.Add("behavior purge");
+        return Equals(id, KeepId) ? throw new CrudConflictException("This brand is kept.") : next(id, cancellationToken);
+    }
+
+    public async Task<BrandModel> CreateWithKeyAsync(BrandModel model, object key, Func<BrandModel, object, CancellationToken, Task<BrandModel>> next, CancellationToken cancellationToken)
+    {
+        log.Add($"behavior create with key {key}");
+        return await next(model, key, cancellationToken);
+    }
+
+    /// <summary>Set by a test: the id the behavior protects from purging.</summary>
+    public static object? KeepId { get; set; }
+}
+

@@ -412,8 +412,10 @@ a soft page's `ReadEntity` doesn't carry the flag.
   `crud:{page}:*`) never grant it (`PurgeNeedsExplicitPermission`, default true).
 - **Audit** records `restore` and `purge`; restoring a soft-deleted row from History brings back the same row.
   **UI:** "Deleted items" on soft pages lists the rows with Restore and Delete permanently.
-- Known gaps: computed values and views (e.g. a count of children) still count soft-deleted children unless
-  they filter the flag themselves; behaviors (`ICrudBehavior`) don't wrap restore and purge yet.
+- `ICrudBehavior<TModel>` wraps `ListDeletedAsync`, `RestoreAsync`, `PurgeAsync` and `CreateWithKeyAsync` too
+  (default interface methods: existing behaviors are unaffected).
+- Known gap: computed values and views (e.g. a count of children) still count soft-deleted children unless
+  they filter the flag themselves.
 
 ---
 

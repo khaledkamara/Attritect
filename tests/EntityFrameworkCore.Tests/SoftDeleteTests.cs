@@ -62,7 +62,7 @@ public sealed class SoftDeleteTests : IAsyncDisposable
         Assert.Equal("Acme", (await Brands(s => s.GetAsync(acme.Id, Ct))).Name);
         Assert.Null((await Db(db => db.Set<Brand>().SingleAsync(b => b.Id == acme.Id, Ct))).DeletedAt);
         Assert.Empty((await Brands(s => s.ListDeletedAsync(new PageQuery(), Ct))).Items);
-        Assert.Equal(["deleted Acme", "restoring Acme", "restored Acme"], _fx.Services.GetRequiredService<EventLog>().Snapshot().Where(e => e.EndsWith(" Acme", StringComparison.Ordinal)));
+        Assert.Equal(["deleted Acme", "restoring Acme", "restored Acme"], _fx.Services.GetRequiredService<EventLog>().Snapshot().Where(e => e.EndsWith(" Acme", StringComparison.Ordinal) && !e.StartsWith("behavior", StringComparison.Ordinal)));
 
         await Assert.ThrowsAsync<CrudNotFoundException>(() => Brands(s => s.RestoreAsync(acme.Id, Ct)));   // active rows can't be restored
     }
@@ -136,5 +136,33 @@ public sealed class SoftDeleteTests : IAsyncDisposable
         Assert.False(await scope.ServiceProvider.GetRequiredService<TestDb>().Set<Memo>().AnyAsync(Ct));   // Delete = Hard wins over IsDeleted
         await Assert.ThrowsAsync<CrudValidationException>(() => memos.ListDeletedAsync(new PageQuery(), Ct));
         await Assert.ThrowsAsync<CrudValidationException>(() => memos.RestoreAsync(memo.Id, Ct));
+    }
+
+    [Fact]
+    public async Task Behaviors_wrap_the_deleted_list_restore_purge_and_create_with_key()
+    {
+        var acme = await Create("Acme");
+        var keep = await Create("Keep");
+        await Delete(acme.Id);
+        await Delete(keep.Id);
+        var log = _fx.Services.GetRequiredService<EventLog>();
+
+        await Brands(s => s.ListDeletedAsync(new PageQuery(), Ct));
+        await Brands(s => s.RestoreAsync(acme.Id, Ct));
+        BrandLifecycleBehavior.KeepId = keep.Id;
+        try
+        {
+            await Assert.ThrowsAsync<CrudConflictException>(() => Brands(async s => { await s.PurgeAsync(keep.Id, Ct); return true; }));
+        }
+        finally
+        {
+            BrandLifecycleBehavior.KeepId = null;
+        }
+
+        await Brands(s => s.CreateWithKeyAsync(new BrandModel { Name = "Revived" }, 777, Ct));
+
+        var entries = log.Snapshot().Where(e => e.StartsWith("behavior", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["behavior listed 2 deleted", "behavior before restore", "behavior after restore Acme", "behavior purge", "behavior create with key 777"], entries);
+        Assert.Single((await Brands(s => s.ListDeletedAsync(new PageQuery(), Ct))).Items);   // the purge was stopped
     }
 }
