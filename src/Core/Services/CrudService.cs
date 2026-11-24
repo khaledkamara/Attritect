@@ -60,6 +60,14 @@ public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
     /// </summary>
     Task ValidateAsync(TModel model, object? id = null, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Creates a row with the given key instead of a generated one, e.g. to bring back a hard-deleted row under
+    /// its old key. Same validation, events and stamping as a create. Throws <see cref="CrudConflictException"/>
+    /// when the key is already used (by any row) or the database refuses an explicit key (e.g. SQL Server
+    /// identity columns without <c>IDENTITY_INSERT</c>: override <c>PersistWithKeyAsync</c> to allow it).
+    /// </summary>
+    Task<TModel> CreateWithKeyAsync(TModel model, object key, CancellationToken cancellationToken = default);
+
     /// <summary>Soft-deleted rows (soft-delete pages only), with the same filters, sort and paging as a list.</summary>
     Task<PagedResult<TModel>> ListDeletedAsync(PageQuery query, CancellationToken cancellationToken = default);
 
@@ -222,6 +230,10 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
+    public virtual Task<TModel> CreateWithKeyAsync(TModel model, object key, CancellationToken cancellationToken = default) =>
+        CreateWithKeyCoreAsync(model, key, cancellationToken);
+
+    /// <inheritdoc />
     public virtual Task<PagedResult<TModel>> ListDeletedAsync(PageQuery query, CancellationToken cancellationToken = default)
     {
         EnsureSoftDelete();
@@ -325,6 +337,46 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             saved => new Created<TModel>(PageMetadata.Id, Context.Mapper.GetEntityKey(entity), saved, Context.Services),
             typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Create with a given key: key free (any row, any tenant)? → validate → <c>Creating</c> → map → stamp → set key → save → <c>Created</c>.</summary>
+    protected virtual async Task<TModel> CreateWithKeyCoreAsync(TModel model, object id, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(id);
+        EnsureCanWrite();
+        var key = Context.Query.ParseKey(id);
+        if (PageMetadata.Key.EntityPath is not [var keyProperty] || !keyProperty.CanWrite)
+            throw new CrudConflictException(Context.Text.Format("'{0}' can't create rows with a chosen key.", PageMetadata.Id));
+        if (await Context.Writes.AnyAsync(Context.Query.ApplyRowState(Context.Writes.Query<TEntity>(), RowState.Any).Where(Context.Query.KeyEquals(key)), cancellationToken).ConfigureAwait(false))
+            throw new CrudConflictException(Context.Text.Format("Key '{0}' is already used.", key));
+
+        await ValidateCoreAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
+        var creating = new Creating<TModel>(PageMetadata.Id, model, Context.Services);
+        await PublishBeforeAsync(creating, cancellationToken).ConfigureAwait(false);
+        ThrowIfStopped(creating);
+
+        var entity = CreateEntity();
+        await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        keyProperty.SetValue(entity, key);
+        var domainEvents = TakeDomainEvents(entity);
+
+        return await CommitAsync(
+            async ct =>
+            {
+                await PersistWithKeyAsync(entity, ct).ConfigureAwait(false);
+                return await MapToModelAsync(entity, ct).ConfigureAwait(false);
+            },
+            saved => new Created<TModel>(PageMetadata.Id, key, saved, Context.Services),
+            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Inserts a new row whose key is already set. Override for databases that need a switch to accept explicit
+    /// keys (SQL Server: <c>SET IDENTITY_INSERT table ON</c> around the save, inside a transaction).
+    /// </summary>
+    protected virtual Task PersistWithKeyAsync(TEntity entity, CancellationToken cancellationToken) =>
+        PersistAsync(entity, isNew: true, cancellationToken);
 
     /// <summary>Update: load → validate (+ <c>Validating</c>) → <c>Updating</c> → map → stamp → save → <c>Updated</c>.</summary>
     protected virtual async Task<TModel> UpdateCoreAsync(object id, TModel model, CancellationToken cancellationToken)

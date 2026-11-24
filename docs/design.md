@@ -1045,9 +1045,12 @@ app.MapCrudAudit();
   new key). Validation, events and the audit itself all apply.
 - **UI:** `AddCrudUi(o => o.ShowHistory = true)` adds "History" on rows (changes, who, when, restore) and
   "Deleted items" on pages.
-- Known gaps on hard-delete pages: a deleted item stays in the list after it was restored, and a re-created
-  row gets a new key and a new history (soft-delete pages, §6.7, restore the same row). Entries can't be purged
-  yet (retention is future work).
+- **Hard-deleted rows come back under their old key** (`RestoreWithSameKey`, default true) through the engine's
+  free `ICrudService.CreateWithKeyAsync`, so links and history continue. If the key is taken or the database
+  refuses explicit keys, the restore falls back to a new key (result `keyReused: false`). SQL Server identity
+  columns need `IDENTITY_INSERT`: override `PersistWithKeyAsync` in a service base to switch it on. Deleted
+  items list the newest delete per row and leave out rows that exist again.
+- Known gap: entries can't be purged yet (retention is future work).
 
 ### 14.4 Import and export (implemented in phase 5c, pro)
 
@@ -1141,6 +1144,7 @@ tests proving the other methods keep their default behavior.
 | 23 | Audit storage | **In the app's own database**, same transaction by default, through the page's write store (tenant databases included); history is tenant-private; restore goes through the normal service (§14.3) |
 | 24 | Import/export | Own .xlsx and CSV code (no library); import is check-first and creates only when the whole file is valid; PDF through the browser's print (Arabic-safe), server PDF deferred (§14.4) |
 | 25 | Delete mode | `[CrudPage(Delete = ...)]`, **default Auto**: soft when the entity has `IsDeleted`, hard otherwise; deleted rows hidden by the engine, free their unique values (restore refuses a duplicate), can't be deleted while referenced; restore permission, purge only for the host or an explicit `crud:{page}:purge` (§6.7) |
+| 26 | Restore key | Restoring a hard-deleted row reuses its old key when the database allows it, else a new key; soft-delete pages always keep the key (§6.7, §14.3) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

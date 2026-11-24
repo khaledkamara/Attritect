@@ -157,6 +157,17 @@ public sealed class ServicePipelineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CreateWithKey_uses_the_given_key_and_refuses_a_taken_one()
+    {
+        var created = await WithService<CategoryModel, CategoryModel>(s => s.CreateWithKeyAsync(new CategoryModel { Name = "Revived" }, "900", Ct));
+        Assert.Equal(900, created.Id);
+        Assert.Equal("REVIVED", (await WithService<CategoryModel, CategoryModel>(s => s.GetAsync(900, Ct))).Name);   // the page's own rules still apply
+
+        await Assert.ThrowsAsync<CrudConflictException>(() =>
+            WithService<CategoryModel, CategoryModel>(s => s.CreateWithKeyAsync(new CategoryModel { Name = "Other" }, 900, Ct)));
+    }
+
+    [Fact]
     public async Task IsUnique_checks_for_forms()
     {
         var rakeId = await WithServiceDb(db => db.Products.Where(p => p.Name == "Rake").Select(p => p.Id).SingleAsync(Ct));

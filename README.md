@@ -63,7 +63,10 @@ has `IsDeleted`). Deleted rows are hidden everywhere, free their unique values (
 deleted while other rows use them, and can be listed and restored (same id); purge needs the host role or
 an explicit `crud:{page}:purge`.
 
-211 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
+Hard-deleted rows restored from the audit come back under their old id when the database allows it
+(`ICrudService.CreateWithKeyAsync`).
+
+213 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>
