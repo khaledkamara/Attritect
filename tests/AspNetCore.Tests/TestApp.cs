@@ -130,7 +130,7 @@ public class NoteModel
     public int TenantId { get; set; }
 
     /// <summary>Lookup into a shared + tenant rows page: only shared tags and the tenant's own are allowed.</summary>
-    [Lookup(typeof(TagModel)), Field]
+    [Lookup(typeof(TagModel), Preload = true), Field]
     public int? TagId { get; set; }
 
     [Grid]
@@ -286,6 +286,9 @@ public sealed class TestApp : IAsyncDisposable
         var app = builder.Build();
         app.UseAuthentication();
         app.MapCrudEngine();
+        // App code using the lookup helper on a table directly (tenant-filtered by convention).
+        app.MapGet("/test/tag-options", (ArchitectureEngine.Core.Services.ICrudLookups lookups, CancellationToken ct) =>
+            lookups.FromEntityAsync<Tag, int>(t => t.Id, t => t.Name, ct));
 
         using (var scope = app.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<TestDb>().Database.EnsureCreatedAsync();

@@ -14,9 +14,16 @@ public class CrudControllerContext<TModel>(
     ICrudService<TModel> service,
     PageRegistry registry,
     ICrudPermissionProvider permissions,
-    PageSchemaBuilder schemaBuilder)
+    PageSchemaBuilder schemaBuilder,
+    ICrudLookups lookups)
     where TModel : class
 {
+    /// <summary>All pages.</summary>
+    public virtual PageRegistry Registry { get; } = registry;
+
+    /// <summary>Lookup options (for preloaded dropdowns).</summary>
+    public virtual ICrudLookups Lookups { get; } = lookups;
+
     /// <summary>The page's service.</summary>
     public virtual ICrudService<TModel> Service { get; } = service;
 
@@ -96,7 +103,31 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     {
         if (await AuthorizeAsync(CrudAction.View, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
         var permissions = await GetPermissionsAsync(cancellationToken).ConfigureAwait(false);
-        return ToActionResult(Context.SchemaBuilder.Build(PageMetadata, permissions));
+        var schema = Context.SchemaBuilder.Build(PageMetadata, permissions);
+        return ToActionResult(await PreloadLookupsAsync(schema, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Fills the options of <c>[Lookup(Preload = true)]</c> fields, when the caller may view the lookup page
+    /// (otherwise the field keeps pointing at the lookup endpoint, which checks permissions itself).
+    /// </summary>
+    protected virtual async Task<PageSchema> PreloadLookupsAsync(PageSchema schema, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(schema);
+        var fields = new List<FieldSchema>(schema.Fields.Count);
+        foreach (var field in schema.Fields)
+        {
+            var preload = PageMetadata.Find(field.Name)?.Lookup?.Preload == true
+                          && field.Lookup is { } lookup
+                          && Context.Registry.FindById(lookup.Page) is { } target
+                          && await Context.Permissions.IsAllowedAsync(target.Permission, CrudAction.View, cancellationToken).ConfigureAwait(false);
+
+            fields.Add(preload
+                ? field with { Lookup = field.Lookup! with { Options = await Context.Lookups.GetAsync(field.Lookup.Page, cancellationToken: cancellationToken).ConfigureAwait(false) } }
+                : field);
+        }
+
+        return schema with { Fields = fields };
     }
 
     /// <summary>

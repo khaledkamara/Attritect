@@ -36,10 +36,14 @@ public class PageReaderContext<TModel, TSource>(
     ICrudStoreProvider stores,
     CrudQueryBuilder<TModel, TSource> query,
     PageMapper<TModel, TSource> mapper,
-    ITenantContext tenant)
+    ITenantContext tenant,
+    CrudEngineOptions options)
     where TModel : class
     where TSource : class
 {
+    /// <summary>Engine options.</summary>
+    public virtual CrudEngineOptions Options { get; } = options;
+
     /// <summary>The page.</summary>
     public virtual PageMetadata Page { get; } = (registry ?? throw new ArgumentNullException(nameof(registry))).GetByModel(typeof(TModel));
 
@@ -86,7 +90,7 @@ public class PageReader<TModel, TSource>(PageReaderContext<TModel, TSource> cont
         var page = Context.Page;
         var text = page.LookupText
             ?? throw new CrudValidationException("page", $"'{page.Id}' can't be used as a lookup (no text property).");
-        var (_, size) = Context.Query.NormalizePaging(1, take);
+        var size = Math.Clamp(take, 1, Context.Options.MaxLookupItems); // lookups have their own, larger limit
 
         var query = Context.Query.ApplyFixedFilters(Source(consistent: false));
         if (!string.IsNullOrWhiteSpace(search))

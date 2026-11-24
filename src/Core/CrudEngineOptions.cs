@@ -19,6 +19,12 @@ public class CrudEngineOptions
     public virtual int MaxPageSize { get; set; } = 100;
 
     /// <summary>
+    /// Maximum number of lookup options in one request (dropdowns load small tables completely).
+    /// Default 1,000. Larger tables should use search (autocomplete).
+    /// </summary>
+    public virtual int MaxLookupItems { get; set; } = 1000;
+
+    /// <summary>
     /// Text search (<c>Eq</c>, <c>Contains</c>, <c>StartsWith</c>) ignores case by comparing lower-cased values.
     /// Default false: the database collation decides (SQL Server is usually case-insensitive; SQLite and
     /// PostgreSQL are case-sensitive). Turning it on prevents index use for text comparisons.

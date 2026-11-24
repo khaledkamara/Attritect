@@ -54,6 +54,7 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddScoped(typeof(CrudServiceContext<,>));
         services.TryAddScoped(typeof(PageReaderContext<,>));
         services.TryAddScoped<ICrudStoreProvider, CrudStoreProvider>();
+        services.TryAddScoped<ICrudLookups, CrudLookups>();
         services.TryAddSingleton<CrudEventCatalog>();
         services.TryAddScoped<CrudEventPublisher>();
         services.TryAddScoped<ICrudEventPublisher>(sp => sp.GetRequiredService<CrudEventPublisher>());

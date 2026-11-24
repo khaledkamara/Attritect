@@ -148,7 +148,7 @@ AutoMapper (commercial since 2025) and MediatR. Mapping is built in (§6).
 | `[Filter(value)]` | `[Const(value)]` | Fixed filter, always applied. Several on one property are ORed; different properties are ANDed. |
 | `[Unique]` | `[Remote("CheckDuplicate", …)]` + controller action | Unique within the table (and tenant), excluding the current id. Remote-check endpoint provided and enforced again on save. |
 | `[Computed]` | mapper `ForMember` setups | Read-only, filled from an expression (§6.2) |
-| `[Lookup(typeof(CityModel))]` | reflection-invoked lookup manager | Foreign key chosen from another page (§4.4). The text shown comes from that page's `LookupText`. |
+| `[Lookup(typeof(CityModel))]` + `ICrudLookups` | `LookupManger<T>.GetSelectListItem(...)` (reflection-invoked) | Foreign key chosen from another page (§4.4). The text shown comes from that page's `LookupText`. |
 | `[Parent(typeof(PackageModel))]` | `DefaultProgram?PackageId=...` links + hand-written filters | Makes the page a child (detail) page of another (§4.4) |
 | `[Required]`, `[StringLength]`, `[Range]`, `[EmailAddress]`, `[RegularExpression]` | custom duplicates of each | Standard DataAnnotations work as-is |
 | `[SafeText(max)]`, `[Phone(Region.SA)]`, `[NationalId(Region.SA)]` | 50+ classes (`String6`…`String1000`, `SafeString15`…) | A few parameterized presets |
@@ -193,6 +193,33 @@ public class PackageCourseModel
   filters. A key pointing to another tenant's row is rejected with 400, exactly like a key that doesn't exist.
 - Lookup and parent keys are filterable with equality automatically (`f.courseId=3`).
 - Startup checks: the referenced page exists, the key types match, and the lookup page has text to show.
+
+**Lookup helper for app code (`ICrudLookups`, the successor of the earlier `LookupManger<T>`)**
+
+```csharp
+public class ReportsController(ICrudLookups lookups) : Controller
+{
+    public async Task<IActionResult> Index(int? cityId, CancellationToken ct)
+    {
+        var cities   = await lookups.GetAsync<CityModel>(ct);                    // all options (small tables)
+        var some     = await lookups.GetAsync<CityModel>("ri", take: 20, ct);    // autocomplete
+        var label    = await lookups.GetTextAsync<CityModel>(42, ct);            // text for one stored value
+        var any      = await lookups.FromEntityAsync<Country, int>(c => c.Id, c => c.Name, ct); // a table that isn't a page
+        ViewBag.Cities = cities.ToSelectList(selected: cityId, placeholder: "Choose...");     // MVC / Razor
+        return View();
+    }
+}
+```
+- Same rules as the endpoint: tenant scope and fixed filters apply. `FromEntityAsync` filters by the tenant
+  property by convention (plus shared rows when it's nullable). There's no permission check, because this
+  is server-side code, like the old helper.
+- Lookups have their own limit, `o.MaxLookupItems` (default 1,000), separate from list paging, so small
+  tables load completely.
+- `[Lookup(typeof(NationalityModel), Preload = true)]` embeds all options in the page schema
+  (`fields[].lookup.options`), only when the caller may view the lookup page. Use it for small tables; large
+  ones keep using the search endpoint.
+- `ToSelectList()` lives in the ASP.NET Core package, in the `Microsoft.AspNetCore.Mvc.Rendering` namespace,
+  so Core stays free of MVC.
 
 **Master-detail**
 - Listing a child page needs the parent: `f.packageId=…`, otherwise 400 (`RequiredForList = false` turns this off).

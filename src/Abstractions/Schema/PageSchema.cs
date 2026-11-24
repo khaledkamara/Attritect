@@ -60,7 +60,11 @@ public sealed record ChildSchema(string Page, string Title, string Field);
 
 /// <summary>Where a lookup field gets its options.</summary>
 /// <param name="Page">Referenced page id (options from <c>GET {prefix}/{page}/lookup</c>).</param>
-public sealed record LookupSchema(string Page);
+public sealed record LookupSchema(string Page)
+{
+    /// <summary>All options, when the lookup is preloaded (<c>[Lookup(Preload = true)]</c>) and the caller may view that page.</summary>
+    public IReadOnlyList<LookupItem>? Options { get; init; }
+}
 
 /// <summary>One lookup option.</summary>
 /// <param name="Value">The key.</param>

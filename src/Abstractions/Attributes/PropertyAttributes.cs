@@ -106,6 +106,12 @@ public sealed class LookupAttribute(Type pageModel) : Attribute
 {
     /// <summary>The referenced page model.</summary>
     public Type PageModel { get; } = pageModel;
+
+    /// <summary>
+    /// Embed all options in the page schema (for small tables), so renderers need no extra request.
+    /// Leave false for large tables; renderers then search the lookup endpoint.
+    /// </summary>
+    public bool Preload { get; set; }
 }
 
 /// <summary>
