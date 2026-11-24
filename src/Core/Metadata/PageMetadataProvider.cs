@@ -1,0 +1,160 @@
+using System.Reflection;
+using ArchitectureEngine.Abstractions;
+
+namespace ArchitectureEngine.Core.Metadata;
+
+/// <summary>
+/// Reads <see cref="CrudPageAttribute"/> models into <see cref="PageMetadata"/>.
+/// Subclass and override any step to change how attributes are interpreted.
+/// </summary>
+public class PageMetadataProvider
+{
+    /// <summary>Builds metadata for a page model type.</summary>
+    public virtual PageMetadata Build(Type modelType)
+    {
+        ArgumentNullException.ThrowIfNull(modelType);
+
+        var page = modelType.GetCustomAttribute<CrudPageAttribute>()
+            ?? throw new InvalidOperationException($"'{modelType.Name}' has no [CrudPage] attribute.");
+        var entityType = page.Entity
+            ?? throw new InvalidOperationException($"[CrudPage(\"{page.Id}\")] on '{modelType.Name}' must set Entity = typeof(...).");
+
+        if (modelType.GetConstructor(Type.EmptyTypes) is null)
+            throw new InvalidOperationException($"Page model '{modelType.Name}' needs a public parameterless constructor.");
+
+        var properties = GetModelProperties(modelType)
+            .Select(p => BuildProperty(p, entityType))
+            .ToList();
+
+        var key = ResolveKey(modelType, properties);
+        var title = page.Title ?? page.Id;
+
+        var metadata = new PageMetadata(
+            page.Id, modelType, entityType, title, page.ItemTitle ?? title, page.Group,
+            page.Permission ?? page.Id, key, properties, ParseDefaultSort(page.DefaultSort, key));
+
+        Validate(metadata);
+        return metadata;
+    }
+
+    /// <summary>The model properties the engine considers (public, readable, non-indexed).</summary>
+    public virtual IEnumerable<PropertyInfo> GetModelProperties(Type modelType)
+    {
+        ArgumentNullException.ThrowIfNull(modelType);
+        return modelType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.CanRead && p.GetIndexParameters().Length == 0)
+            .OrderBy(p => p.MetadataToken);
+    }
+
+    /// <summary>Builds metadata for one property.</summary>
+    public virtual PropertyMetadata BuildProperty(PropertyInfo property, Type entityType)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return new PropertyMetadata(property, ResolveEntityPath(property.Name, entityType));
+    }
+
+    /// <summary>
+    /// Finds the entity member chain for a model property name: an exact match, or a flattened
+    /// navigation (<c>CityName</c> → <c>City.Name</c>).
+    /// </summary>
+    public virtual IReadOnlyList<PropertyInfo>? ResolveEntityPath(string modelPropertyName, Type entityType)
+    {
+        ArgumentNullException.ThrowIfNull(modelPropertyName);
+        ArgumentNullException.ThrowIfNull(entityType);
+
+        var direct = entityType.GetProperty(modelPropertyName, BindingFlags.Public | BindingFlags.Instance);
+        if (direct is not null)
+            return [direct];
+
+        for (var i = 1; i < modelPropertyName.Length; i++)
+        {
+            if (!char.IsUpper(modelPropertyName[i]))
+                continue;
+
+            var navigation = entityType.GetProperty(modelPropertyName[..i], BindingFlags.Public | BindingFlags.Instance);
+            if (navigation is null || IsScalar(navigation.PropertyType))
+                continue;
+
+            var rest = ResolveEntityPath(modelPropertyName[i..], navigation.PropertyType);
+            if (rest is not null)
+                return [navigation, .. rest];
+        }
+
+        return null;
+    }
+
+    /// <summary>Picks the key: the <c>[Key]</c> property, else a property named <c>Id</c>.</summary>
+    public virtual PropertyMetadata ResolveKey(Type modelType, IReadOnlyList<PropertyMetadata> properties)
+    {
+        ArgumentNullException.ThrowIfNull(modelType);
+        ArgumentNullException.ThrowIfNull(properties);
+
+        var keys = properties.Where(p => p.IsKey).ToList();
+        if (keys.Count > 1)
+            throw new InvalidOperationException($"Page model '{modelType.Name}' has more than one [Key]. Composite keys aren't supported.");
+
+        var key = keys.SingleOrDefault()
+            ?? properties.FirstOrDefault(p => string.Equals(p.Name, "Id", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException($"Page model '{modelType.Name}' needs a [Key] property (or one named Id).");
+
+        key.IsKey = true;
+        return key;
+    }
+
+    /// <summary>Parses <c>"Name"</c>, <c>"Name desc"</c> or <c>"Name desc, Id"</c>.</summary>
+    public virtual IReadOnlyList<SortSpec> ParseDefaultSort(string? defaultSort, PropertyMetadata key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        if (string.IsNullOrWhiteSpace(defaultSort))
+            return [new SortSpec(key.Name)];
+
+        return defaultSort.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part =>
+            {
+                var tokens = part.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var descending = tokens.Length > 1 && tokens[1].Equals("desc", StringComparison.OrdinalIgnoreCase);
+                return new SortSpec(tokens[0], descending);
+            })
+            .ToList();
+    }
+
+    /// <summary>Checks the page is consistent; throws a clear startup error otherwise.</summary>
+    public virtual void Validate(PageMetadata page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        string Where(PropertyMetadata p) => $"Page '{page.Id}', property '{p.Name}'";
+
+        if (!page.Key.IsMapped)
+            throw new InvalidOperationException($"{Where(page.Key)}: the key has no matching property on entity '{page.EntityType.Name}'.");
+
+        foreach (var p in page.Properties)
+        {
+            if (p.Search is not null && !p.IsMapped)
+                throw new InvalidOperationException($"{Where(p)}: [Search] needs a matching entity property.");
+            if (p.Grid?.Sortable == true && !p.IsMapped)
+                throw new InvalidOperationException($"{Where(p)}: sortable columns need a matching entity property.");
+            if (p.Filters.Count > 0 && !p.IsMapped)
+                throw new InvalidOperationException($"{Where(p)}: [Filter] needs a matching entity property.");
+            if (p.IsUnique && !p.IsMapped)
+                throw new InvalidOperationException($"{Where(p)}: [Unique] needs a matching entity property.");
+            if (p.Search?.Op is Op.Contains or Op.StartsWith && p.EntityType != typeof(string))
+                throw new InvalidOperationException($"{Where(p)}: {p.Search.Op} works on text properties only.");
+        }
+
+        foreach (var sort in page.DefaultSort)
+        {
+            if (page.Find(sort.Field) is not { IsMapped: true })
+                throw new InvalidOperationException($"Page '{page.Id}': DefaultSort field '{sort.Field}' doesn't map to the entity.");
+        }
+    }
+
+    /// <summary>True for types treated as values rather than navigations.</summary>
+    protected virtual bool IsScalar(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var t = Nullable.GetUnderlyingType(type) ?? type;
+        return t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal) || t == typeof(Guid)
+            || t == typeof(DateTime) || t == typeof(DateTimeOffset) || t == typeof(DateOnly) || t == typeof(TimeOnly)
+            || t == typeof(TimeSpan) || t == typeof(byte[]);
+    }
+}

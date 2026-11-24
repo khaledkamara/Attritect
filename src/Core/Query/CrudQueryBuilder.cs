@@ -1,0 +1,339 @@
+using System.Collections;
+using System.Linq.Expressions;
+using System.Reflection;
+using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Metadata;
+
+namespace ArchitectureEngine.Core.Query;
+
+/// <summary>Dependencies of <see cref="CrudQueryBuilder{TModel, TEntity}"/>, bundled so subclass constructors stay stable.</summary>
+public class CrudQueryContext(PageRegistry registry, ValueParser parser, CrudEngineOptions options)
+{
+    /// <summary>Page registry.</summary>
+    public virtual PageRegistry Registry { get; } = registry;
+
+    /// <summary>Value parser.</summary>
+    public virtual ValueParser Parser { get; } = parser;
+
+    /// <summary>Engine options.</summary>
+    public virtual CrudEngineOptions Options { get; } = options;
+}
+
+/// <summary>
+/// Turns a <see cref="PageQuery"/> into SQL-translatable LINQ: fixed filters, search, sorting and paging.
+/// Everything stays <see cref="IQueryable{T}"/>; values are parameterized. Override any step.
+/// </summary>
+/// <typeparam name="TModel">Page model.</typeparam>
+/// <typeparam name="TEntity">Entity.</typeparam>
+public class CrudQueryBuilder<TModel, TEntity>
+    where TModel : class
+    where TEntity : class
+{
+    private static readonly MethodInfo StringContains = typeof(string).GetMethod(nameof(string.Contains), [typeof(string)])!;
+    private static readonly MethodInfo StringStartsWith = typeof(string).GetMethod(nameof(string.StartsWith), [typeof(string)])!;
+    private static readonly MethodInfo StringToLower = typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!;
+    private static readonly MethodInfo EnumerableContains = typeof(Enumerable).GetMethods()
+        .Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
+
+    /// <summary>Creates the builder.</summary>
+    public CrudQueryBuilder(CrudQueryContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        Context = context;
+        PageMetadata = context.Registry.GetByModel(typeof(TModel));
+    }
+
+    /// <summary>Dependencies.</summary>
+    protected virtual CrudQueryContext Context { get; }
+
+    /// <summary>The page.</summary>
+    protected virtual PageMetadata PageMetadata { get; }
+
+    /// <summary>Applies fixed filters, search and sorting (not paging).</summary>
+    public virtual IQueryable<TEntity> Apply(IQueryable<TEntity> query, PageQuery pageQuery)
+    {
+        ArgumentNullException.ThrowIfNull(pageQuery);
+        query = ApplyFixedFilters(query);
+        query = ApplySearch(query, pageQuery.Filters);
+        return ApplySort(query, pageQuery.Sort);
+    }
+
+    /// <summary>Applies <c>[Filter]</c> values: ORed within a property, ANDed across properties.</summary>
+    public virtual IQueryable<TEntity> ApplyFixedFilters(IQueryable<TEntity> query)
+    {
+        foreach (var property in PageMetadata.Properties.Where(p => p.Filters.Count > 0))
+        {
+            Expression<Func<TEntity, bool>>? combined = null;
+            foreach (var raw in property.Filters)
+            {
+                var value = Context.Parser.Convert(raw, property.EntityType!, property.JsonName);
+                var predicate = BuildComparison(property, Op.Eq, value);
+                combined = combined is null ? predicate : OrElse(combined, predicate);
+            }
+
+            query = query.Where(combined!);
+        }
+
+        return query;
+    }
+
+    /// <summary>Applies search filters for properties marked <c>[Search]</c>. Unknown keys and empty values are ignored.</summary>
+    public virtual IQueryable<TEntity> ApplySearch(IQueryable<TEntity> query, IReadOnlyDictionary<string, string> filters)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+        var lookup = new Dictionary<string, string>(filters, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var property in PageMetadata.Properties.Where(p => p.Search is not null))
+        {
+            var predicate = BuildSearchPredicate(property, property.Search!.Op, lookup);
+            if (predicate is not null)
+                query = query.Where(predicate);
+        }
+
+        return query;
+    }
+
+    /// <summary>Builds the predicate for one searchable property, or null when the request has no value for it.</summary>
+    public virtual Expression<Func<TEntity, bool>>? BuildSearchPredicate(
+        PropertyMetadata property, Op op, IReadOnlyDictionary<string, string> filters)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(filters);
+        var name = property.JsonName;
+        var type = property.EntityType!;
+
+        if (op == Op.Between)
+        {
+            var from = filters.GetValueOrDefault($"{name}.from");
+            var to = filters.GetValueOrDefault($"{name}.to");
+            Expression<Func<TEntity, bool>>? range = null;
+            if (!string.IsNullOrEmpty(from))
+                range = BuildComparison(property, Op.Gte, Context.Parser.Parse(from, type, name));
+            if (!string.IsNullOrEmpty(to))
+            {
+                var upper = BuildComparison(property, Op.Lte, Context.Parser.Parse(to, type, name));
+                range = range is null ? upper : AndAlso(range, upper);
+            }
+
+            return range;
+        }
+
+        var text = filters.GetValueOrDefault(name);
+        if (string.IsNullOrEmpty(text))
+            return null;
+
+        return op switch
+        {
+            Op.In => BuildIn(property, text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(v => Context.Parser.Parse(v, type, name)).ToList()),
+            Op.IsNull => BuildIsNull(property, (bool)Context.Parser.Parse(text, typeof(bool), name)!),
+            Op.Contains or Op.StartsWith => BuildComparison(property, op, text),
+            _ => BuildComparison(property, op, Context.Parser.Parse(text, type, name)),
+        };
+    }
+
+    /// <summary>Applies the requested sort (sortable columns only), the default sort if none, then the key as a tie-break.</summary>
+    public virtual IQueryable<TEntity> ApplySort(IQueryable<TEntity> query, IReadOnlyList<SortSpec> sort)
+    {
+        ArgumentNullException.ThrowIfNull(sort);
+        var ordered = false;
+
+        IEnumerable<(PropertyMetadata Property, bool Descending)> specs;
+        if (sort.Count > 0)
+        {
+            specs = sort.Select(s =>
+            {
+                var p = PageMetadata.Find(s.Field);
+                if (p is null || p.Grid?.Sortable != true || !p.IsMapped)
+                    throw new CrudValidationException("sort", $"'{s.Field}' isn't a sortable column.");
+                return (p, s.Descending);
+            }).ToList();
+        }
+        else
+        {
+            specs = PageMetadata.DefaultSort.Select(s => (PageMetadata.Find(s.Field)!, s.Descending)).ToList();
+        }
+
+        foreach (var (property, descending) in specs)
+        {
+            query = ApplyOrder(query, property, descending, ordered);
+            ordered = true;
+        }
+
+        if (!specs.Any(s => s.Property == PageMetadata.Key))
+            query = ApplyOrder(query, PageMetadata.Key, false, ordered);
+
+        return query;
+    }
+
+    /// <summary>Adds one OrderBy/ThenBy clause.</summary>
+    public virtual IQueryable<TEntity> ApplyOrder(IQueryable<TEntity> query, PropertyMetadata property, bool descending, bool thenBy)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(property);
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var member = BuildMemberAccess(parameter, property);
+        var method = (thenBy, descending) switch
+        {
+            (false, false) => nameof(Queryable.OrderBy),
+            (false, true) => nameof(Queryable.OrderByDescending),
+            (true, false) => nameof(Queryable.ThenBy),
+            (true, true) => nameof(Queryable.ThenByDescending),
+        };
+
+        var call = Expression.Call(typeof(Queryable), method, [typeof(TEntity), member.Type],
+            query.Expression, Expression.Quote(Expression.Lambda(member, parameter)));
+        return query.Provider.CreateQuery<TEntity>(call);
+    }
+
+    /// <summary>Normalizes paging: page ≥ 1, 1 ≤ size ≤ the configured maximum.</summary>
+    public virtual (int Page, int Size) NormalizePaging(int? page, int? size)
+    {
+        var p = page ?? 1;
+        var s = size ?? Context.Options.DefaultPageSize;
+        if (p < 1) throw new CrudValidationException("page", "Page must be 1 or greater.");
+        if (s < 1) throw new CrudValidationException("size", "Size must be 1 or greater.");
+        return (p, Math.Min(s, Context.Options.MaxPageSize));
+    }
+
+    /// <summary>Applies Skip/Take for a 1-based page.</summary>
+    public virtual IQueryable<TResult> ApplyPaging<TResult>(IQueryable<TResult> query, int page, int size) =>
+        query.Skip((page - 1) * size).Take(size);
+
+    /// <summary>Predicate: key equals <paramref name="key"/>.</summary>
+    public virtual Expression<Func<TEntity, bool>> KeyEquals(object key) => BuildComparison(PageMetadata.Key, Op.Eq, key);
+
+    /// <summary>Predicate: key differs from <paramref name="key"/>.</summary>
+    public virtual Expression<Func<TEntity, bool>> KeyNotEquals(object key) => BuildComparison(PageMetadata.Key, Op.NotEq, key);
+
+    /// <summary>Predicate: property equals a typed value (used for unique checks).</summary>
+    public virtual Expression<Func<TEntity, bool>> PropertyEquals(PropertyMetadata property, object? value) =>
+        BuildComparison(property, Op.Eq, value);
+
+    /// <summary>Parses an id (from a route or caller) to the key's entity type.</summary>
+    public virtual object ParseKey(object id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        var keyType = PageMetadata.Key.EntityType!;
+        return (id is string s
+            ? Context.Parser.Parse(s, keyType, PageMetadata.Key.JsonName)
+            : Context.Parser.Convert(id, keyType, PageMetadata.Key.JsonName))
+            ?? throw new CrudValidationException(PageMetadata.Key.JsonName, "An id is required.");
+    }
+
+    /// <summary>Builds a single comparison <c>e =&gt; e.Path op value</c>, with the value parameterized.</summary>
+    public virtual Expression<Func<TEntity, bool>> BuildComparison(PropertyMetadata property, Op op, object? value)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var member = BuildMemberAccess(parameter, property);
+
+        if (member.Type == typeof(string) && Context.Options.CaseInsensitiveText && op is Op.Eq or Op.NotEq or Op.Contains or Op.StartsWith)
+        {
+            member = Expression.Call(member, StringToLower);
+            value = (value as string)?.ToLowerInvariant();
+        }
+
+        var constant = Parameterize(value, member.Type);
+
+        Expression body = op switch
+        {
+            Op.Eq => Expression.Equal(member, constant),
+            Op.NotEq => Expression.NotEqual(member, constant),
+            Op.Gt or Op.Gte or Op.Lt or Op.Lte when member.Type == typeof(string) =>
+                throw new InvalidOperationException($"Page '{PageMetadata.Id}', property '{property.Name}': {op} isn't supported on text."),
+            Op.Gt => Expression.GreaterThan(member, constant),
+            Op.Gte => Expression.GreaterThanOrEqual(member, constant),
+            Op.Lt => Expression.LessThan(member, constant),
+            Op.Lte => Expression.LessThanOrEqual(member, constant),
+            Op.Contains => Expression.Call(member, StringContains, constant),
+            Op.StartsWith => Expression.Call(member, StringStartsWith, constant),
+            _ => throw new ArgumentOutOfRangeException(nameof(op), op, "Use BuildIn / BuildIsNull / BuildSearchPredicate for this operator."),
+        };
+
+        return Expression.Lambda<Func<TEntity, bool>>(body, parameter);
+    }
+
+    /// <summary>Builds <c>e =&gt; values.Contains(e.Path)</c> (SQL IN).</summary>
+    public virtual Expression<Func<TEntity, bool>> BuildIn(PropertyMetadata property, IReadOnlyList<object?> values)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(values);
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var member = BuildMemberAccess(parameter, property);
+
+        var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(member.Type))!;
+        foreach (var v in values) list.Add(v);
+
+        var body = Expression.Call(EnumerableContains.MakeGenericMethod(member.Type), Parameterize(list, list.GetType()), member);
+        return Expression.Lambda<Func<TEntity, bool>>(body, parameter);
+    }
+
+    /// <summary>Builds <c>e =&gt; e.Path == null</c> or <c>!= null</c>.</summary>
+    public virtual Expression<Func<TEntity, bool>> BuildIsNull(PropertyMetadata property, bool isNull)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var member = BuildMemberAccess(parameter, property);
+        if (member.Type.IsValueType && Nullable.GetUnderlyingType(member.Type) is null)
+            throw new InvalidOperationException($"Page '{PageMetadata.Id}', property '{property.Name}': IsNull needs a nullable property.");
+
+        var nullValue = Expression.Constant(null, member.Type);
+        Expression body = isNull ? Expression.Equal(member, nullValue) : Expression.NotEqual(member, nullValue);
+        return Expression.Lambda<Func<TEntity, bool>>(body, parameter);
+    }
+
+    /// <summary>Builds <c>e.A.B</c> for the property's entity path.</summary>
+    protected virtual Expression BuildMemberAccess(ParameterExpression parameter, PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var path = property.EntityPath
+            ?? throw new InvalidOperationException($"Page '{PageMetadata.Id}', property '{property.Name}' doesn't map to the entity.");
+        return path.Aggregate((Expression)parameter, Expression.Property);
+    }
+
+    /// <summary>
+    /// Wraps a value so EF Core sends it as a SQL parameter (not an inlined literal), which keeps
+    /// query plans reusable.
+    /// </summary>
+    protected virtual Expression Parameterize(object? value, Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var holderType = typeof(ValueHolder<>).MakeGenericType(type);
+        var holder = Activator.CreateInstance(holderType, value);
+        return Expression.Property(Expression.Constant(holder), nameof(ValueHolder<object>.Value));
+    }
+
+    /// <summary>Combines two predicates with AND.</summary>
+    protected virtual Expression<Func<TEntity, bool>> AndAlso(Expression<Func<TEntity, bool>> left, Expression<Func<TEntity, bool>> right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        var body = Expression.AndAlso(left.Body, ParameterReplacer.Replace(right.Body, right.Parameters[0], left.Parameters[0]));
+        return Expression.Lambda<Func<TEntity, bool>>(body, left.Parameters);
+    }
+
+    /// <summary>Combines two predicates with OR.</summary>
+    protected virtual Expression<Func<TEntity, bool>> OrElse(Expression<Func<TEntity, bool>> left, Expression<Func<TEntity, bool>> right)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        var body = Expression.OrElse(left.Body, ParameterReplacer.Replace(right.Body, right.Parameters[0], left.Parameters[0]));
+        return Expression.Lambda<Func<TEntity, bool>>(body, left.Parameters);
+    }
+}
+
+/// <summary>Holds a captured value so LINQ providers treat it as a parameter.</summary>
+internal sealed class ValueHolder<T>(T value)
+{
+    public T Value { get; } = value;
+}
+
+/// <summary>Replaces one parameter with another inside an expression.</summary>
+internal sealed class ParameterReplacer(ParameterExpression from, Expression to) : ExpressionVisitor
+{
+    public static Expression Replace(Expression body, ParameterExpression from, Expression to) =>
+        new ParameterReplacer(from, to).Visit(body);
+
+    protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
+}

@@ -32,7 +32,10 @@ public class NamingTests
     public void Public_types_live_under_the_engine_namespace(string role)
     {
         var prefix = $"{EnginePackages.EngineName}.{role}";
+        // Registration extension classes follow the .NET convention of living in these namespaces.
+        string[] conventional = ["Microsoft.Extensions.DependencyInjection", "Microsoft.AspNetCore.Builder"];
         var outside = EnginePackages.Load(role).GetExportedTypes()
+            .Where(t => !(t.IsAbstract && t.IsSealed && conventional.Contains(t.Namespace)))
             .Where(t => t.Namespace is null || !t.Namespace.StartsWith(prefix, StringComparison.Ordinal))
             .Select(t => t.FullName)
             .ToArray();

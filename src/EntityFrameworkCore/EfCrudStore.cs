@@ -1,0 +1,64 @@
+using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Store;
+using Microsoft.EntityFrameworkCore;
+
+namespace ArchitectureEngine.EntityFrameworkCore;
+
+/// <summary>
+/// EF Core implementation of <see cref="ICrudStore"/> over the app's own <typeparamref name="TContext"/>,
+/// so the app's interceptors, conventions and query filters all apply. Every member is virtual.
+/// </summary>
+/// <typeparam name="TContext">The app's DbContext.</typeparam>
+public class EfCrudStore<TContext>(TContext context) : ICrudStore
+    where TContext : DbContext
+{
+    /// <summary>The DbContext.</summary>
+    protected virtual TContext DbContext { get; } = context ?? throw new ArgumentNullException(nameof(context));
+
+    /// <inheritdoc />
+    public virtual IQueryable<TEntity> Query<TEntity>() where TEntity : class => DbContext.Set<TEntity>().AsNoTracking();
+
+    /// <inheritdoc />
+    public virtual IQueryable<TEntity> QueryForUpdate<TEntity>() where TEntity : class => DbContext.Set<TEntity>();
+
+    /// <inheritdoc />
+    public virtual void Add<TEntity>(TEntity entity) where TEntity : class => DbContext.Set<TEntity>().Add(entity);
+
+    /// <inheritdoc />
+    public virtual void Remove<TEntity>(TEntity entity) where TEntity : class => DbContext.Set<TEntity>().Remove(entity);
+
+    /// <inheritdoc />
+    public virtual async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await DbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex)
+        {
+            throw TranslateSaveException(ex);
+        }
+    }
+
+    /// <summary>Turns database save errors into engine errors (HTTP 409). Override for provider-specific messages.</summary>
+    protected virtual Exception TranslateSaveException(DbUpdateException exception) => exception switch
+    {
+        DbUpdateConcurrencyException => new CrudConflictException("The row was changed by someone else. Reload and try again.", exception),
+        _ => new CrudConflictException(
+            "The change conflicts with existing data (for example a duplicate value, or the row is referenced by other rows).", exception),
+    };
+
+    /// <inheritdoc />
+    public virtual Task<int> CountAsync<T>(IQueryable<T> query, CancellationToken cancellationToken) => query.CountAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<List<T>> ToListAsync<T>(IQueryable<T> query, CancellationToken cancellationToken) => query.ToListAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<T?> FirstOrDefaultAsync<T>(IQueryable<T> query, CancellationToken cancellationToken) =>
+        query.FirstOrDefaultAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public virtual Task<bool> AnyAsync<T>(IQueryable<T> query, CancellationToken cancellationToken) => query.AnyAsync(cancellationToken);
+}
+

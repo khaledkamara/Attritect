@@ -49,6 +49,19 @@ public class PackageBoundaryTests
         Assert.DoesNotContain(refs, n => n == $"{EnginePackages.EngineName}.EntityFrameworkCore");
     }
 
+    [Theory]
+    [InlineData("Abstractions")]
+    [InlineData("Core")]
+    [InlineData("EntityFrameworkCore")]
+    [InlineData("AspNetCore")]
+    public void Free_package_never_depends_on_pro_packages(string role)
+    {
+        var proPrefix = $"{EnginePackages.EngineName}.Pro";
+
+        Assert.DoesNotContain(EnginePackages.ReferencedAssemblyNames(role),
+            n => n.StartsWith(proPrefix, StringComparison.Ordinal));
+    }
+
     private static bool IsBaseLibrary(string name) =>
         name is "System" or "mscorlib" or "netstandard"
         || name.StartsWith("System.", StringComparison.Ordinal);

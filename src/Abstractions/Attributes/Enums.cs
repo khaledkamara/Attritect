@@ -1,0 +1,64 @@
+namespace ArchitectureEngine.Abstractions;
+
+/// <summary>Search operators.</summary>
+public enum Op
+{
+    /// <summary>Equals.</summary>
+    Eq,
+    /// <summary>Not equal.</summary>
+    NotEq,
+    /// <summary>String contains (SQL LIKE '%x%').</summary>
+    Contains,
+    /// <summary>String starts with (SQL LIKE 'x%').</summary>
+    StartsWith,
+    /// <summary>Greater than.</summary>
+    Gt,
+    /// <summary>Greater than or equal.</summary>
+    Gte,
+    /// <summary>Less than.</summary>
+    Lt,
+    /// <summary>Less than or equal.</summary>
+    Lte,
+    /// <summary>Inclusive range using <c>.from</c> and/or <c>.to</c>.</summary>
+    Between,
+    /// <summary>One of several comma-separated values.</summary>
+    In,
+    /// <summary>Is null (<c>true</c>) or is not null (<c>false</c>).</summary>
+    IsNull,
+}
+
+/// <summary>Form input types.</summary>
+public enum FieldType
+{
+    /// <summary>Chosen from the property type.</summary>
+    Auto,
+    /// <summary>Single-line text.</summary>
+    Text,
+    /// <summary>Multi-line text.</summary>
+    TextArea,
+    /// <summary>Number.</summary>
+    Number,
+    /// <summary>Date.</summary>
+    Date,
+    /// <summary>Date and time.</summary>
+    DateTime,
+    /// <summary>Checkbox.</summary>
+    Checkbox,
+    /// <summary>Select / dropdown.</summary>
+    Select,
+    /// <summary>Hidden.</summary>
+    Hidden,
+}
+
+/// <summary>Actions that permissions are checked for.</summary>
+public enum CrudAction
+{
+    /// <summary>List, get, schema.</summary>
+    View,
+    /// <summary>Create.</summary>
+    Create,
+    /// <summary>Update.</summary>
+    Update,
+    /// <summary>Delete.</summary>
+    Delete,
+}

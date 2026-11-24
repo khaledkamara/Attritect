@@ -19,8 +19,20 @@ public class NationalityModel
 
 ## Status
 
-Phase 0 (skeleton) done: four packages, package-boundary and naming tests, build/pack script, CI.
-The design and roadmap are in [docs/design.md](docs/design.md).
+**Phase 1 done**: attributes, metadata, SQL-translated query engine (search, sort, paging),
+projection and computed fields, the CRUD service pipeline, EF Core store, generic HTTP API with
+schema and unique-check endpoints, ProblemDetails errors, and "override any single method" for
+controllers, services, mappers and query builders. 100 engine tests.
+Next is phase 2: permissions and multi-tenancy. The design and roadmap are in [docs/design.md](docs/design.md).
+
+```csharp
+builder.Services
+    .AddCrudEngine(o => o.AddPagesFrom(typeof(NationalityModel).Assembly))
+    .UseEntityFrameworkCore<AppDbContext>()
+    .AddHttpApi();
+
+app.MapCrudEngine();   // GET/POST /api/crud/nationalities, GET/PUT/DELETE /api/crud/nationalities/{id}, .../schema, .../unique/{field}
+```
 
 ## Building
 

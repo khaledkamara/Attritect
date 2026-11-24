@@ -1,0 +1,112 @@
+using System.Text.Json;
+using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Metadata;
+
+namespace ArchitectureEngine.Core.Schema;
+
+/// <summary>Builds the renderer-neutral <see cref="PageSchema"/> from page metadata. Override any step.</summary>
+public class PageSchemaBuilder
+{
+    /// <summary>Builds the schema for a page, given the caller's permissions.</summary>
+    public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(permissions);
+
+        return new PageSchema
+        {
+            Page = page.Id,
+            Title = page.Title,
+            ItemTitle = page.ItemTitle,
+            Group = page.Group,
+            Key = page.Key.JsonName,
+            Permissions = permissions,
+            Columns = page.Properties.Where(p => p.Grid is not null).OrderBy(p => p.Grid!.Order).Select(BuildColumn).ToList(),
+            Search = page.Properties.Where(p => p.Search is not null).Select(BuildSearch).ToList(),
+            Fields = page.Properties.Where(p => p.Field is not null && p != page.Key).OrderBy(p => p.Field!.Order).Select(BuildField).ToList(),
+            RowActions = BuildRowActions(page),
+            DefaultSort = page.DefaultSort
+                .Select(s => new SortSchema(page.Find(s.Field)!.JsonName, s.Descending ? "desc" : "asc"))
+                .ToList(),
+        };
+    }
+
+    /// <summary>One list column.</summary>
+    protected virtual ColumnSchema BuildColumn(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return new ColumnSchema(property.JsonName, property.Grid!.Title ?? property.Label, TypeName(property.ClrType),
+            property.Grid.Sortable, property.Grid.Format);
+    }
+
+    /// <summary>One search input.</summary>
+    protected virtual SearchSchema BuildSearch(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var op = property.Search!.Op;
+        return new SearchSchema(property.JsonName, property.Search.Label ?? property.Label,
+            JsonNamingPolicy.CamelCase.ConvertName(op.ToString()), InputFor(property, FieldType.Auto), TypeName(property.ClrType));
+    }
+
+    /// <summary>One form field.</summary>
+    protected virtual FieldSchema BuildField(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return new FieldSchema(property.JsonName, property.Label, InputFor(property, property.Field!.Type), TypeName(property.ClrType),
+            property.IsRequired, property.MaxLength, property.Pattern, property.IsUnique, property.Field.Placeholder);
+    }
+
+    /// <summary>Row actions: edit and delete, enabled per row by <c>CanEdit</c>/<c>CanDelete</c> when present.</summary>
+    protected virtual IReadOnlyList<RowActionSchema> BuildRowActions(PageMetadata page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return
+        [
+            new RowActionSchema("edit", page.Find("CanEdit") is { ClrType: var e } && e == typeof(bool) ? "canEdit" : null),
+            new RowActionSchema("delete", page.Find("CanDelete") is { ClrType: var d } && d == typeof(bool) ? "canDelete" : null),
+        ];
+    }
+
+    /// <summary>The input type for a property.</summary>
+    protected virtual string InputFor(PropertyMetadata property, FieldType declared)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        if (declared != FieldType.Auto)
+            return JsonNamingPolicy.CamelCase.ConvertName(declared.ToString());
+
+        var t = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
+        return t switch
+        {
+            _ when t == typeof(bool) => "checkbox",
+            _ when t == typeof(DateOnly) => "date",
+            _ when t == typeof(DateTime) || t == typeof(DateTimeOffset) => "dateTime",
+            _ when t.IsEnum => "select",
+            _ when IsNumeric(t) => "number",
+            _ when property.MaxLength > 500 => "textArea",
+            _ => "text",
+        };
+    }
+
+    /// <summary>A portable type name for renderers.</summary>
+    protected virtual string TypeName(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var t = Nullable.GetUnderlyingType(type) ?? type;
+        return t switch
+        {
+            _ when t == typeof(string) => "string",
+            _ when t == typeof(bool) => "boolean",
+            _ when t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte) => "integer",
+            _ when IsNumeric(t) => "number",
+            _ when t == typeof(DateOnly) => "date",
+            _ when t == typeof(DateTime) || t == typeof(DateTimeOffset) => "dateTime",
+            _ when t == typeof(Guid) => "uuid",
+            _ when t.IsEnum => "enum",
+            _ => JsonNamingPolicy.CamelCase.ConvertName(t.Name),
+        };
+    }
+
+    private static bool IsNumeric(Type t) =>
+        t == typeof(int) || t == typeof(long) || t == typeof(short) || t == typeof(byte)
+        || t == typeof(decimal) || t == typeof(double) || t == typeof(float);
+}

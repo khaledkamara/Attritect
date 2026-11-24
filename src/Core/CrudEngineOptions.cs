@@ -1,0 +1,67 @@
+using System.Reflection;
+using ArchitectureEngine.Core.Metadata;
+using ArchitectureEngine.Core.Services;
+
+namespace ArchitectureEngine.Core;
+
+/// <summary>Engine configuration, set in <c>AddCrudEngine(o =&gt; ...)</c>.</summary>
+public class CrudEngineOptions
+{
+    private readonly List<Assembly> _assemblies = [];
+
+    /// <summary>Assemblies scanned for <c>[CrudPage]</c> models and for service, mapper and query-builder subclasses.</summary>
+    public virtual IReadOnlyList<Assembly> Assemblies => _assemblies;
+
+    /// <summary>Default page size for lists. Default 20.</summary>
+    public virtual int DefaultPageSize { get; set; } = 20;
+
+    /// <summary>Maximum page size for lists. Default 100.</summary>
+    public virtual int MaxPageSize { get; set; } = 100;
+
+    /// <summary>
+    /// Text search (<c>Eq</c>, <c>Contains</c>, <c>StartsWith</c>) ignores case by comparing lower-cased values.
+    /// Default false: the database collation decides (SQL Server is usually case-insensitive; SQLite and
+    /// PostgreSQL are case-sensitive). Turning it on prevents index use for text comparisons.
+    /// </summary>
+    public virtual bool CaseInsensitiveText { get; set; }
+
+    /// <summary>Open generic app-wide service base (e.g. <c>typeof(AppCrudService&lt;,&gt;)</c>), or null.</summary>
+    public virtual Type? ServiceBase { get; private set; }
+
+    /// <summary>The metadata provider. Replace to change how attributes are read.</summary>
+    public virtual PageMetadataProvider MetadataProvider { get; set; } = new();
+
+    /// <summary>Scans an assembly for page models and extension subclasses.</summary>
+    public virtual CrudEngineOptions AddPagesFrom(Assembly assembly)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        if (!_assemblies.Contains(assembly))
+            _assemblies.Add(assembly);
+        return this;
+    }
+
+    /// <summary>
+    /// Uses an app-wide service base for every page that has no page-specific service.
+    /// Must be an open generic with two type parameters deriving from <see cref="CrudService{TModel, TEntity}"/>.
+    /// </summary>
+    public virtual CrudEngineOptions UseServiceBase(Type openGenericServiceType)
+    {
+        ArgumentNullException.ThrowIfNull(openGenericServiceType);
+        if (!openGenericServiceType.IsGenericTypeDefinition || openGenericServiceType.GetGenericArguments().Length != 2
+            || !InheritsOpenGeneric(openGenericServiceType, typeof(CrudService<,>)))
+            throw new ArgumentException(
+                $"'{openGenericServiceType.Name}' must be an open generic like AppCrudService<TModel, TEntity> deriving from CrudService<TModel, TEntity>.",
+                nameof(openGenericServiceType));
+
+        ServiceBase = openGenericServiceType;
+        return this;
+    }
+
+    private static bool InheritsOpenGeneric(Type type, Type openGeneric)
+    {
+        for (var t = type; t is not null; t = t.BaseType)
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == openGeneric)
+                return true;
+        return false;
+    }
+}

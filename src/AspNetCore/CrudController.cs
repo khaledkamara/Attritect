@@ -1,0 +1,185 @@
+using System.Globalization;
+using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Metadata;
+using ArchitectureEngine.Core.Schema;
+using ArchitectureEngine.Core.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ArchitectureEngine.AspNetCore;
+
+/// <summary>Dependencies of <see cref="CrudController{TModel}"/>, bundled so subclass constructors stay stable.</summary>
+/// <typeparam name="TModel">Page model.</typeparam>
+public class CrudControllerContext<TModel>(
+    ICrudService<TModel> service,
+    PageRegistry registry,
+    ICrudPermissionProvider permissions,
+    PageSchemaBuilder schemaBuilder)
+    where TModel : class
+{
+    /// <summary>The page's service.</summary>
+    public virtual ICrudService<TModel> Service { get; } = service;
+
+    /// <summary>The page.</summary>
+    public virtual PageMetadata Page { get; } = (registry ?? throw new ArgumentNullException(nameof(registry))).GetByModel(typeof(TModel));
+
+    /// <summary>Permission checks.</summary>
+    public virtual ICrudPermissionProvider Permissions { get; } = permissions;
+
+    /// <summary>Schema building.</summary>
+    public virtual PageSchemaBuilder SchemaBuilder { get; } = schemaBuilder;
+}
+
+/// <summary>
+/// The HTTP API of one page. The engine adds one automatically for every page; define a subclass only to
+/// change behavior, and override just the actions or steps you need. Every member is virtual.
+/// Routes: <c>{prefix}/{page}</c>, set by the engine's route convention.
+/// </summary>
+/// <typeparam name="TModel">Page model.</typeparam>
+public class CrudController<TModel>(CrudControllerContext<TModel> context) : ControllerBase
+    where TModel : class
+{
+    /// <summary>Dependencies.</summary>
+    protected virtual CrudControllerContext<TModel> Context { get; } = context ?? throw new ArgumentNullException(nameof(context));
+
+    /// <summary>The page.</summary>
+    protected virtual PageMetadata PageMetadata => Context.Page;
+
+    /// <summary>Lists rows: <c>?page=&amp;size=&amp;sort=name:asc,id:desc&amp;f.name=...</c>.</summary>
+    [HttpGet("")]
+    public virtual async Task<IActionResult> List(CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.View, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        var result = await Context.Service.ListAsync(ReadPageQuery(), cancellationToken).ConfigureAwait(false);
+        return ToActionResult(result);
+    }
+
+    /// <summary>Gets one row.</summary>
+    [HttpGet("{id}")]
+    public virtual async Task<IActionResult> Get(string id, CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.View, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        var model = await Context.Service.GetAsync(id, cancellationToken).ConfigureAwait(false);
+        return ToActionResult(model);
+    }
+
+    /// <summary>Creates a row (201 with Location).</summary>
+    [HttpPost("")]
+    public virtual async Task<IActionResult> Create([FromBody] TModel model, CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        var created = await Context.Service.CreateAsync(model, cancellationToken).ConfigureAwait(false);
+        return ToCreatedResult(created);
+    }
+
+    /// <summary>Updates a row.</summary>
+    [HttpPut("{id}")]
+    public virtual async Task<IActionResult> Update(string id, [FromBody] TModel model, CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        var updated = await Context.Service.UpdateAsync(id, model, cancellationToken).ConfigureAwait(false);
+        return ToActionResult(updated);
+    }
+
+    /// <summary>Deletes a row (204).</summary>
+    [HttpDelete("{id}")]
+    public virtual async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.Delete, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        await Context.Service.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+        return NoContent();
+    }
+
+    /// <summary>The page schema for the current caller.</summary>
+    [HttpGet("schema")]
+    public virtual async Task<IActionResult> Schema(CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.View, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        var permissions = await GetPermissionsAsync(cancellationToken).ConfigureAwait(false);
+        return ToActionResult(Context.SchemaBuilder.Build(PageMetadata, permissions));
+    }
+
+    /// <summary>Remote unique check for forms: <c>true</c> when the value is free.</summary>
+    [HttpGet("unique/{field}")]
+    public virtual async Task<IActionResult> Unique(string field, [FromQuery] string? value, [FromQuery] string? id, CancellationToken cancellationToken)
+    {
+        var allowed = await IsAllowedAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false)
+                      || await IsAllowedAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false);
+        if (!allowed) return ToForbiddenResult();
+
+        var unique = await Context.Service.IsUniqueAsync(field, value, string.IsNullOrEmpty(id) ? null : id, cancellationToken)
+            .ConfigureAwait(false);
+        return ToActionResult(unique);
+    }
+
+    // ---------------------------------------------------------------- steps
+
+    /// <summary>Returns null when allowed, otherwise the result to send.</summary>
+    protected virtual async Task<IActionResult?> AuthorizeAsync(CrudAction action, CancellationToken cancellationToken) =>
+        await IsAllowedAsync(action, cancellationToken).ConfigureAwait(false) ? null : ToForbiddenResult();
+
+    /// <summary>Asks the permission provider.</summary>
+    protected virtual ValueTask<bool> IsAllowedAsync(CrudAction action, CancellationToken cancellationToken) =>
+        Context.Permissions.IsAllowedAsync(PageMetadata.Permission, action, cancellationToken);
+
+    /// <summary>The caller's permissions for this page (for the schema).</summary>
+    protected virtual async Task<PermissionsSchema> GetPermissionsAsync(CancellationToken cancellationToken) => new(
+        await IsAllowedAsync(CrudAction.View, cancellationToken).ConfigureAwait(false),
+        await IsAllowedAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false),
+        await IsAllowedAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false),
+        await IsAllowedAsync(CrudAction.Delete, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Reads paging, sorting (<c>sort=name:asc,id:desc</c>) and <c>f.*</c> filters from the query string.</summary>
+    protected virtual PageQuery ReadPageQuery()
+    {
+        var query = Request.Query;
+        var filters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in query)
+        {
+            if (key.StartsWith("f.", StringComparison.OrdinalIgnoreCase) && key.Length > 2)
+                filters[key[2..]] = value.ToString();
+        }
+
+        var sort = query["sort"].ToString()
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s =>
+            {
+                var parts = s.Split(':', StringSplitOptions.TrimEntries);
+                return new SortSpec(parts[0], parts.Length > 1 && parts[1].Equals("desc", StringComparison.OrdinalIgnoreCase));
+            })
+            .ToList();
+
+        return new PageQuery
+        {
+            Page = ReadInt("page"),
+            Size = ReadInt("size"),
+            Sort = sort,
+            Filters = filters,
+        };
+    }
+
+    /// <summary>Reads an optional integer query parameter, or throws a validation error.</summary>
+    protected virtual int? ReadInt(string name)
+    {
+        var text = Request.Query[name].ToString();
+        if (string.IsNullOrEmpty(text)) return null;
+        return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)
+            ? n
+            : throw new CrudValidationException(name, $"'{text}' isn't a whole number.");
+    }
+
+    /// <summary>Wraps a successful result (200). Override for a response envelope.</summary>
+    protected virtual IActionResult ToActionResult(object? result) => Ok(result);
+
+    /// <summary>The 201 response for a created row.</summary>
+    protected virtual IActionResult ToCreatedResult(TModel created)
+    {
+        var key = PageMetadata.Key.Property.GetValue(created);
+        var location = $"{Request.Path.Value?.TrimEnd('/')}/{Uri.EscapeDataString(Convert.ToString(key, CultureInfo.InvariantCulture) ?? string.Empty)}";
+        return Created(location, created);
+    }
+
+    /// <summary>The 403 response.</summary>
+    protected virtual IActionResult ToForbiddenResult() =>
+        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden", detail: $"You may not perform this action on '{PageMetadata.Id}'.");
+}

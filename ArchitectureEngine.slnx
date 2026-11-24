@@ -7,5 +7,8 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
+    <Project Path="tests/AspNetCore.Tests/AspNetCore.Tests.csproj" />
+    <Project Path="tests/Core.Tests/Core.Tests.csproj" />
+    <Project Path="tests/EntityFrameworkCore.Tests/EntityFrameworkCore.Tests.csproj" />
   </Folder>
 </Solution>

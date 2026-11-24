@@ -63,16 +63,20 @@ public class NationalityModel
 ```
 
 ```csharp
-// Program.cs: once per app
-builder.Services.AddCrudEngine(o =>
-{
-    o.AddPagesFrom(typeof(NationalityModel).Assembly);
-    o.UseMultiTenancy<int>();            // optional (§9)
-})
-.UseEntityFrameworkCore<AppDbContext>();
+// Program.cs: once per app (implemented in phase 1)
+builder.Services
+    .AddCrudEngine(o => o.AddPagesFrom(typeof(NationalityModel).Assembly))
+    .UseEntityFrameworkCore<AppDbContext>()
+    .AddHttpApi();                       // generic controllers, routes, ProblemDetails
 
-app.MapCrudEngine();                     // HTTP API + page schema under /api/crud
+app.MapCrudEngine();                     // HTTP API + page schema under /api/crud (replaces MapControllers)
 ```
+
+The registration methods live in the `Microsoft.Extensions.DependencyInjection` / `Microsoft.AspNetCore.Builder`
+namespaces (standard .NET convention), so they need no extra `using`. Multi-tenancy (§9) is added in phase 2.
+
+**Scanning rule:** `AddPagesFrom` scans top-level types (public or internal) and public nested types.
+Private nested types are ignored, which keeps test doubles and helpers out of discovery.
 
 You don't write a controller, a view or a mapping. To override anything, you opt in (§7, §8).
 
@@ -103,12 +107,12 @@ changes `EngineName` and rewrites namespaces in one step. A rename costs users o
 
 | Package (`ArchitectureEngine.*`) | Depends on | Contents | License |
 |---|---|---|---|
-| `Abstractions` | BCL + DataAnnotations only | Attributes, enums, `PageSchema` model, and **every extension point an app implements**: `ICrudHooks<T>`, `IQueryCustomizer<T>`, `PageMap<TModel,TEntity>`, `ICrudPermissionProvider`, `ITenantResolver`. An app's Application layer needs **only this package** (§13). | MIT |
-| `Core` | Abstractions | Metadata builder and cache, query engine, projection and mapping, `ICrudService<T>` default, hooks, validation, tenant isolation | MIT |
+| `Abstractions` | BCL + DataAnnotations only | Attributes, enums, `PageSchema` model, and extension interfaces: `ICrudHooks<T>`, `IQueryCustomizer<T>`, `ICrudPermissionProvider`, `ITenantResolver`. Page models need **only this package**. | MIT |
+| `Core` | Abstractions (no EF Core, no ASP.NET Core) | Metadata, query engine, mapping, tenant isolation, and the overridable base classes `CrudService<TModel,TEntity>`, `CrudQueryBuilder<,>`, `PageMapper<,>`, `PageSchemaBuilder` (§7.1). Framework-free, so an app's Application layer may reference it to subclass services (§13.2). | MIT |
 | `EntityFrameworkCore` | Core, EF Core 10 | `ICrudStore` implementation: entity resolution, queries, save/delete, unique checks, soft delete and tenant query filters | MIT |
 | `AspNetCore` | Core | Generic controllers, routing, authorization, schema endpoint, ProblemDetails errors | MIT |
 | `Analyzers` *(phase 5)* | — | Roslyn analyzers + source generator: compile-time checks, reflection-free accessors | MIT |
-| Pro packages *(§14)* | | UI renderers, audit & history, import/export, database-per-tenant | Commercial |
+| `Pro.*` packages *(§14)* | free packages | UI renderers, audit & history, import/export, database-per-tenant. Activated by an offline license key. Live in a separate private repo. | Commercial |
 
 Target framework: `net10.0` (LTS until Nov 2028). Add the next LTS (.NET 12) when it ships.
 
@@ -185,10 +189,16 @@ Pipeline for `GET /api/crud/{page}?page=2&size=20&sort=name:asc&f.name=ali&f.cit
 6. **Project** to the model in SQL (§6.1), so only the needed columns are selected.
 7. **Page.** `CountAsync` and `Skip/Take` + `ToListAsync`, both async. Maximum page size is configurable (default 100).
 
+**Text and case:** by default, text comparisons follow the database collation (SQL Server is usually
+case-insensitive; SQLite and PostgreSQL are case-sensitive). `o.CaseInsensitiveText = true` lower-cases
+both sides for portable case-insensitive search, at the cost of index use.
+
 **Test guarantee:** every operator has a unit test that calls `ToQueryString()` on SQLite and SQL
 Server providers to prove it translates to SQL. A query that falls back to client evaluation fails the build.
 
-**Escape hatch:** `IQueryCustomizer<TModel>` adds joins or filters, or replaces the search or sort
+**Escape hatches:** subclass `CrudQueryBuilder<TModel, TEntity>` and override one step
+(`ApplySearch`, `ApplyFixedFilters`, `ApplySort`, `ApplyPaging`; see §7.1). Or, without inheritance,
+`IQueryCustomizer<TModel>` adds joins or filters, or replaces the search or sort
 entirely. Same three levels as the earlier engine's `IAdaptedSearch` / `IReplacableSearch` /
 `IReplacableSort` interfaces: add, replace search, replace sort.
 
@@ -205,16 +215,17 @@ entirely. Same three levels as the earlier engine's `IAdaptedSearch` / `IReplaca
 Declared as expressions, so they stay translatable:
 
 ```csharp
-public class PackageMap : PageMap<PackageModel, Package>
+public class PackageMapper : PageMapper<PackageModel, Package>
 {
-    public PackageMap()
+    public PackageMapper()
     {
         Compute(m => m.CanDelete,    e => !e.PackagePrograms.Any());
         Compute(m => m.ProgramCount, e => e.PackagePrograms.Count());
     }
 }
 ```
-A `PageMap` is discovered automatically when present. Most pages don't need one.
+A `PageMapper` subclass is discovered automatically when present, and most pages don't need one. Like
+every extension class, its read and write methods are virtual (§7.1).
 
 ### 6.3 Write
 - Load the entity by key (update, through the tenant-filtered query) or create it (insert).
@@ -234,6 +245,23 @@ The engine only needs a `DbContext` and entity types. It doesn't care how they w
   `UseEntityFrameworkCore<TContext>(o => o.ApplyConventions = true)`.
 - The examples repo covers **both paths** with the same pages (§13).
 
+### 6.5 DDD-compatible, not DDD-imposing
+
+The engine is a CRUD engine. It serves simple tables and DDD aggregates, but it doesn't force DDD on
+anyone and ships **no DDD base classes** (`Entity`, `AggregateRoot`, `ValueObject`). Those belong to the
+app's Domain, and putting them in the engine would make Domain reference the engine, breaking
+"Domain references nothing" (§13.2).
+
+| DDD concern | How the engine fits |
+|---|---|
+| **Simple tables** (lookups, settings) | Default mapper copies `[Field]` values onto **public** setters. |
+| **Rich aggregates** (private setters, behavior methods) | The engine **never writes private setters**. If no public setter matches a field, it stops with a clear message telling you to override `MapToEntityAsync` in a mapper or service subclass. There you call the domain's own methods (`entity.Rename(model.Name)`), so invariants stay in the Domain. Non-public constructors are allowed for `CreateEntity`, which can also be overridden to call a factory. |
+| **Read side** | Page models are read models projected in SQL (CQRS-lite): queries never load aggregates. |
+| **Invariant violations** | Domain code throws its own exceptions. Phase 2 adds `o.MapException<TException>(status)` in the Api, so the Domain never references engine exception types. |
+| **Domain events, interceptors** | Every save goes through the app's own `DbContext.SaveChangesAsync`, so the app's interceptors and event dispatch run unchanged. |
+| **Value objects** | EF Core owned/complex types work. Flattening maps `AddressCity` → `Address.City` by convention. |
+| **Aggregate boundaries** | A page normally targets an aggregate root. Child entities are edited through master-detail pages (phase 3) that go through the root's service. |
+
 ---
 
 ## 7. Services, hooks and the write pipeline
@@ -245,12 +273,132 @@ Delete: authorize → load (tenant-filtered) → hooks.BeforeDelete (can veto)
         → soft delete if ISoftDelete, else remove → hooks.AfterDelete
 ```
 
-- `ICrudService<TModel>` has a default implementation for every page. Register your own in DI to replace it.
-- `ICrudHooks<TModel>`: `BeforeSave`, `AfterSave`, `BeforeDelete`, `AfterDelete`, `OnQuery`. Most
-  customization lives here, so services rarely need replacing.
+- Every page gets a default `CrudService<TModel, TEntity>`. To change one step, subclass it and
+  override only that method (§7.1).
+- `ICrudHooks<TModel>`: `BeforeSave`, `AfterSave`, `BeforeDelete`, `AfterDelete`, `OnQuery`. Use hooks
+  for small add-on rules (composable, several per page). Use inheritance (§7.1) to change how a step works.
 - **Errors are never swallowed.** Validation returns 400 with field errors (ProblemDetails), a missing
   row (or another tenant's row) returns 404, a concurrency conflict returns 409, and an FK-blocked
   delete returns 409 with a readable message. Everything else is logged and returns 500.
+
+### 7.1 Override anything, one method at a time
+
+This is a core principle, carried over from the earlier engine.
+
+> **By default you write no controller and no service.** When one page needs different behavior, you
+> inherit from the engine's base class and **override only the method you want to change.** The
+> rest of the class keeps the default behavior.
+
+#### Rules the engine follows
+
+1. **Every extension class is a public, non-sealed base class, and every public and protected method
+   on it is `virtual`.** Extension classes:
+
+   | Class | Role |
+   |---|---|
+   | `CrudController<TModel>` | HTTP actions (list, get, create, update, delete, unique, lookup, schema) |
+   | `CrudService<TModel, TEntity>` | Use-case pipeline: query, create, update, delete |
+   | `CrudQueryBuilder<TModel, TEntity>` | Filters, fixed filters, sorting, paging |
+   | `PageMapper<TModel, TEntity>` | Projection (read) and copying fields onto the entity (write) |
+   | `EfCrudStore<TContext>` | Persistence over the app's DbContext: query, add, remove, save, error translation (`UseEntityFrameworkCore<TContext>(typeof(MyStore))` to replace) |
+   | `ValueParser` | Text → typed values for filters and ids |
+   | `PageSchemaBuilder` | Builds the page schema JSON |
+   | `PageMetadataProvider` | Reads attributes into metadata |
+   | default `ICrudPermissionProvider` / `ITenantResolver` implementations | Authorization, tenant resolution |
+
+2. **Big operations are split into small virtual steps** (template method pattern), so overriding one
+   step never means copying the whole flow:
+
+   ```
+   CrudService.CreateAsync(model)
+     ├─ ValidateAsync(model)            virtual
+     ├─ OnBeforeSaveAsync(model)        virtual (runs hooks)
+     ├─ CreateEntity()                  virtual
+     ├─ MapToEntityAsync(model, entity) virtual
+     ├─ StampAsync(entity)              virtual (tenant, audit columns)
+     ├─ PersistAsync(entity)            virtual
+     ├─ OnAfterSaveAsync(model, entity) virtual (runs hooks)
+     └─ MapToModelAsync(entity)         virtual
+   ```
+   Every controller action follows the same shape: `AuthorizeAsync` → service call → `ToActionResult`, each step virtual.
+
+3. **Three levels, picked automatically, most specific wins:**
+
+   | Level | How | Applies to |
+   |---|---|---|
+   | Engine default | nothing to write | every page |
+   | **App-wide base** (the earlier engine's `BaseController`) | `AddHttpApi(o => o.UseControllerBase(typeof(AppCrudController<>)))`, `AddCrudEngine(o => o.UseServiceBase(typeof(AppCrudService<,>)))` | every page without its own class |
+   | **Page-specific** | a class deriving from `CrudController<PackageModel>` / `CrudService<PackageModel, Package>`, or from your app-wide base | that page only |
+
+4. **No registration needed.** `AddPagesFrom(assembly)` finds subclasses. Services are registered in DI
+   as that page's service, and controllers are picked up by the feature provider instead of the
+   generated one. If two page-specific classes target the same page, startup fails with a clear message.
+5. **Constructor-stable bases.** Base classes take one dependency bundle (`CrudControllerContext<TModel>`,
+   `CrudServiceContext<TModel, TEntity>`). Your subclass can add its own constructor dependencies, and
+   when the engine adds a new internal dependency, your subclass still compiles.
+6. **Call `base.X()`** inside an override to keep the default behavior and add to it.
+
+#### Examples
+
+Change one controller action, keep all the others:
+
+```csharp
+public class PackageController(CrudControllerContext<PackageModel> context)
+    : CrudController<PackageModel>(context)
+{
+    public override async Task<IActionResult> Delete(string id, CancellationToken ct)
+    {
+        var package = await Context.Service.GetAsync(id, ct);
+        if (package.IsDefault)
+            return Problem("The default package can't be deleted.", statusCode: 409);
+
+        return await base.Delete(id, ct);   // default behavior for everything else
+    }
+}
+```
+
+Change one service step, typed to the entity:
+
+```csharp
+public class PackageService(CrudServiceContext<PackageModel, Package> context)
+    : CrudService<PackageModel, Package>(context)
+{
+    protected override async Task MapToEntityAsync(PackageModel model, Package entity, bool isNew, CancellationToken ct)
+    {
+        await base.MapToEntityAsync(model, entity, isNew, ct);
+        entity.Code = entity.Code.ToUpperInvariant();
+    }
+}
+```
+
+App-wide behavior for every page, with a page-specific class on top:
+
+```csharp
+public class AppCrudController<TModel>(CrudControllerContext<TModel> context)
+    : CrudController<TModel>(context) where TModel : class
+{
+    protected override IActionResult ToActionResult(object? result) { /* e.g. response envelope */ }
+}
+
+// Program.cs
+builder.Services
+    .AddCrudEngine(o => o.AddPagesFrom(appAssembly).UseServiceBase(typeof(AppCrudService<,>)))
+    .UseEntityFrameworkCore<AppDbContext>()
+    .AddHttpApi(o => o.UseControllerBase(typeof(AppCrudController<>)));
+
+// a page that needs more derives from the app base, not the engine base
+public class EmployeeController(CrudControllerContext<EmployeeModel> context)
+    : AppCrudController<EmployeeModel>(context) { /* override one action */ }
+```
+
+#### Enforced by tests
+An architecture test in the engine repo fails the build if any extension class is `sealed`, or if any
+of its public or protected instance methods is not `virtual` (or `override`). An analyzer in phase 5
+gives the same feedback in the IDE.
+
+#### Compatibility cost (accepted)
+Virtual methods are part of the public API. Their signatures change only in major versions, and each
+release's notes list any new virtual steps.
 
 ---
 
@@ -271,15 +419,9 @@ Routes sit under a configurable prefix (default `/api/crud`):
 | `GET  /api/crud/{page}/lookup?q&take` | Text/value pairs for dropdowns | `view` on the lookup page |
 
 **Generic controllers, with no class to write:** an `IApplicationFeatureProvider<ControllerFeature>`
-adds a closed `CrudController<TModel>` for every `[CrudPage]` model. If the app defines its own subclass
-for that model, the engine uses it instead. **Override by subclassing:**
-
-```csharp
-public class PackageController : CrudController<PackageModel>
-{
-    public override Task<IActionResult> Delete(int id) { /* custom */ }
-}
-```
+adds a closed controller for every `[CrudPage]` model. It uses `CrudController<TModel>`, or the
+app-wide base if one is configured. If the app defines its own subclass for that model, the engine
+uses it instead, and only the methods it overrides change (§7.1).
 
 OpenAPI: every page appears in the generated OpenAPI document with typed models, so a client can be
 generated for any frontend.
@@ -413,8 +555,9 @@ so the engine can never quietly depend on app code:
 ### 13.2 Using the engine in Clean Architecture (the main example)
 
 The engine fits Clean Architecture without bending it. The one design rule that makes this work:
-**the Application layer depends only on `ArchitectureEngine.Abstractions`** (attributes and
-interfaces, BCL-only), never on EF Core or ASP.NET.
+**the Application layer depends only on the framework-free engine packages**: `Abstractions`
+(attributes, interfaces) and, when it subclasses services, `Core`. Never on EF Core or ASP.NET Core.
+Controller subclasses live in Api, and store subclasses in Infrastructure.
 
 ```
             ┌──────────────────────────┐
@@ -438,7 +581,7 @@ interfaces, BCL-only), never on EF Core or ASP.NET.
 | Layer | Contains | References |
 |---|---|---|
 | **Domain** | Entities (`Nationality`, `City`, `Package`, `Program`, `PackageProgram`), domain rules | **Nothing**, not even the engine. Tenancy and soft delete are detected by convention (`TenantId`, `IsDeleted` properties), so entities need no engine interface. |
-| **Application** | **Page models** (`[CrudPage]` classes: these are the app's DTOs/read models), `PageMap`s for computed fields, `ICrudHooks<T>` (business rules on save/delete), validators, hand-written use cases for non-CRUD workflows | Domain + `Engine.Abstractions` |
+| **Application** | **Page models** (`[CrudPage]` classes: these are the app's DTOs/read models), `PageMapper`s for computed fields, `ICrudHooks<T>`, **service subclasses** (`CrudService<,>` overrides), validators, hand-written use cases for non-CRUD workflows | Domain + `Engine.Abstractions` (+ `Engine.Core` when subclassing services) |
 | **Infrastructure** | `AppDbContext`, entity configurations, migrations or scaffolded model, external services | Application + Domain + `Engine.EntityFrameworkCore`. **No ASP.NET Core.** |
 | **Api** | Composition root: DI, auth, the HTTP-based `ITenantResolver` (claims/header/subdomain), `AddCrudEngine()`, `MapCrudEngine()`, custom controllers that override `CrudController<T>` | All of the above + `Engine.AspNetCore` |
 
@@ -451,7 +594,7 @@ engine-driven pages. The engine handles the repetitive 80%, and the architecture
 
 **Architecture tests** in the example fail the build if Domain uses anything beyond the .NET base
 library, if Application uses EF Core, ASP.NET Core, outer layers or any engine package other than
-`Abstractions`, or if Infrastructure uses ASP.NET Core or the Api. They're plain reflection over each
+`Abstractions`/`Core`, or if Infrastructure uses ASP.NET Core or the Api. They're plain reflection over each
 layer's compiled references, with no extra library. The compiler drops unused references, so only
 real usage counts. The engine repo applies the same technique to its own package boundaries (§3.2).
 
@@ -495,7 +638,78 @@ ArchitectureEngine/
 
 Principle: **security and correctness are never paywalled.** Tenant isolation, permissions and
 validation stay free. Pro sells productivity and enterprise features.
-Package boundaries follow this table from day one, so the license decision doesn't force a refactor.
+
+### 14.1 Separate packages, activated by a license key
+
+Pro features ship as **separate, closed-source packages**, and a **license key activates them**. Both
+are needed:
+- **Why separate packages:** the free packages are MIT-licensed open source. Anyone may legally modify
+  them, so a key check inside free code could simply be deleted. Pro code is only protected when it
+  lives in its own packages under a commercial license.
+- **Why a key:** it lets pro packages be published openly (easy install, works as a trial) while only
+  licensed customers use them in production, and it lets one package hold several tiers.
+
+| | Free | Pro |
+|---|---|---|
+| Packages | `ArchitectureEngine.Abstractions`, `.Core`, `.EntityFrameworkCore`, `.AspNetCore`, `.Analyzers` | `ArchitectureEngine.Pro.Licensing` (key validation, shared), `.Pro.Ui`, `.Pro.Audit`, `.Pro.ImportExport`, `.Pro.TenantPerDatabase`, and the meta-package `ArchitectureEngine.Pro` (references all of them) |
+| License | MIT, source on public repo | Commercial EULA, closed source, separate private repo |
+| Key | never needed | one key unlocks every pro package and tier the customer bought |
+| Distribution | nuget.org | nuget.org (trial-friendly). A private feed is possible later. |
+
+**Dependency direction:** pro packages reference free packages and plug in only through the public
+extension points (virtual methods §7.1, interfaces, DI). **Free packages never reference pro code.**
+An engine architecture test enforces this. So anything a pro package does, a customer could build
+on the free core, and the open-core promise stays honest.
+
+### 14.2 The license key
+
+**Format:** a signed token (JSON payload + Ed25519 signature, base64), validated **offline** with a
+public key embedded in `Pro.Licensing`. The private signing key never leaves the vendor's machine.
+
+```json
+{
+  "licenseId": "L-2026-0042",
+  "licensee": "Example Co.",
+  "edition": "Pro",                     // Pro | Enterprise
+  "features": ["ui", "audit", "import-export"],
+  "maxTenants": null,                   // optional limits per edition
+  "issued": "2026-12-01",
+  "updatesUntil": "2027-12-01",         // covers every release built before this date
+  "expires": null                       // null = perpetual for covered versions
+}
+```
+
+**Supplying the key:** configuration (`ArchitectureEngine:LicenseKey`), environment variable, or a
+`license.key` file next to the app:
+
+```csharp
+builder.Services.AddCrudEngine(...)
+                .AddPro(o => o.LicenseKey = builder.Configuration["ArchitectureEngine:LicenseKey"]);
+```
+
+**Rules:**
+| Situation | Behavior |
+|---|---|
+| Valid key covering the feature and this release | Works silently |
+| No key, **Development** environment | Fully works, with one startup warning ("trial / unlicensed") |
+| No key or invalid key, **Production** | **Still works.** A clear warning is logged at startup and once per day. It never blocks or breaks a customer's production system. |
+| Release built after `updatesUntil` | Treated as unlicensed for that release (same warnings). Older covered releases keep working forever. |
+| Feature not in the key | That pro feature logs a warning and runs in trial mode |
+
+- **No phone-home, no telemetry.** Validation is purely local, so it works on air-gapped and
+  restricted networks (common for government and enterprise customers).
+- **Licensing by version:** each pro build embeds its build date. A key covers all builds dated
+  before `updatesUntil`. Renewal extends updates. Customers never lose versions they paid for.
+- **No obfuscation effort.** .NET IL is easy to decompile. The key keeps honest companies honest, and
+  the EULA is the real protection. Effort goes into the product, not into anti-cracking.
+- **Vendor tooling:** a small private CLI (`license-tool issue|verify`) in the pro repo signs keys.
+  A license portal is out of scope until there are customers.
+
+### 14.3 Feature boundaries can still move
+
+The free/pro table above is a proposal (see §16 "Still open"). Because pro features are add-on
+packages using public extension points, moving a feature from pro to free later is just a package
+move. Moving one from free to pro is never done: what was free stays free.
 
 ---
 
@@ -503,15 +717,18 @@ Package boundaries follow this table from day one, so the license decision doesn
 
 | Phase | Deliverable | Proven by |
 |---|---|---|
-| **0. Skeleton** | Engine solution, `Directory.Build.props` (`EngineName`), central packages, `build.ps1` (build → test → pack to local feed), CI, rename script. In the examples repo: the Clean Architecture example's four layers + architecture tests, referencing the packed packages. | CI green; the main example restores and builds from the local feed |
-| **1. Core + EF + API** | Attributes, metadata, SQL query engine, projection, CRUD service, HTTP API, schema endpoint, ProblemDetails, OpenAPI | `Nationality`, `City` pages over HTTP, every query verified as SQL |
+| **0. Skeleton** ✅ done | Engine solution, `Directory.Build.props` (`EngineName`), central packages, `build.ps1` (build → test → pack to local feed), CI, rename script. In the examples repo: the Clean Architecture example's four layers + architecture tests, referencing the packed packages. | CI green; the main example restores and builds from the local feed |
+| **1. Core + EF + API** ✅ done | Attributes, metadata, SQL query engine, projection, CRUD service, HTTP API, schema endpoint, ProblemDetails, OpenAPI | `Nationality`, `City` pages over HTTP, every query verified as SQL |
 | **2. Security + tenancy** | Permission policies, tenant resolution, named query filters, stamping, per-tenant unique, cross-tenant leak suite | Leak suite green for all sample pages |
 | **3. Relations & both DB paths** | `[Lookup]`, computed fields, master-detail, row actions, code-first and database-first samples | `Package` → `PackageProgram` in both samples |
 | **4. Localization + first renderer (pro)** | ar/en, RTL/Hijri hints, generic UI with own components | Sample pages usable in a browser with no per-page markup |
-| **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, license keys for pro | Used in one new real project |
+| **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
-create, update, delete and the unique check, and no query is evaluated in memory.
+create, update, delete and the unique check, and no query is evaluated in memory. **The override
+rules (§7.1) hold:** the virtual-methods architecture test passes, and the example contains one page
+with a controller subclass and one with a service subclass, each overriding a single method, with
+tests proving the other methods keep their default behavior.
 
 ---
 
@@ -523,10 +740,12 @@ create, update, delete and the unique check, and no query is evaluated in memory
 | 2 | First UI | **API + schema only for v1.** Renderer target decided at phase 4. |
 | 3 | UI component library | **Own components, no third-party library** |
 | 4 | Database approach | **Both code-first and database-first**, first-class |
-| 5 | Licensing | **Open core (MIT) + paid pro packages** (§14) |
+| 5 | Licensing | **Open core (MIT) + paid pro packages** (§14). Pro features ship as **separate closed-source packages**, activated by **one offline-verified signed license key**. A missing or expired key warns but never blocks production. Licensing is by version. No phone-home. (§14.1–14.2) |
 | 6 | Multi-tenancy | **Yes, in v1**: shared database + tenant column (§9) |
 | 7 | Engine vs. examples | **Separate repos**: `ArchitectureEngine` (engine only) and `ArchitectureEngine.Examples`; examples consume NuGet packages only (§13.1) |
-| 8 | Main example | **Clean Architecture** (Domain / Application / Infrastructure / Api); Application depends only on `Abstractions` (§13.2). More examples are welcome. |
+| 8 | Main example | **Clean Architecture** (Domain / Application / Infrastructure / Api); Application depends only on framework-free engine packages, `Abstractions` and `Core` (§13.2). More examples are welcome. |
+| 9 | Extensibility | **Override anything, one method at a time**: every extension class is non-sealed and every public/protected method is virtual. No controller or service by default; page-specific and app-wide subclasses are picked up automatically (§7.1). Enforced by an architecture test. |
+| 10 | DDD | **DDD-compatible, not DDD-imposing**: no DDD base classes in the engine; private setters are never written; aggregates customize writes by calling domain methods in a mapper or service override (§6.5). |
 
 ### Still open
 1. **Tenant model details:** can one user belong to several tenants (tenant switcher), or exactly one?
@@ -540,7 +759,9 @@ create, update, delete and the unique check, and no query is evaluated in memory
 | Earlier engine | ArchitectureEngine |
 |---|---|
 | `GenericModel` base class + `SetPublicSettings(...)` | `[CrudPage(...)]` on a plain class (no base class) |
-| `ViewGridBaseController<T>` (empty subclass per page) | Automatic `CrudController<T>`; subclass only to override |
+| `ViewGridBaseController<T>` (empty subclass per page), all actions virtual | Automatic `CrudController<T>`; subclass only to override; all actions still virtual (§7.1) |
+| App `BaseController` shared by all pages | `AddHttpApi(o => o.UseControllerBase(typeof(AppCrudController<>)))` (§7.1) |
+| Service replaced via constructor overload `ViewGridBaseController(IManageBaseService<T>)` | Subclass `CrudService<TModel,TEntity>` and override one step; picked up automatically |
 | `ManageBaseService<T>` + `facilitator<T>` + reflection-built repository | `ICrudService<T>` default + `ICrudStore` (EF Core) |
 | Entity found by scanning the mapper's registered maps | `Entity = typeof(...)` on `[CrudPage]` |
 | `BuildExpression` (reflection lambdas, compiled, in-memory) | Typed expression trees, `AndAlso`/`OrElse`, SQL-translated |
