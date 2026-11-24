@@ -1,0 +1,55 @@
+namespace ArchitectureEngine.Architecture.Tests;
+
+/// <summary>
+/// Enforces the package dependency rules from docs/design.md §3.2, so an app's Application layer can
+/// depend on Abstractions alone and Core never drags in a web or data framework.
+/// </summary>
+public class PackageBoundaryTests
+{
+    private const string EfCore = "Microsoft.EntityFrameworkCore";
+    private const string AspNetCore = "Microsoft.AspNetCore";
+
+    [Fact]
+    public void Abstractions_depends_only_on_the_base_library()
+    {
+        var offenders = EnginePackages.ReferencedAssemblyNames("Abstractions")
+            .Where(name => !IsBaseLibrary(name))
+            .ToArray();
+
+        Assert.True(offenders.Length == 0,
+            $"Abstractions must reference only the .NET base library, but references: {string.Join(", ", offenders)}");
+    }
+
+    [Theory]
+    [InlineData("Abstractions")]
+    [InlineData("Core")]
+    public void Package_does_not_depend_on_EF_Core_or_ASP_NET_Core(string role)
+    {
+        var refs = EnginePackages.ReferencedAssemblyNames(role);
+
+        Assert.DoesNotContain(refs, n => n.StartsWith(EfCore, StringComparison.Ordinal));
+        Assert.DoesNotContain(refs, n => n.StartsWith(AspNetCore, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void EntityFrameworkCore_package_does_not_depend_on_ASP_NET_Core()
+    {
+        var refs = EnginePackages.ReferencedAssemblyNames("EntityFrameworkCore");
+
+        Assert.DoesNotContain(refs, n => n.StartsWith(AspNetCore, StringComparison.Ordinal));
+        Assert.DoesNotContain(refs, n => n == $"{EnginePackages.EngineName}.AspNetCore");
+    }
+
+    [Fact]
+    public void AspNetCore_package_does_not_depend_on_EF_Core()
+    {
+        var refs = EnginePackages.ReferencedAssemblyNames("AspNetCore");
+
+        Assert.DoesNotContain(refs, n => n.StartsWith(EfCore, StringComparison.Ordinal));
+        Assert.DoesNotContain(refs, n => n == $"{EnginePackages.EngineName}.EntityFrameworkCore");
+    }
+
+    private static bool IsBaseLibrary(string name) =>
+        name is "System" or "mscorlib" or "netstandard"
+        || name.StartsWith("System.", StringComparison.Ordinal);
+}

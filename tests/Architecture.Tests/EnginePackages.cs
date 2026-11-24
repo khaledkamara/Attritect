@@ -1,0 +1,21 @@
+using System.Reflection;
+
+namespace ArchitectureEngine.Architecture.Tests;
+
+/// <summary>Loads the engine's assemblies by role, using the product name baked in at build time.</summary>
+internal static class EnginePackages
+{
+    public static string EngineName { get; } =
+        typeof(EnginePackages).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(a => a.Key == "EngineName")
+            .Value!;
+
+    public static readonly string[] Roles = ["Abstractions", "Core", "EntityFrameworkCore", "AspNetCore"];
+
+    public static Assembly Load(string role) => Assembly.Load($"{EngineName}.{role}");
+
+    /// <summary>Names of assemblies the compiled package actually uses (unused references are dropped by the compiler).</summary>
+    public static string[] ReferencedAssemblyNames(string role) =>
+        Load(role).GetReferencedAssemblies().Select(a => a.Name!).ToArray();
+}

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Metadata, query engine, projection/mapping, CRUD service, hooks, validation, tenant isolation.
+    RULE: no EF Core and no ASP.NET Core references (it works on IQueryable and abstractions).
+  -->
+  <PropertyGroup>
+    <Description>Core engine for $(EngineName): metadata, a query engine that translates to SQL, mapping, the CRUD service pipeline and tenant isolation.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Abstractions\Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

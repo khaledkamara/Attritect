@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    EF Core 10 store: entity resolution, queries, save/delete, unique checks,
+    soft-delete and tenant named query filters.
+    RULE: no ASP.NET Core references.
+  -->
+  <PropertyGroup>
+    <Description>Entity Framework Core 10 store for $(EngineName): queries, persistence, unique checks, soft delete and tenant query filters.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+
+</Project>

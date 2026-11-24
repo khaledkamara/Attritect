@@ -1,0 +1,46 @@
+<Project>
+
+  <!--
+    Product name: the ONLY place it is defined.
+    Package IDs, assembly names and root namespaces derive from it.
+    To rename the product, run: ./scripts/rename.ps1 -NewName <Name>
+  -->
+  <PropertyGroup>
+    <EngineName Condition="'$(EngineName)' == ''">ArchitectureEngine</EngineName>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+
+    <AssemblyName>$(EngineName).$(MSBuildProjectName)</AssemblyName>
+    <RootNamespace>$(AssemblyName)</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Versioning: build.ps1 passes -p:Version=...; this is the local default. -->
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix Condition="'$(VersionSuffix)' == ''">dev</VersionSuffix>
+  </PropertyGroup>
+
+  <!-- Package metadata shared by all packages. -->
+  <PropertyGroup>
+    <PackageId>$(AssemblyName)</PackageId>
+    <Authors>$(EngineName) contributors</Authors>
+    <Product>$(EngineName)</Product>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>crud;admin;attributes;aspnetcore;efcore;multitenancy</PackageTags>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="EngineName" Value="$(EngineName)" />
+  </ItemGroup>
+
+</Project>

@@ -51,3 +51,9 @@ uploads/
 # OS
 Thumbs.db
 .DS_Store
+
+# Test output and local databases
+TestResults/
+*.db
+*.db-shm
+*.db-wal

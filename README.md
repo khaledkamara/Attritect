@@ -19,7 +19,18 @@ public class NationalityModel
 
 ## Status
 
-Design phase. See [docs/design.md](docs/design.md).
+Phase 0 (skeleton) done: four packages, package-boundary and naming tests, build/pack script, CI.
+The design and roadmap are in [docs/design.md](docs/design.md).
+
+## Building
+
+Requires the .NET 10 SDK (pinned in `global.json`).
+
+```powershell
+./build.ps1                                  # restore, build, test, pack → artifacts/packages
+./build.ps1 -Version 0.1.0-preview.1         # pack a specific version
+./scripts/rename.ps1 -NewName X -WhatIf      # preview a product rename
+```
 
 ## Repository layout (planned)
 
@@ -27,8 +38,12 @@ Design phase. See [docs/design.md](docs/design.md).
 |---|---|
 | `docs/` | Design and architecture documents |
 | `src/` | Engine packages (`ArchitectureEngine.*`) |
-| `samples/` | Sample app exercising the engine |
-| `tests/` | Unit and integration tests |
+| `tests/` | Engine unit and integration tests |
+| `build.ps1` | Build, test, and pack to `artifacts/packages` (the local NuGet feed) |
+
+This repo contains **only the engine**. Example apps live in the separate
+**`ArchitectureEngine.Examples`** repo. They consume the engine as NuGet packages, and the main
+example uses Clean Architecture.
 
 ## Naming
 
