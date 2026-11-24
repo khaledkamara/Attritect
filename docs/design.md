@@ -267,6 +267,58 @@ app's Domain, and putting them in the engine would make Domain reference the eng
 | **Value objects** | EF Core owned/complex types work. Flattening maps `AddressCity` → `Address.City` by convention. |
 | **Aggregate boundaries** | A page normally targets an aggregate root. Child entities are edited through master-detail pages (phase 3) that go through the root's service. |
 
+### 6.6 Read and write sides: stores, replicas and read models (CQRS)
+
+**Planned for phase 3b. Free (MIT): it's architecture, not an enterprise add-on.** Three optional levels;
+an app that uses none of them works exactly as today.
+
+**Level 1: separate read and write stores.** `ICrudStore` splits into:
+- `ICrudReadStore`: no-tracking queries and query execution (count, list, first, any).
+- `ICrudWriteStore`: tracked loads, add, remove, save, transactions.
+
+The default `EfCrudStore<TContext>` implements both, so a single database needs nothing new. To read from
+a replica:
+
+```csharp
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(primary));
+builder.Services.AddDbContext<AppReadDbContext>(o => o.UseSqlServer(replica));   // same model, read-only connection
+
+builder.Services.AddCrudEngine(o => o.AddPagesFrom(appAssembly))
+    .UseEntityFrameworkCore<AppDbContext>()          // write side (and read side by default)
+    .UseReadStore<AppReadDbContext>();               // read side: list, get
+```
+
+**Level 2: consistency rules (built in, not optional).** A replica can lag behind the primary, so the
+engine decides which side each read uses:
+
+| Read | Side | Why |
+|---|---|---|
+| List, get, schema data, lookups | **read** | normal traffic, the point of the replica |
+| Reloading a row right after the caller's own create/update | **write** | otherwise a new row could return 404 |
+| `[Unique]` checks (on save and the remote endpoint) | **write** | otherwise a duplicate could slip in during lag |
+| Loading the row to update or delete, `Updating.Original`, `Deleting.Model` | **write** | must be the current state |
+
+Each choice is one virtual method on the service (`ReadQuery()` / `ConsistentQuery()`), so it can be
+overridden like everything else.
+
+**Level 3: a different read model (full CQRS).**
+
+```csharp
+[CrudPage("cities", Entity = typeof(City), ReadEntity = typeof(CityView))]
+```
+- List, get, search and sort run against `ReadEntity`: a database view or a denormalized read table
+  (pre-joined names, pre-computed totals). The page model is projected from it by the usual conventions.
+- Create, update and delete run against `Entity`. The consistent reads in level 2 then use `Entity` (or the
+  view on the write database), never a stale read table.
+- Keeping a read table up to date is the app's job, and events make it easy: an `InTransaction` handler
+  for a synchronous update, or an after-commit handler (or outbox, later) for an eventual one. A database
+  view needs no syncing at all.
+- Startup validation checks that every `[Grid]`/`[Search]` property maps to `ReadEntity` and every `[Field]`
+  property to `Entity`.
+
+Combined with tenancy (§9): the read side gets the same tenant scope; `ReadEntity` must carry the tenant
+property when the page is tenant-owned.
+
 ---
 
 ## 7. Services, hooks and the write pipeline
@@ -544,6 +596,49 @@ list, get, update, delete, create-with-forged-tenant, unique checks, tenant swit
 shared rows and shared pages. Deliberately disabling the tenant filter makes it fail (checked). The
 example repeats the key cases for its own pages.
 
+### 9.5 Database per tenant, mixed with shared databases (planned)
+
+**Decided: both models at once.** Most tenants share one database; any tenant (typically a large or
+regulated customer) can have its own. It's chosen per tenant in configuration, and the same app and
+pages serve both.
+
+```csharp
+builder.Services.AddCrudEngine(o => o.AddPagesFrom(appAssembly).UseMultiTenancy<int>())
+    .UseEntityFrameworkCore<AppDbContext>()
+    .UseTenantDatabases(t =>
+    {
+        t.Host = config.GetConnectionString("Host");          // shared pages + host data
+        t.Shared = config.GetConnectionString("Tenants");     // default for every tenant
+        t.Dedicated(42, config.GetConnectionString("Tenant42"));  // tenant 42 has its own database
+        // or: t.UseResolver<MyTenantDirectory>();            // read the mapping from a table / service
+    });
+```
+
+**How it works**
+- `ITenantConnectionResolver` maps the active tenant to a connection: dedicated, shared, or "unknown".
+  The default reads configuration; apps plug in their own (a tenant directory table, a secrets vault).
+- The engine creates the app's `DbContext` on the resolved connection for each request. No `DbContext`
+  changes are needed.
+- **Page routing by tenancy:**
+
+  | Page tenancy | Database used |
+  |---|---|
+  | Tenant pages | the tenant's database (dedicated or shared) |
+  | `Shared` pages (global data) | the **host** database |
+  | `SharedWithTenantRows` | shared rows live in the host database and tenant rows in the tenant's database. The list merges both, which needs a cross-database read, so v1 requires these pages to stay in the shared database (startup validates it), and a later version merges in the service. |
+  | Untenanted pages | the host database |
+
+- **The tenant filter stays on, even in a dedicated database.** It costs almost nothing and protects against
+  misrouting. It also makes **moving a tenant** between shared and dedicated a data copy plus a config
+  change, with no code change.
+- Unknown tenant or missing connection: 403 with a clear message, never a fallback to another tenant's data.
+- Read replicas (§6.6) combine with this: each database can have its own read connection.
+
+**Free vs pro (§14)**
+- Free: `ITenantConnectionResolver`, per-request routing, configuration-based mapping, validation.
+- Pro: provisioning (create a database for a new tenant), migrations across all tenant databases, moving
+  a tenant between shared and dedicated, health and size reports per tenant database.
+
 ---
 
 ## 10. Security
@@ -722,7 +817,8 @@ ArchitectureEngine/
 | Attributes, metadata, page schema | **UI renderers**: generic admin UI, own component set, RTL, Hijri date picker |
 | SQL query engine, mapping, hooks | **Audit & history**: who/when/what diff, restore previous version |
 | EF Core store, code-first & database-first | **Import / export**: Excel/CSV import with validation, Excel/PDF export |
-| HTTP API, OpenAPI, permissions | **Database-per-tenant** and tenant provisioning |
+| HTTP API, OpenAPI, permissions | **Tenant database tooling**: provisioning, migrations across tenant databases, moving a tenant between shared and dedicated (§9.5) |
+| Read/write stores, read replicas, read models (§6.6); tenant database routing, shared + dedicated mix (§9.5) | |
 | **Multi-tenancy (shared DB, full isolation)** | Later: workflows/approvals, dashboards |
 | Analyzers + source generator | |
 
@@ -812,6 +908,7 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **2. Security + tenancy** ✅ done | Claims permissions (deny by default, 401/403), host role, tenant resolution with switching, engine-enforced scoping (tenant, shared, shared + tenant rows), stamping, per-tenant unique, exception mapping, cross-tenant leak suite | Leak suite green (and fails when the filter is disabled) |
 | **2b. Events & behaviors** ✅ done | `CrudPageEvents<TModel>` (replaces hooks), `ICrudEventHandler<T>`, custom + domain events, transaction phase per handler, `ICrudBehavior<TModel>`, Strict/Pragmatic architecture tests | The example's capital-city rule moves from a controller override to a `CityEvents` class; a cross-page audit handler logs every create |
 | **3. Relations & both DB paths** | `[Lookup]`, computed fields, master-detail, row actions, code-first and database-first samples | `Package` → `PackageProgram` in both samples |
+| **3b. Read/write & tenant databases** | `ICrudReadStore`/`ICrudWriteStore` split, `UseReadStore<T>()`, consistency rules, `ReadEntity` (views / read tables); `ITenantConnectionResolver`, `UseTenantDatabases` with a shared + dedicated mix, host database for shared pages | Example reads lists from a view; one tenant on its own database while two others share one, and the leak suite passes across both |
 | **4. Localization + first renderer (pro)** | ar/en, RTL/Hijri hints, generic UI with own components | Sample pages usable in a browser with no per-page markup |
 | **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |
 
@@ -845,6 +942,8 @@ tests proving the other methods keep their default behavior.
 | 15 | Tenancy rules | Several tenants per user with switching; `SharedWithTenantRows` opt-in per page; host role; enforcement in the engine, not EF filters (§9) |
 | 16 | Permissions | Claims-based default, deny by default; optional database-backed package with management pages (§10) |
 | 17 | Text case | Follows the database unless `[Search(Case = ...)]` or `CaseInsensitiveText` says otherwise (§5) |
+| 18 | Read/write (CQRS) | Free, three optional levels: read/write store split (replicas), built-in consistency rules (own-write reloads and unique checks hit the write side), and a separate `ReadEntity` per page (§6.6) |
+| 19 | Tenant databases | **Shared and dedicated together**: any tenant can have its own database while others share one, set per tenant; shared pages use a host database; the tenant filter stays on everywhere. Routing is free; provisioning and migration tooling is pro (§9.5) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions
