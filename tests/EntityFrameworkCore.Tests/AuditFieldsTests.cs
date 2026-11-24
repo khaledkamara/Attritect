@@ -33,13 +33,14 @@ public sealed class AuditFieldsTests : IAsyncDisposable
         Assert.Equal("u1", created.CreatedBy);   // shown in the grid through the page model
         var row = await Load(created.Id);
         Assert.True(row.CreatedAt > DateTime.UtcNow.AddMinutes(-1));
+        Assert.Equal(DateTimeKind.Utc, row.CreatedAt.Kind);   // read back as UTC, so JSON carries "Z"
         Assert.Null(row.ModifiedAt);
 
         _fx.User.Id = "u2";
         await Suppliers(s => s.UpdateAsync(created.Id, new SupplierModel { Name = "Acme Ltd" }, Ct));
         row = await Load(created.Id);
         Assert.Equal(("u1", "u2"), (row.CreatedBy, row.ModifiedBy));
-        Assert.NotNull(row.ModifiedAt);
+        Assert.Equal(DateTimeKind.Utc, row.ModifiedAt!.Value.Kind);
 
         _fx.User.Id = "u3";
         await Suppliers(async s => { await s.DeleteAsync(created.Id, Ct); return true; });

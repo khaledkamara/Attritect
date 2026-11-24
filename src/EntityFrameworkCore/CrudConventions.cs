@@ -164,6 +164,13 @@ public class CrudSaveChangesInterceptor(AuditFieldResolver fields, ICrudUser use
 /// <summary>Model conventions for the engine-managed fields.</summary>
 public static class CrudModelConventions
 {
+    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime> UtcDateTime =
+        new(v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private static readonly Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?> UtcNullableDateTime =
+        new(v => v.HasValue && v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : v,
+            v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+
     /// <summary>
     /// Call at the end of <c>OnModelCreating</c>. For each entity with engine-managed fields (Contracts interfaces,
     /// mapped interfaces or names): adds the named query filter <c>"SoftDelete"</c> on the flag (your own queries,
@@ -185,6 +192,15 @@ public static class CrudModelConventions
             var f = resolver.Resolve(entityType.ClrType);
             if (!f.Any) continue;
             var builder = modelBuilder.Entity(entityType.ClrType);
+
+            // Audit times are written in UTC; most databases hand DateTime back without a kind, so mark them UTC again
+            // (the API then sends "...Z" and UIs can show the reader's local time).
+            foreach (var at in new[] { f[AuditField.CreatedAt], f[AuditField.ModifiedAt], f[AuditField.DeletedAt] })
+            {
+                if (at is null || entityType.FindProperty(at.Name) is not { } p || p.GetValueConverter() is not null) continue;
+                if (at.PropertyType == typeof(DateTime)) builder.Property(at.Name).HasConversion(UtcDateTime);
+                else if (at.PropertyType == typeof(DateTime?)) builder.Property(at.Name).HasConversion(UtcNullableDateTime);
+            }
 
             foreach (var by in new[] { f[AuditField.CreatedBy], f[AuditField.ModifiedBy], f[AuditField.DeletedBy] })
                 if (by?.PropertyType == typeof(string) && entityType.FindProperty(by.Name) is { } p && p.GetMaxLength() is null)

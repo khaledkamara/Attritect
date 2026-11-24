@@ -437,7 +437,9 @@ layer can reference it): `ISoftDelete`, `ICreationAudited`, `IModificationAudite
   `"SoftDelete"`, so the app's own queries, navigations and counts hide deleted rows; switch it off with
   `IgnoreQueryFilters(["SoftDelete"])`. It also makes unique indexes ignore deleted rows (no more manual
   `HasFilter`) and sizes the "by" columns. The engine's store switches the filter off only when it needs deleted rows.
-- Known gap: SQLite returns audit times without a UTC marker, so the UI shows them as stored (UTC).
+- **Times:** audit times are stored in UTC and read back marked UTC (a value converter from `ApplyCrudConventions`), so
+  the API sends `...Z`. The Blazor UI shows marked times in the browser's time zone (or `CrudUiOptions.TimeZone`);
+  times without a marker, such as a date-time a user entered, are shown as stored.
 
 ---
 
