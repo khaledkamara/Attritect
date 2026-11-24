@@ -27,6 +27,22 @@ public enum Op
     IsNull,
 }
 
+/// <summary>How a page relates to tenants (requires <c>UseMultiTenancy</c>).</summary>
+public enum TenantScope
+{
+    /// <summary>Tenant-owned if the entity has the tenant property (default <c>TenantId</c>), otherwise not scoped.</summary>
+    Auto,
+    /// <summary>Always tenant-owned. Startup fails if the entity has no tenant property.</summary>
+    Tenant,
+    /// <summary>Global data: everyone reads, only the host role writes.</summary>
+    Shared,
+    /// <summary>
+    /// Shared rows (tenant = null, written by the host) plus each tenant's own rows. Tenants see both and
+    /// edit only their own. Needs a nullable tenant property.
+    /// </summary>
+    SharedWithTenantRows,
+}
+
 /// <summary>Case handling for text comparisons.</summary>
 public enum TextCase
 {

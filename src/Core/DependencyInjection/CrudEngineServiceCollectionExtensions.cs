@@ -37,7 +37,7 @@ public static class CrudEngineServiceCollectionExtensions
             .ToArray();
         var pages = types
             .Where(t => t is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false } && t.IsDefined(typeof(CrudPageAttribute), false))
-            .Select(options.MetadataProvider.Build)
+            .Select(t => options.MetadataProvider.Build(t, options))
             .ToList();
         var registry = new PageRegistry(pages);
 
@@ -47,6 +47,7 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddSingleton<ValueParser>();
         services.TryAddSingleton<PageSchemaBuilder>();
         services.TryAddSingleton<ICrudPermissionProvider, AllowAllPermissionProvider>();
+        services.TryAddScoped<ITenantContext, NoTenantContext>();
         services.TryAddSingleton<CrudQueryContext>();
         services.TryAddScoped(typeof(CrudServiceContext<,>));
 

@@ -1,5 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using ArchitectureEngine.Abstractions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
 using ArchitectureEngine.Core;
 using ArchitectureEngine.Core.Services;
 using Microsoft.AspNetCore.Builder;
@@ -76,10 +80,110 @@ public class GadgetService(CrudServiceContext<GadgetModel, Gadget> context) : Cr
     }
 }
 
+// ----------------------------------------------------------------- tenancy pages
+
+/// <summary>Tenant-owned (Auto: the entity has TenantId).</summary>
+public class Note
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public string Title { get; set; } = "";
+}
+
+[CrudPage("notes", Entity = typeof(Note))]
+public class NoteModel
+{
+    public int Id { get; set; }
+
+    [Grid, Search(Op.Contains), Field, Required, Unique]
+    public string Title { get; set; } = "";
+
+    /// <summary>Marked [Field] on purpose: the engine must still ignore a tenant sent by the client.</summary>
+    [Grid, Field]
+    public int TenantId { get; set; }
+}
+
+/// <summary>Shared rows (TenantId null) plus each tenant's own rows.</summary>
+public class Tag
+{
+    public int Id { get; set; }
+    public int? TenantId { get; set; }
+    public string Name { get; set; } = "";
+}
+
+[CrudPage("tags", Entity = typeof(Tag), Tenancy = TenantScope.SharedWithTenantRows)]
+public class TagModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required, Unique]
+    public string Name { get; set; } = "";
+
+    [Grid]
+    public int? TenantId { get; set; }
+}
+
+/// <summary>Global data: everyone reads, only the host writes.</summary>
+public class Country
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+}
+
+[CrudPage("countries", Entity = typeof(Country), Tenancy = TenantScope.Shared)]
+public class CountryModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Name { get; set; } = "";
+}
+
+/// <summary>An app/domain exception the Domain throws without knowing the engine.</summary>
+public class DomainRuleException(string message) : Exception(message);
+
+/// <summary>Throws the domain exception for code "BAD" (mapped to 422 in the host).</summary>
+public sealed class GadgetRules : ICrudHooks<GadgetModel>
+{
+    public Task BeforeSaveAsync(GadgetModel model, bool isNew, CancellationToken cancellationToken) =>
+        model.Code == "BAD" ? throw new DomainRuleException("BAD isn't an allowed code.") : Task.CompletedTask;
+}
+
 public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
 {
     public DbSet<Widget> Widgets => Set<Widget>();
     public DbSet<Gadget> Gadgets => Set<Gadget>();
+    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<Tag> Tags => Set<Tag>();
+    public DbSet<Country> Countries => Set<Country>();
+}
+
+// ----------------------------------------------------------------- test sign-in
+
+/// <summary>
+/// Test-only authentication from headers: X-Test-User, X-Test-Permissions, X-Test-Roles, X-Test-Tenants
+/// (comma-separated). No X-Test-User = anonymous.
+/// </summary>
+public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var user = Request.Headers["X-Test-User"].ToString();
+        if (string.IsNullOrEmpty(user))
+            return Task.FromResult(AuthenticateResult.NoResult());
+
+        var claims = new List<Claim> { new(ClaimTypes.Name, user) };
+        claims.AddRange(Split("X-Test-Permissions").Select(p => new Claim("permission", p)));
+        claims.AddRange(Split("X-Test-Roles").Select(r => new Claim(ClaimTypes.Role, r)));
+        claims.AddRange(Split("X-Test-Tenants").Select(t => new Claim("tenant_id", t)));
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+    }
+
+    private string[] Split(string header) =>
+        Request.Headers[header].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
 /// <summary>Denies deleting gadgets; allows everything else.</summary>
@@ -97,13 +201,31 @@ public sealed class TestApp : IAsyncDisposable
     private readonly SqliteConnection _connection;
     private readonly WebApplication _app;
 
+    /// <summary>A signed-in client with every permission and no tenant.</summary>
     public HttpClient Client { get; }
 
     private TestApp(WebApplication app, SqliteConnection connection)
     {
         _app = app;
         _connection = connection;
-        Client = app.GetTestClient();
+        Client = CreateClient();
+    }
+
+    /// <summary>A client acting as a given user. <paramref name="user"/> null = anonymous.</summary>
+    public HttpClient CreateClient(
+        string? user = "tester", string permissions = "crud:*", string? tenants = null, string? roles = null, string? activeTenant = null)
+    {
+        var client = _app.GetTestClient();
+        if (user is not null)
+        {
+            client.DefaultRequestHeaders.Add("X-Test-User", user);
+            client.DefaultRequestHeaders.Add("X-Test-Permissions", permissions);
+            if (tenants is not null) client.DefaultRequestHeaders.Add("X-Test-Tenants", tenants);
+            if (roles is not null) client.DefaultRequestHeaders.Add("X-Test-Roles", roles);
+        }
+
+        if (activeTenant is not null) client.DefaultRequestHeaders.Add("X-Tenant", activeTenant);
+        return client;
     }
 
     public static async Task<TestApp> StartAsync(Action<IServiceCollection>? configure = null)
@@ -115,12 +237,19 @@ public sealed class TestApp : IAsyncDisposable
         var connection = new SqliteConnection("DataSource=:memory:");
         await connection.OpenAsync();
         builder.Services.AddDbContext<TestDb>(o => o.UseSqlite(connection));
-        builder.Services.AddCrudEngine(o => o.AddPagesFrom(typeof(TestApp).Assembly))
+        builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", null);
+        builder.Services.AddCrudEngine(o => o.AddPagesFrom(typeof(TestApp).Assembly).UseMultiTenancy<int>())
             .UseEntityFrameworkCore<TestDb>()
-            .AddHttpApi();
+            .AddHttpApi(o =>
+            {
+                o.HostRole = "host";
+                o.MapException<DomainRuleException>(StatusCodes.Status422UnprocessableEntity);
+            });
+        builder.Services.AddScoped<ICrudHooks<GadgetModel>, GadgetRules>();
         configure?.Invoke(builder.Services);
 
         var app = builder.Build();
+        app.UseAuthentication();
         app.MapCrudEngine();
 
         using (var scope = app.Services.CreateScope())

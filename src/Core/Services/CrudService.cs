@@ -41,6 +41,7 @@ public class CrudServiceContext<TModel, TEntity>(
     PageMapper<TModel, TEntity> mapper,
     IEnumerable<ICrudHooks<TModel>> hooks,
     ValueParser parser,
+    ITenantContext tenant,
     IServiceProvider services)
     where TModel : class
     where TEntity : class
@@ -62,6 +63,9 @@ public class CrudServiceContext<TModel, TEntity>(
 
     /// <summary>Text-to-value parsing.</summary>
     public virtual ValueParser Parser { get; } = parser;
+
+    /// <summary>The caller's tenant.</summary>
+    public virtual ITenantContext Tenant { get; } = tenant;
 
     /// <summary>The request's service provider (used by validation attributes).</summary>
     public virtual IServiceProvider Services { get; } = services;
@@ -120,8 +124,9 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>The base query for this page (no tracking). Override to add includes or scoping.</summary>
-    protected virtual IQueryable<TEntity> BaseQuery() => Context.Store.Query<TEntity>();
+    /// <summary>The base query for this page: no tracking, limited to rows the caller may read. Override to add includes or scoping.</summary>
+    protected virtual IQueryable<TEntity> BaseQuery() =>
+        Context.Query.ApplyTenantScope(Context.Store.Query<TEntity>(), Context.Tenant, forWrite: false);
 
     /// <summary>The filtered, sorted list query (before projection and paging).</summary>
     protected virtual IQueryable<TEntity> BuildListQuery(PageQuery query) => Context.Query.Apply(BaseQuery(), query);
@@ -135,6 +140,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     public virtual async Task<TModel> CreateAsync(TModel model, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(model);
+        EnsureCanWrite();
         await ValidateAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
         await OnBeforeSaveAsync(model, isNew: true, cancellationToken).ConfigureAwait(false);
 
@@ -152,6 +158,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     public virtual async Task<TModel> UpdateAsync(object id, TModel model, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(model);
+        EnsureCanWrite();
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
 
@@ -170,6 +177,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual async Task DeleteAsync(object id, CancellationToken cancellationToken = default)
     {
+        EnsureCanWrite();
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
 
@@ -180,11 +188,22 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
     // ---------------------------------------------------------------- steps
 
-    /// <summary>Loads a tracked entity by key (respecting fixed filters), or null.</summary>
+    /// <summary>
+    /// Loads a tracked entity by key, limited to rows the caller may change (tenant scope, fixed filters).
+    /// Another tenant's row is simply not found (404), so its existence isn't revealed.
+    /// </summary>
     protected virtual Task<TEntity?> FindForUpdateAsync(object key, CancellationToken cancellationToken)
     {
-        var query = Context.Query.ApplyFixedFilters(Context.Store.QueryForUpdate<TEntity>()).Where(Context.Query.KeyEquals(key));
+        var scoped = Context.Query.ApplyTenantScope(Context.Store.QueryForUpdate<TEntity>(), Context.Tenant, forWrite: true);
+        var query = Context.Query.ApplyFixedFilters(scoped).Where(Context.Query.KeyEquals(key));
         return Context.Store.FirstOrDefaultAsync(query, cancellationToken);
+    }
+
+    /// <summary>Checks write rights that don't depend on the row: shared (global) pages are written by the host only.</summary>
+    protected virtual void EnsureCanWrite()
+    {
+        if (PageMetadata.Tenancy == PageTenancy.Shared && !Context.Tenant.IsHost)
+            throw new CrudForbiddenException($"'{PageMetadata.Id}' is shared data; only the host can change it.");
     }
 
     /// <summary>
@@ -226,7 +245,9 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>True when another row (not <paramref name="excludeKey"/>) has this value.</summary>
     protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, CancellationToken cancellationToken)
     {
-        var query = Context.Query.ApplyFixedFilters(BaseQuery()).Where(Context.Query.PropertyEquals(property, value));
+        ArgumentNullException.ThrowIfNull(property);
+        var source = property.UniquePerTenant ? BaseQuery() : Context.Store.Query<TEntity>();
+        var query = Context.Query.ApplyFixedFilters(source).Where(Context.Query.PropertyEquals(property, value));
         if (excludeKey is not null)
             query = query.Where(Context.Query.KeyNotEquals(excludeKey));
         return Context.Store.AnyAsync(query, cancellationToken);
@@ -274,8 +295,25 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual Task MapToEntityAsync(TModel model, TEntity entity, bool isNew, CancellationToken cancellationToken) =>
         Context.Mapper.MapToEntityAsync(model, entity, isNew, cancellationToken);
 
-    /// <summary>Sets engine-managed columns (tenant, audit) before saving. No-op until tenancy (phase 2).</summary>
-    protected virtual Task StampAsync(TEntity entity, bool isNew, CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <summary>
+    /// Sets engine-managed columns before saving. New rows on tenant pages get the active tenant (never a
+    /// value from the request); the tenant of an existing row never changes.
+    /// </summary>
+    protected virtual Task StampAsync(TEntity entity, bool isNew, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        if (!isNew || PageMetadata.TenantProperty is not { } tenantProperty)
+            return Task.CompletedTask;
+
+        var tenantId = Context.Tenant.TenantId;
+        if (tenantId is null && PageMetadata.Tenancy == PageTenancy.Tenant)
+            throw new CrudForbiddenException($"Creating '{PageMetadata.ItemTitle}' needs an active tenant.");
+        if (tenantId is null && !Context.Tenant.IsHost)
+            throw new CrudForbiddenException($"'{PageMetadata.Id}' needs an active tenant.");
+
+        tenantProperty.SetValue(entity, tenantId); // null = shared row (host only, SharedWithTenantRows)
+        return Task.CompletedTask;
+    }
 
     /// <summary>Adds (when new) and saves.</summary>
     protected virtual Task PersistAsync(TEntity entity, bool isNew, CancellationToken cancellationToken)

@@ -79,7 +79,14 @@ public sealed class FilterAttribute(object? value) : Attribute
 /// Checked on save, and exposed as a remote-check endpoint for forms.
 /// </summary>
 [AttributeUsage(AttributeTargets.Property)]
-public sealed class UniqueAttribute : Attribute;
+public sealed class UniqueAttribute : Attribute
+{
+    /// <summary>
+    /// On tenant pages, uniqueness is checked among the rows the current tenant can see (default true).
+    /// Set false to require uniqueness across all tenants.
+    /// </summary>
+    public bool PerTenant { get; set; } = true;
+}
 
 /// <summary>
 /// A read-only value computed from the entity by an expression registered in a page mapper

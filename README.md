@@ -22,8 +22,12 @@ public class NationalityModel
 **Phase 1 done**: attributes, metadata, SQL-translated query engine (search, sort, paging),
 projection and computed fields, the CRUD service pipeline, EF Core store, generic HTTP API with
 schema and unique-check endpoints, ProblemDetails errors, and "override any single method" for
-controllers, services, mappers and query builders. 100 engine tests.
-Next is phase 2: permissions and multi-tenancy. The design and roadmap are in [docs/design.md](docs/design.md).
+controllers, services, mappers and query builders.
+
+**Phase 2 done**: claims-based permissions (deny by default, 401/403, host role) and multi-tenancy
+(tenant pages, shared pages, shared + tenant rows, tenant switching, forged-tenant protection) with a
+cross-tenant leak suite. 127 engine tests.
+Next is phase 2b: events and behaviors. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 builder.Services

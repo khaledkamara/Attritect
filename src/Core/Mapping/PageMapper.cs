@@ -127,7 +127,15 @@ public class PageMapper<TModel, TEntity> : PageMapper
     protected virtual bool IsWritable(PropertyMetadata property)
     {
         ArgumentNullException.ThrowIfNull(property);
-        return property.Field is not null && property != PageMetadata.Key && !property.IsComputed;
+        // Key, computed values and the tenant (engine-managed) are never copied from the request.
+        return property.Field is not null && property != PageMetadata.Key && !property.IsComputed && !IsTenantProperty(property);
+    }
+
+    /// <summary>True when the model property maps to the entity's tenant property.</summary>
+    protected virtual bool IsTenantProperty(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return PageMetadata.TenantProperty is { } tenant && property.EntityPath is [var target] && target.Name == tenant.Name;
     }
 
     /// <summary>Converts a model value to the entity property type when they differ (e.g. int ↔ int?).</summary>

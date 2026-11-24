@@ -9,10 +9,14 @@ namespace ArchitectureEngine.Core.Metadata;
 /// </summary>
 public class PageMetadataProvider
 {
+    /// <summary>Builds metadata for a page model type with default options (no multi-tenancy).</summary>
+    public virtual PageMetadata Build(Type modelType) => Build(modelType, new CrudEngineOptions());
+
     /// <summary>Builds metadata for a page model type.</summary>
-    public virtual PageMetadata Build(Type modelType)
+    public virtual PageMetadata Build(Type modelType, CrudEngineOptions options)
     {
         ArgumentNullException.ThrowIfNull(modelType);
+        ArgumentNullException.ThrowIfNull(options);
 
         var page = modelType.GetCustomAttribute<CrudPageAttribute>()
             ?? throw new InvalidOperationException($"'{modelType.Name}' has no [CrudPage] attribute.");
@@ -28,13 +32,58 @@ public class PageMetadataProvider
 
         var key = ResolveKey(modelType, properties);
         var title = page.Title ?? page.Id;
+        var (tenancy, tenantProperty) = ResolveTenancy(page, entityType, options);
 
         var metadata = new PageMetadata(
             page.Id, modelType, entityType, title, page.ItemTitle ?? title, page.Group,
-            page.Permission ?? page.Id, key, properties, ParseDefaultSort(page.DefaultSort, key));
+            page.Permission ?? page.Id, key, properties, ParseDefaultSort(page.DefaultSort, key),
+            tenancy, tenantProperty);
 
         Validate(metadata);
         return metadata;
+    }
+
+    /// <summary>Resolves the page's tenancy from <see cref="CrudPageAttribute.Tenancy"/> and the entity.</summary>
+    public virtual (PageTenancy Tenancy, PropertyInfo? TenantProperty) ResolveTenancy(
+        CrudPageAttribute page, Type entityType, CrudEngineOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(entityType);
+        ArgumentNullException.ThrowIfNull(options);
+        var where = $"Page '{page.Id}'";
+
+        if (!options.IsMultiTenant)
+        {
+            if (page.Tenancy is TenantScope.Tenant or TenantScope.SharedWithTenantRows)
+                throw new InvalidOperationException($"{where}: Tenancy = {page.Tenancy} needs o.UseMultiTenancy<TKey>().");
+            return (PageTenancy.None, null);
+        }
+
+        var property = entityType.GetProperty(options.TenantPropertyName, BindingFlags.Public | BindingFlags.Instance);
+        var keyType = options.TenantKeyType!;
+        if (property is not null && (Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType) != keyType)
+            throw new InvalidOperationException(
+                $"{where}: '{entityType.Name}.{property.Name}' is {property.PropertyType.Name}, but tenants use {keyType.Name}.");
+
+        switch (page.Tenancy)
+        {
+            case TenantScope.Shared:
+                return (PageTenancy.Shared, null);
+
+            case TenantScope.SharedWithTenantRows:
+                if (property is null || Nullable.GetUnderlyingType(property.PropertyType) is null && property.PropertyType.IsValueType)
+                    throw new InvalidOperationException(
+                        $"{where}: SharedWithTenantRows needs a nullable '{options.TenantPropertyName}' on '{entityType.Name}' (null = shared row).");
+                return (PageTenancy.SharedWithTenantRows, property);
+
+            case TenantScope.Tenant:
+                if (property is null)
+                    throw new InvalidOperationException($"{where}: Tenancy = Tenant, but '{entityType.Name}' has no '{options.TenantPropertyName}'.");
+                return (PageTenancy.Tenant, property);
+
+            default:
+                return property is null ? (PageTenancy.None, null) : (PageTenancy.Tenant, property);
+        }
     }
 
     /// <summary>The model properties the engine considers (public, readable, non-indexed).</summary>

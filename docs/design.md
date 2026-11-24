@@ -280,8 +280,54 @@ Delete: authorize → load (tenant-filtered) → hooks.BeforeDelete (can veto)
 
 - Every page gets a default `CrudService<TModel, TEntity>`. To change one step, subclass it and
   override only that method (§7.1).
-- `ICrudHooks<TModel>`: `BeforeSave`, `AfterSave`, `BeforeDelete`, `AfterDelete`, `OnQuery`. Use hooks
-  for small add-on rules (composable, several per page). Use inheritance (§7.1) to change how a step works.
+- `ICrudHooks<TModel>` (phase 1): `BeforeSave`, `AfterSave`, `BeforeDelete`, `AfterDelete`, registered in DI.
+  Phase 2b replaces this with the events model below, keeping the same simplicity.
+
+### 7.0 Events, behaviors and the two extension modes (phase 2b, decided)
+
+**Two modes, each team picks one** (an architecture test can enforce it):
+- **Strict:** Application references only `Abstractions` and customizes through events and behaviors.
+- **Pragmatic:** Application may also reference `Core` and override single methods by inheritance (§7.1).
+
+**Events.** For every page: `Listing`/`Listed`, `Viewing`/`Viewed`, `Validating`,
+`Creating`/`Created`, `Updating`/`Updated`, `Deleting`/`Deleted`, plus custom events.
+- Before-events can change the model, add field errors (`e.AddError` → 400) or cancel (`e.Cancel(reason)` → 409).
+  `Listing` can add a filter written on the page model, applied in SQL after the projection.
+  `Updating` exposes the stored values (`e.Original`).
+- **Page rules: one class per page, override only what you need** (this replaces `ICrudHooks`):
+
+  ```csharp
+  public class CityEvents : CrudPageEvents<CityModel>      // Abstractions only
+  {
+      protected override Task OnCreatingAsync(Creating<CityModel> e, CancellationToken ct) { ... }
+      protected override Task OnDeletingAsync(Deleting<CityModel> e, CancellationToken ct)
+      {
+          if (e.Model.IsCapital) e.Cancel("Capital cities can't be deleted.");
+          return Task.CompletedTask;
+      }
+  }
+  ```
+  Found automatically. Several per page are allowed, ordered by `Order`.
+- **Cross-page and custom events: `ICrudEventHandler<TEvent>`.** Every event also implements a general
+  interface (`ICreated`, `IUpdated`, `IDeleted`, ...), so one handler can cover all pages (audit, logging).
+  Custom events: any class published through `ICrudEventPublisher`.
+- **Domain events by convention:** if an entity has a `DomainEvents` collection, the engine dispatches
+  those events after commit and then clears it. Domain still references nothing.
+- **Transaction phase per handler:** after-events run **after commit** by default. A handler can opt into
+  running inside the transaction (the engine then opens one for that save). If an after-commit handler
+  fails, the caller still gets success and the error is logged; a setting switches that to 500.
+- **No cost when unused:** events without handlers are skipped (known at startup).
+
+**Behaviors (mediator pattern, built in, no library).** `ICrudBehavior<TModel>` wraps whole operations
+(Create, Update, Delete, Get, List) and calls `next()`. A behavior can skip, retry, cache or transform the
+result. Use behaviors for wrapping concerns (caching, timing, special authorization); events cover
+everything else.
+
+**Execution order (Create):** behaviors (outer → inner) → validation (attributes, `[Unique]`) →
+`Validating` → `Creating` → map → stamp → save (in-transaction handlers here) → commit → `Created`.
+
+**What Strict mode can't do:** change entity-level steps (how fields are copied onto the entity, stamping,
+query internals). Those need Pragmatic inheritance, or the domain adapter (postponed).
 - **Errors are never swallowed.** Validation returns 400 with field errors (ProblemDetails), a missing
   row (or another tenant's row) returns 404, a concurrency conflict returns 409, and an FK-blocked
   delete returns 409 with a readable message. Everything else is logged and returns 500.
@@ -438,43 +484,70 @@ generated for any frontend.
 **Strategy for v1: shared database, tenant column.** Every tenant-owned row carries a `TenantId`. The
 design leaves room for database-per-tenant later (pro, §14) through an `ITenantConnectionResolver`.
 
-### 9.1 Resolving the tenant
-- `ITenantContext.TenantId` is set once per request by an `ITenantResolver`.
-- Built-in resolvers: from a claim (default `tenant_id`), a header, a subdomain or a route value.
-  Apps can plug in their own.
-- Key type is set once: `o.UseMultiTenancy<int>()` / `<Guid>()` / `<string>()`.
-- Requests with no tenant are rejected for tenant pages, unless the caller is in a configured *host* role.
+**Implemented in phase 2.**
+
+```csharp
+builder.Services
+    .AddCrudEngine(o => o.AddPagesFrom(appAssembly).UseMultiTenancy<int>())   // or <Guid>, custom property name
+    .UseEntityFrameworkCore<AppDbContext>()
+    .AddHttpApi(o => o.HostRole = "admin");
+```
+
+### 9.1 Resolving the tenant (`HttpTenantContext`, every step virtual)
+- A user **belongs to several tenants**: one `tenant_id` claim per membership (claim type configurable).
+- The **active tenant** comes from the `X-Tenant` header (configurable), or is the only membership.
+  With several memberships and no header, tenant pages answer 403 ("select a tenant"). A header naming
+  a tenant the user doesn't belong to also gets 403. Switching is just sending another header.
+- The **host role** (`o.HostRole`) may work without a tenant (seeing across tenants) or pick any tenant.
+- Resolved once per request, lazily. Apps can replace `ITenantContext` entirely (subdomain, route, ...).
 
 ### 9.2 Which pages are tenant-scoped
-- `Tenancy = TenantScope.Auto` (default): scoped if the entity implements `ITenantOwned<TKey>` (or has a `TenantId` property, by convention).
-- `TenantScope.Tenant`: always scoped. Startup fails if the entity has no tenant column.
-- `TenantScope.Shared`: global data (e.g. countries), readable by all tenants, writable only by host roles.
+- `Tenancy = TenantScope.Auto` (default): tenant-owned if the entity has the tenant property (`TenantId` by
+  default), by convention, so Domain needs no engine interface. Otherwise not scoped.
+- `TenantScope.Tenant`: always tenant-owned. Startup fails if the entity has no tenant property.
+- `TenantScope.Shared`: global data. Everyone reads; only the host writes (others get 403).
+- `TenantScope.SharedWithTenantRows` (**opt-in per page**): shared rows (tenant null, written by the host)
+  plus each tenant's own rows. Tenants see both and change only their own. Needs a nullable tenant property.
+- Startup validates all of this, including that the tenant property type matches `UseMultiTenancy<TKey>`.
 
 ### 9.3 Isolation guarantees (enforced by the engine, not by page authors)
+
+Enforcement lives in the engine (`CrudQueryBuilder.ApplyTenantScope` + `CrudService`), not in EF Core
+global query filters. That way it works with any `DbContext` without changes, Core stays free of EF Core,
+and every step is overridable. EF global filters remain a good *additional* safety net for an app's own
+hand-written queries (a helper for that is planned).
+
 | Operation | Rule |
 |---|---|
-| List / get / lookup | EF Core **named query filter** `TenantId == current`. It combines with soft delete, and each filter can be disabled independently only by host-level code. |
-| Create | `TenantId` stamped from `ITenantContext`. Any client-sent value is ignored. |
-| Update / delete | Row loaded through the filtered query, so another tenant's id returns **404**, not 403 (no existence leak). `TenantId` can't be changed. |
-| Unique checks | Scoped per tenant (`[Unique(PerTenant = false)]` for global uniqueness) |
-| Lookups / FK writes | A foreign key must point to a row visible to the current tenant, validated on save |
-| Permissions | Resolved per tenant: a user's roles can differ between tenants |
-| Cache | Metadata is global. Anything data-derived is keyed by tenant. |
+| List / get / unique check | Filtered to rows the caller may read (tenant's rows; plus shared rows on `SharedWithTenantRows`) |
+| Create | Tenant stamped from `ITenantContext`. **A tenant sent by the client is ignored**, even if the model marks it `[Field]`. The host without a tenant creates shared rows on `SharedWithTenantRows`, and can't create rows on tenant pages (403). |
+| Update / delete | Row loaded through the write scope, so another tenant's row (or a shared row, for tenants) returns **404**, not 403, which doesn't reveal it exists. The tenant of a row never changes. |
+| Unique checks | Among the rows the tenant can see (`[Unique(PerTenant = false)]` for global uniqueness) |
+| Lookups / FK writes | Phase 3: a foreign key must point to a row visible to the current tenant |
+| Permissions | Checked per request; tenant-specific roles are up to the permission provider |
 
 ### 9.4 Tests
-A dedicated **cross-tenant leak suite** runs every page operation (list, get, lookup, unique, create,
-update, delete, FK assignment) as tenant A against tenant B's data and asserts nothing is visible or
-changeable. It runs for every sample page in CI.
+The engine's **cross-tenant leak suite** (`TenancyTests`) acts as tenant A against tenant B's data for
+list, get, update, delete, create-with-forged-tenant, unique checks, tenant switching, host access,
+shared rows and shared pages. Deliberately disabling the tenant filter makes it fail (checked). The
+example repeats the key cases for its own pages.
 
 ---
 
 ## 10. Security
 
-- **Every action** requires the policy `crud:{permission}:{view|create|update|delete}`, enforced in the
-  controller base, not left to each page. (The earlier engine protected only 3 actions, leaving
-  save/delete/list open.)
-- Policies resolve through `ICrudPermissionProvider`. The default uses ASP.NET Core authorization
-  (roles/claims). Apps plug in role-page-action tables by implementing one interface.
+- **Every action** is checked against `crud:{permission}:{view|create|update|delete}`, in the controller
+  base, not left to each page. (The earlier engine protected only 3 actions, leaving save/delete/list open.)
+- **Default (phase 2): `ClaimsPermissionProvider`.** The user's `permission` claims must contain
+  `crud:{page}:{action}`, `crud:{page}:*` or `crud:*`. The host role is allowed everything. **Deny by
+  default:** anonymous callers get **401**, and signed-in callers without the permission get **403**.
+  `GET /pages` lists only the pages the caller may view.
+- Other storage (e.g. role-page-action tables like the earlier engine's) plugs in by implementing
+  `ICrudPermissionProvider`. Decided: an **optional package** will store roles and page permissions in
+  the database, with pages to manage them.
+- `AddHttpApi(o => o.AllowAllPermissions = true)` exists for local experiments only and logs a warning.
+- **App exceptions → HTTP:** `o.MapException<MyDomainException>(409)` turns an app or domain exception
+  into a problem response with its message, so the Domain never references engine exception types.
 - **Allow-list binding:** only `[Field]` properties are writable, and only `[Search]` properties are filterable or sortable.
 - Tenant isolation as in §9.3.
 - Antiforgery for cookie-authenticated posts. Bearer tokens for SPA/mobile clients.
@@ -724,7 +797,8 @@ move. Moving one from free to pro is never done: what was free stays free.
 |---|---|---|
 | **0. Skeleton** ✅ done | Engine solution, `Directory.Build.props` (`EngineName`), central packages, `build.ps1` (build → test → pack to local feed), CI, rename script. In the examples repo: the Clean Architecture example's four layers + architecture tests, referencing the packed packages. | CI green; the main example restores and builds from the local feed |
 | **1. Core + EF + API** ✅ done | Attributes, metadata, SQL query engine, projection, CRUD service, HTTP API, schema endpoint, ProblemDetails, OpenAPI | `Nationality`, `City` pages over HTTP, every query verified as SQL |
-| **2. Security + tenancy** | Permission policies, tenant resolution, named query filters, stamping, per-tenant unique, cross-tenant leak suite | Leak suite green for all sample pages |
+| **2. Security + tenancy** ✅ done | Claims permissions (deny by default, 401/403), host role, tenant resolution with switching, engine-enforced scoping (tenant, shared, shared + tenant rows), stamping, per-tenant unique, exception mapping, cross-tenant leak suite | Leak suite green (and fails when the filter is disabled) |
+| **2b. Events & behaviors** | `CrudPageEvents<TModel>` (replaces hooks), `ICrudEventHandler<T>`, custom + domain events, transaction phase per handler, `ICrudBehavior<TModel>`, Strict/Pragmatic architecture tests | The example's capital-city rule moves from a controller override to a `CityEvents` class; a cross-page audit handler logs every create |
 | **3. Relations & both DB paths** | `[Lookup]`, computed fields, master-detail, row actions, code-first and database-first samples | `Package` → `PackageProgram` in both samples |
 | **4. Localization + first renderer (pro)** | ar/en, RTL/Hijri hints, generic UI with own components | Sample pages usable in a browser with no per-page markup |
 | **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |
@@ -752,10 +826,18 @@ tests proving the other methods keep their default behavior.
 | 9 | Extensibility | **Override anything, one method at a time**: every extension class is non-sealed and every public/protected method is virtual. No controller or service by default; page-specific and app-wide subclasses are picked up automatically (§7.1). Enforced by an architecture test. |
 | 10 | DDD | **DDD-compatible, not DDD-imposing**: no DDD base classes in the engine; private setters are never written; aggregates customize writes by calling domain methods in a mapper or service override (§6.5). |
 
+| 11 | Extension modes | **Strict** (Application → Abstractions only; events + behaviors) **and Pragmatic** (+ Core inheritance); each team chooses (§7.0) |
+| 12 | Events vs hooks | Both kept as concepts, **one pipeline**: page rules are `CrudPageEvents<TModel>` (override what you need); cross-page and custom events use `ICrudEventHandler<T>` (§7.0) |
+| 13 | After-event timing | After commit by default; a handler can opt into the transaction. A failed after-commit handler: success + log (setting for 500) |
+| 14 | Mediator | The **pattern**, built in. **No MediatR or other third-party library.** |
+| 15 | Tenancy rules | Several tenants per user with switching; `SharedWithTenantRows` opt-in per page; host role; enforcement in the engine, not EF filters (§9) |
+| 16 | Permissions | Claims-based default, deny by default; optional database-backed package with management pages (§10) |
+| 17 | Text case | Follows the database unless `[Search(Case = ...)]` or `CaseInsensitiveText` says otherwise (§5) |
+
 ### Still open
-1. **Tenant model details:** can one user belong to several tenants (tenant switcher), or exactly one?
-2. **Shared-data overrides:** should tenants be able to add their own rows to shared lookup pages (e.g. an extra city), or are shared pages strictly global?
-3. **Pro boundaries:** confirm the table in §14 before phase 4.
+1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions
+   package free or pro? (Suggestion: permission *checks* stay free; the admin pages could be pro.)
+2. **Domain adapter** (optional domain object per page): postponed by decision; revisit after phase 3.
 
 ---
 

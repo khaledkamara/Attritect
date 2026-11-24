@@ -1,0 +1,96 @@
+using System.Security.Claims;
+using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core;
+using ArchitectureEngine.Core.Query;
+using Microsoft.AspNetCore.Http;
+
+namespace ArchitectureEngine.AspNetCore;
+
+/// <summary>
+/// Default permission check: the user's claims (<see cref="CrudHttpOptions.PermissionClaimType"/>) must grant
+/// <c>crud:{page}:{action}</c>, <c>crud:{page}:*</c> or <c>crud:*</c>. The host role is allowed everything.
+/// Anonymous users are denied. Override any step, or register your own <see cref="ICrudPermissionProvider"/>
+/// (e.g. permissions stored in the database).
+/// </summary>
+public class ClaimsPermissionProvider(IHttpContextAccessor accessor, CrudHttpOptions options) : ICrudPermissionProvider
+{
+    /// <inheritdoc />
+    public virtual ValueTask<bool> IsAllowedAsync(string permission, CrudAction action, CancellationToken cancellationToken)
+    {
+        var user = accessor.HttpContext?.User;
+        return ValueTask.FromResult(user is not null && IsAllowed(user, permission, action));
+    }
+
+    /// <summary>Checks one user against one permission.</summary>
+    protected virtual bool IsAllowed(ClaimsPrincipal user, string permission, CrudAction action)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (user.Identity?.IsAuthenticated != true)
+            return false;
+        if (options.HostRole is { } hostRole && user.IsInRole(hostRole))
+            return true;
+
+        var granted = user.FindAll(options.PermissionClaimType).Select(c => c.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return CandidateValues(permission, action).Any(granted.Contains);
+    }
+
+    /// <summary>The claim values that grant the action, most specific first.</summary>
+    protected virtual IEnumerable<string> CandidateValues(string permission, CrudAction action)
+    {
+        yield return $"crud:{permission}:{action.ToString().ToLowerInvariant()}";
+        yield return $"crud:{permission}:*";
+        yield return "crud:*";
+    }
+}
+
+/// <summary>
+/// Resolves the caller's tenant from the request: the user belongs to the tenants in their
+/// <see cref="CrudHttpOptions.TenantClaimType"/> claims; the active one is chosen by the
+/// <see cref="CrudHttpOptions.TenantHeader"/> header, or is the only membership. A requested tenant the
+/// user doesn't belong to is refused (403). Resolved once per request.
+/// </summary>
+public class HttpTenantContext(IHttpContextAccessor accessor, CrudHttpOptions httpOptions, CrudEngineOptions engineOptions, ValueParser parser)
+    : ITenantContext
+{
+    private (object? TenantId, bool IsHost)? _resolved;
+
+    /// <inheritdoc />
+    public virtual object? TenantId => (_resolved ??= Resolve()).TenantId;
+
+    /// <inheritdoc />
+    public virtual bool IsHost => (_resolved ??= Resolve()).IsHost;
+
+    /// <summary>Resolves tenant and host status from the current request.</summary>
+    protected virtual (object? TenantId, bool IsHost) Resolve()
+    {
+        var context = accessor.HttpContext;
+        var user = context?.User;
+        if (user?.Identity?.IsAuthenticated != true || engineOptions.TenantKeyType is not { } keyType)
+            return (null, false);
+
+        var isHost = httpOptions.HostRole is { } role && user.IsInRole(role);
+        var memberships = GetMemberships(user);
+        var requested = context!.Request.Headers[httpOptions.TenantHeader].ToString();
+
+        string? active;
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            if (!isHost && !memberships.Contains(requested, StringComparer.OrdinalIgnoreCase))
+                throw new CrudForbiddenException($"You don't belong to tenant '{requested}'.");
+            active = requested;
+        }
+        else
+        {
+            active = memberships.Count == 1 ? memberships[0] : null; // several memberships: must choose with the header
+        }
+
+        return (active is null ? null : parser.Parse(active, keyType, "tenant"), isHost);
+    }
+
+    /// <summary>The tenant ids the user belongs to.</summary>
+    protected virtual IReadOnlyList<string> GetMemberships(ClaimsPrincipal user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return user.FindAll(httpOptions.TenantClaimType).Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+}

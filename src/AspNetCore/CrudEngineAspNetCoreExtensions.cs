@@ -1,5 +1,7 @@
+using ArchitectureEngine.Abstractions;
 using ArchitectureEngine.AspNetCore;
 using ArchitectureEngine.Core;
+using ArchitectureEngine.Core.Security;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 
 // Registration extensions live in the DI namespace (standard .NET convention), so no extra using is needed.
@@ -18,6 +20,13 @@ public static class CrudEngineAspNetCoreExtensions
         var services = builder.Services;
         services.AddSingleton(options);
         services.AddScoped(typeof(CrudControllerContext<>));
+        services.AddHttpContextAccessor();
+
+        // Replace the engine's framework-free defaults with request-aware ones, but never an app's own registration.
+        ReplaceDefault<ITenantContext, NoTenantContext>(services, ServiceDescriptor.Scoped<ITenantContext, HttpTenantContext>());
+        if (!options.AllowAllPermissions)
+            ReplaceDefault<ICrudPermissionProvider, AllowAllPermissionProvider>(
+                services, ServiceDescriptor.Singleton<ICrudPermissionProvider, ClaimsPermissionProvider>());
         services.AddProblemDetails();
         services.AddControllers(mvc =>
             {
@@ -33,5 +42,15 @@ public static class CrudEngineAspNetCoreExtensions
             });
 
         return builder;
+    }
+
+    private static void ReplaceDefault<TService, TDefault>(IServiceCollection services, ServiceDescriptor replacement)
+    {
+        var existing = services.FirstOrDefault(d => d.ServiceType == typeof(TService));
+        if (existing is null || existing.ImplementationType == typeof(TDefault))
+        {
+            if (existing is not null) services.Remove(existing);
+            services.Add(replacement);
+        }
     }
 }

@@ -28,4 +28,7 @@ public sealed class CrudPageAttribute(string id) : Attribute
 
     /// <summary>Default sort, e.g. <c>"Name"</c> or <c>"Name desc"</c>. Defaults to the key.</summary>
     public string? DefaultSort { get; set; }
+
+    /// <summary>How the page relates to tenants. Default <see cref="TenantScope.Auto"/>.</summary>
+    public TenantScope Tenancy { get; set; } = TenantScope.Auto;
 }

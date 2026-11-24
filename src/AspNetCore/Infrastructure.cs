@@ -24,6 +24,40 @@ public class CrudHttpOptions
     public virtual Type? ControllerBase { get; private set; }
 
     /// <summary>
+    /// Claim type holding permissions. Values: <c>crud:{page}:{view|create|update|delete}</c>, with
+    /// wildcards <c>crud:{page}:*</c> and <c>crud:*</c>. Default <c>permission</c>.
+    /// </summary>
+    public virtual string PermissionClaimType { get; set; } = "permission";
+
+    /// <summary>
+    /// Development only: allow every action without checking claims (a warning is logged). Default false,
+    /// so the claims-based permission check is on unless you register your own <c>ICrudPermissionProvider</c>.
+    /// </summary>
+    public virtual bool AllowAllPermissions { get; set; }
+
+    /// <summary>Role of the host (super-admin): all permissions, and may work without a tenant across tenants. Null = no host role.</summary>
+    public virtual string? HostRole { get; set; }
+
+    /// <summary>Claim type listing the tenants a user belongs to (one claim per tenant). Default <c>tenant_id</c>.</summary>
+    public virtual string TenantClaimType { get; set; } = "tenant_id";
+
+    /// <summary>Request header selecting the active tenant when a user belongs to several. Default <c>X-Tenant</c>.</summary>
+    public virtual string TenantHeader { get; set; } = "X-Tenant";
+
+    /// <summary>App exception types mapped to HTTP status codes (e.g. domain rule violations → 409).</summary>
+    public virtual IDictionary<Type, int> ExceptionStatusCodes { get; } = new Dictionary<Type, int>();
+
+    /// <summary>
+    /// Maps an app exception (e.g. a domain exception) to an HTTP status, with its message as the problem
+    /// detail. The Domain never needs to reference engine exception types.
+    /// </summary>
+    public virtual CrudHttpOptions MapException<TException>(int statusCode) where TException : Exception
+    {
+        ExceptionStatusCodes[typeof(TException)] = statusCode;
+        return this;
+    }
+
+    /// <summary>
     /// Uses an app-wide controller base for every page that has no page-specific controller.
     /// Must be an open generic with one type parameter deriving from <see cref="CrudController{TModel}"/>.
     /// </summary>
@@ -122,8 +156,8 @@ public class CrudRouteConvention(PageRegistry registry, CrudHttpOptions options)
     }
 }
 
-/// <summary>Maps engine exceptions to RFC 9457 problem responses (400 / 404 / 409).</summary>
-public class CrudExceptionFilter : IExceptionFilter
+/// <summary>Maps engine exceptions (400 / 403 / 404 / 409) and mapped app exceptions to RFC 9457 problem responses.</summary>
+public class CrudExceptionFilter(CrudHttpOptions options) : IExceptionFilter
 {
     /// <inheritdoc />
     public virtual void OnException(ExceptionContext context)
@@ -132,9 +166,10 @@ public class CrudExceptionFilter : IExceptionFilter
         var result = context.Exception switch
         {
             CrudValidationException v => ToValidationResult(v),
+            CrudForbiddenException f => ToProblem(StatusCodes.Status403Forbidden, "Forbidden", f.Message),
             CrudNotFoundException n => ToProblem(StatusCodes.Status404NotFound, "Not found", n.Message),
             CrudConflictException c => ToProblem(StatusCodes.Status409Conflict, "Conflict", c.Message),
-            _ => null,
+            var other => FindMappedStatus(other) is { } status ? ToProblem(status, ReasonPhrase(status), other.Message) : null,
         };
 
         if (result is not null)
@@ -155,6 +190,20 @@ public class CrudExceptionFilter : IExceptionFilter
         };
         return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };
     }
+
+    /// <summary>The mapped status for an app exception (exact type, then base types), or null.</summary>
+    protected virtual int? FindMappedStatus(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        for (var t = exception.GetType(); t is not null && t != typeof(object); t = t.BaseType)
+            if (options.ExceptionStatusCodes.TryGetValue(t, out var status))
+                return status;
+        return null;
+    }
+
+    /// <summary>A short title for a status code.</summary>
+    protected virtual string ReasonPhrase(int status) =>
+        Microsoft.AspNetCore.WebUtilities.ReasonPhrases.GetReasonPhrase(status) is { Length: > 0 } phrase ? phrase : "Error";
 
     /// <summary>A problem response.</summary>
     protected virtual IActionResult ToProblem(int status, string title, string detail) =>

@@ -25,6 +25,29 @@ public class CrudEngineOptions
     /// </summary>
     public virtual bool CaseInsensitiveText { get; set; }
 
+    /// <summary>The tenant id type when multi-tenancy is on (<see cref="UseMultiTenancy{TKey}"/>), else null.</summary>
+    public virtual Type? TenantKeyType { get; private set; }
+
+    /// <summary>The entity property holding the tenant id. Default <c>TenantId</c>.</summary>
+    public virtual string TenantPropertyName { get; private set; } = "TenantId";
+
+    /// <summary>True when multi-tenancy is on.</summary>
+    public virtual bool IsMultiTenant => TenantKeyType is not null;
+
+    /// <summary>
+    /// Turns on multi-tenancy: pages whose entity has <paramref name="propertyName"/> become tenant-owned
+    /// (see <c>TenantScope</c>). The engine filters, stamps and checks the tenant on every operation.
+    /// </summary>
+    /// <typeparam name="TKey">Tenant id type, e.g. <c>int</c> or <c>Guid</c>.</typeparam>
+    /// <param name="propertyName">Entity property holding the tenant id.</param>
+    public virtual CrudEngineOptions UseMultiTenancy<TKey>(string propertyName = "TenantId") where TKey : notnull
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(propertyName);
+        TenantKeyType = typeof(TKey);
+        TenantPropertyName = propertyName;
+        return this;
+    }
+
     /// <summary>Open generic app-wide service base (e.g. <c>typeof(AppCrudService&lt;,&gt;)</c>), or null.</summary>
     public virtual Type? ServiceBase { get; private set; }
 

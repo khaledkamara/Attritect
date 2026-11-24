@@ -20,6 +20,16 @@ public interface ICrudHooks<in TModel> where TModel : class
     Task AfterDeleteAsync(object id, CancellationToken cancellationToken) => Task.CompletedTask;
 }
 
+/// <summary>The current caller's tenant. Resolved per request by the host integration.</summary>
+public interface ITenantContext
+{
+    /// <summary>The active tenant id (typed as configured in <c>UseMultiTenancy&lt;TKey&gt;</c>), or null if none.</summary>
+    object? TenantId { get; }
+
+    /// <summary>True for the host (super-admin) role, which may work without a tenant and see across tenants.</summary>
+    bool IsHost { get; }
+}
+
 /// <summary>Decides whether the current caller may perform an action on a page.</summary>
 public interface ICrudPermissionProvider
 {

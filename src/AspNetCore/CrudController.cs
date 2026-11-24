@@ -105,7 +105,7 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     {
         var allowed = await IsAllowedAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false)
                       || await IsAllowedAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false);
-        if (!allowed) return ToForbiddenResult();
+        if (!allowed) return ToDeniedResult();
 
         var unique = await Context.Service.IsUniqueAsync(field, value, string.IsNullOrEmpty(id) ? null : id, cancellationToken)
             .ConfigureAwait(false);
@@ -116,7 +116,15 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
 
     /// <summary>Returns null when allowed, otherwise the result to send.</summary>
     protected virtual async Task<IActionResult?> AuthorizeAsync(CrudAction action, CancellationToken cancellationToken) =>
-        await IsAllowedAsync(action, cancellationToken).ConfigureAwait(false) ? null : ToForbiddenResult();
+        await IsAllowedAsync(action, cancellationToken).ConfigureAwait(false) ? null : ToDeniedResult();
+
+    /// <summary>401 for anonymous callers (they should sign in), 403 for signed-in callers without the permission.</summary>
+    protected virtual IActionResult ToDeniedResult() =>
+        User.Identity?.IsAuthenticated == true ? ToForbiddenResult() : ToUnauthorizedResult();
+
+    /// <summary>The 401 response.</summary>
+    protected virtual IActionResult ToUnauthorizedResult() =>
+        Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized", detail: "Sign in to use this page.");
 
     /// <summary>Asks the permission provider.</summary>
     protected virtual ValueTask<bool> IsAllowedAsync(CrudAction action, CancellationToken cancellationToken) =>

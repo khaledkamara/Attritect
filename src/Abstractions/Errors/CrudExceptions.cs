@@ -36,6 +36,9 @@ public sealed class CrudNotFoundException(string page, object id)
     public object Id { get; } = id;
 }
 
+/// <summary>The caller may not do this (HTTP 403), e.g. a tenant writing global data or no active tenant.</summary>
+public sealed class CrudForbiddenException(string message) : CrudException(message);
+
 /// <summary>The operation conflicts with the current state, e.g. a referenced row or a concurrent edit (HTTP 409).</summary>
 public sealed class CrudConflictException : CrudException
 {

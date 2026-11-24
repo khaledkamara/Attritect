@@ -58,6 +58,57 @@ public class CrudQueryBuilder<TModel, TEntity>
         return ApplySort(query, pageQuery.Sort);
     }
 
+    /// <summary>
+    /// Restricts a query to the rows the caller may <paramref name="forWrite"/> (change) or read:
+    /// <list type="bullet">
+    /// <item>Tenant pages: rows of the active tenant. The host without an active tenant sees all.</item>
+    /// <item>Shared + tenant rows: reads see shared rows (tenant null) and own rows; writes only own rows
+    /// (the host without a tenant writes shared rows).</item>
+    /// <item>Shared and untenanted pages: no restriction (write rights are checked by the service).</item>
+    /// </list>
+    /// Throws <see cref="CrudForbiddenException"/> when a tenant page is used without an active tenant.
+    /// </summary>
+    public virtual IQueryable<TEntity> ApplyTenantScope(IQueryable<TEntity> query, ITenantContext tenant, bool forWrite)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(tenant);
+
+        switch (PageMetadata.Tenancy)
+        {
+            case PageTenancy.Tenant:
+                if (tenant.TenantId is null)
+                    return tenant.IsHost ? query : throw NoActiveTenant();
+                return query.Where(TenantEquals(tenant.TenantId));
+
+            case PageTenancy.SharedWithTenantRows:
+                if (tenant.TenantId is null)
+                    return !tenant.IsHost ? throw NoActiveTenant() : forWrite ? query.Where(TenantEquals(null)) : query;
+                return forWrite
+                    ? query.Where(TenantEquals(tenant.TenantId))
+                    : query.Where(OrElse(TenantEquals(tenant.TenantId), TenantEquals(null)));
+
+            default:
+                return query;
+        }
+    }
+
+    /// <summary>Predicate: the entity's tenant property equals <paramref name="tenantId"/> (null = shared row).</summary>
+    public virtual Expression<Func<TEntity, bool>> TenantEquals(object? tenantId)
+    {
+        var tenantProperty = PageMetadata.TenantProperty
+            ?? throw new InvalidOperationException($"Page '{PageMetadata.Id}' has no tenant property.");
+        var parameter = Expression.Parameter(typeof(TEntity), "e");
+        var member = Expression.Property(parameter, tenantProperty);
+        var body = tenantId is null
+            ? Expression.Equal(member, Expression.Constant(null, member.Type))
+            : Expression.Equal(member, Parameterize(tenantId, member.Type));
+        return Expression.Lambda<Func<TEntity, bool>>(body, parameter);
+    }
+
+    /// <summary>The error for a tenant page used without an active tenant.</summary>
+    protected virtual CrudForbiddenException NoActiveTenant() =>
+        new($"'{PageMetadata.Id}' needs an active tenant. Select a tenant and try again.");
+
     /// <summary>Applies <c>[Filter]</c> values: ORed within a property, ANDed across properties.</summary>
     public virtual IQueryable<TEntity> ApplyFixedFilters(IQueryable<TEntity> query)
     {

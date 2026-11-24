@@ -13,8 +13,10 @@ public sealed class PageMetadata
     public PageMetadata(
         string id, Type modelType, Type entityType, string title, string itemTitle, string? group,
         string permission, PropertyMetadata key, IReadOnlyList<PropertyMetadata> properties,
-        IReadOnlyList<SortSpec> defaultSort)
+        IReadOnlyList<SortSpec> defaultSort, PageTenancy tenancy = PageTenancy.None, PropertyInfo? tenantProperty = null)
     {
+        Tenancy = tenancy;
+        TenantProperty = tenantProperty;
         ArgumentNullException.ThrowIfNull(properties);
         Id = id;
         ModelType = modelType;
@@ -59,8 +61,27 @@ public sealed class PageMetadata
     /// <summary>Default sort when the request specifies none.</summary>
     public IReadOnlyList<SortSpec> DefaultSort { get; }
 
+    /// <summary>How the page is scoped to tenants (resolved at startup).</summary>
+    public PageTenancy Tenancy { get; }
+
+    /// <summary>The entity's tenant property, when the page has tenant rows.</summary>
+    public PropertyInfo? TenantProperty { get; }
+
     /// <summary>Finds a property by name (case-insensitive).</summary>
     public PropertyMetadata? Find(string name) => _byName.GetValueOrDefault(name);
+}
+
+/// <summary>Resolved tenancy of a page.</summary>
+public enum PageTenancy
+{
+    /// <summary>Not scoped to tenants.</summary>
+    None,
+    /// <summary>Every row belongs to one tenant.</summary>
+    Tenant,
+    /// <summary>Global data: everyone reads, only the host writes.</summary>
+    Shared,
+    /// <summary>Shared rows (tenant null) plus each tenant's own rows.</summary>
+    SharedWithTenantRows,
 }
 
 /// <summary>What the engine knows about one model property.</summary>
@@ -78,7 +99,9 @@ public sealed class PropertyMetadata
         Field = property.GetCustomAttribute<FieldAttribute>();
         Search = property.GetCustomAttribute<SearchAttribute>();
         Filters = property.GetCustomAttributes<FilterAttribute>().Select(f => f.Value).ToArray();
-        IsUnique = property.IsDefined(typeof(UniqueAttribute), true);
+        var unique = property.GetCustomAttribute<UniqueAttribute>();
+        IsUnique = unique is not null;
+        UniquePerTenant = unique?.PerTenant ?? true;
         IsComputed = property.IsDefined(typeof(ComputedAttribute), true);
 
         var stringLength = property.GetCustomAttribute<System.ComponentModel.DataAnnotations.StringLengthAttribute>();
@@ -133,6 +156,9 @@ public sealed class PropertyMetadata
 
     /// <summary>Must be unique.</summary>
     public bool IsUnique { get; }
+
+    /// <summary>On tenant pages, uniqueness is checked among the rows the current tenant can see.</summary>
+    public bool UniquePerTenant { get; }
 
     /// <summary>Computed by a mapper expression.</summary>
     public bool IsComputed { get; }
