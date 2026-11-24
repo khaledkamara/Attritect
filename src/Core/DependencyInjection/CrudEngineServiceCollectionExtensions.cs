@@ -49,6 +49,9 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddSingleton<ValueParser>();
         services.TryAddSingleton<PageSchemaBuilder>();
         services.TryAddSingleton<ICrudPermissionProvider, AllowAllPermissionProvider>();
+        services.TryAddSingleton<ICrudUser, ArchitectureEngine.Core.Security.NoCrudUser>();
+        services.TryAddSingleton(options.AuditFields);
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<ITenantContext, NoTenantContext>();
         services.TryAddSingleton<CrudQueryContext>();
         services.TryAddScoped(typeof(CrudServiceContext<,>));

@@ -107,6 +107,9 @@ public class TestDb : DbContext
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Gadget> Gadgets => Set<Gadget>();
     public DbSet<Memo> Memos => Set<Memo>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<Contract> Contracts => Set<Contract>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -116,6 +119,8 @@ public class TestDb : DbContext
         modelBuilder.Entity<Product>().HasOne(p => p.Category).WithMany(c => c.Products).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Brand>().HasIndex(b => b.Name).IsUnique().HasFilter("IsDeleted = 0");   // deleted rows free the name
         modelBuilder.Entity<Gadget>().HasOne(g => g.Brand).WithMany().OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Supplier>().HasIndex(s => s.Name).IsUnique();   // ApplyCrudConventions makes it ignore deleted rows
+        modelBuilder.ApplyCrudConventions(this);
     }
 }
 

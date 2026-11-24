@@ -26,6 +26,10 @@ public static class CrudEngineEntityFrameworkCoreExtensions
         builder.Services.RemoveAll<ICrudWriteStore>();
         builder.Services.AddScoped(typeof(ICrudWriteStore), type);
         builder.Services.TryAddScoped<ICrudReadStore>(sp => sp.GetRequiredService<ICrudWriteStore>());
+
+        // Audit fields and soft delete on every save of the context (engine writes and the app's own).
+        builder.Services.TryAddSingleton<CrudSaveChangesInterceptor>();
+        builder.Services.ConfigureDbContext<TContext>((sp, o) => AddInterceptorOnce(o, sp.GetRequiredService<CrudSaveChangesInterceptor>()));
         return builder;
     }
 
@@ -65,7 +69,12 @@ public static class CrudEngineEntityFrameworkCoreExtensions
             services.AddSingleton<ITenantConnectionResolver>(new ConfiguredTenantConnectionResolver(options));
         }
 
-        services.AddScoped(sp => new TenantDbContextFactory<TContext>(sp, configureProvider));
+        services.TryAddSingleton<CrudSaveChangesInterceptor>();
+        services.AddScoped(sp => new TenantDbContextFactory<TContext>(sp, (o, connection) =>
+        {
+            configureProvider(o, connection);
+            AddInterceptorOnce(o, sp.GetRequiredService<CrudSaveChangesInterceptor>());
+        }));
         services.RemoveAll<ICrudStoreProvider>();
         services.AddScoped<ICrudStoreProvider, TenantDatabaseStoreProvider<TContext>>();
         return builder;
@@ -88,5 +97,12 @@ public static class CrudEngineEntityFrameworkCoreExtensions
         builder.Services.TryAddScoped(type);
         builder.Services.AddScoped(typeof(ICrudReadStore), sp => sp.GetRequiredService(type));
         return builder;
+    }
+
+    /// <summary>Adds the interceptor unless the options already have it.</summary>
+    private static void AddInterceptorOnce(DbContextOptionsBuilder options, CrudSaveChangesInterceptor interceptor)
+    {
+        var existing = options.Options.FindExtension<Microsoft.EntityFrameworkCore.Infrastructure.CoreOptionsExtension>()?.Interceptors;
+        if (existing?.Contains(interceptor) != true) options.AddInterceptors(interceptor);
     }
 }

@@ -24,6 +24,7 @@ public static class CrudEngineAspNetCoreExtensions
 
         // Replace the engine's framework-free defaults with request-aware ones, but never an app's own registration.
         ReplaceDefault<ITenantContext, NoTenantContext>(services, ServiceDescriptor.Scoped<ITenantContext, HttpTenantContext>());
+        ReplaceDefault<ICrudUser, NoCrudUser>(services, ServiceDescriptor.Singleton<ICrudUser, HttpCrudUser>());
         if (!options.AllowAllPermissions)
             ReplaceDefault<ICrudPermissionProvider, AllowAllPermissionProvider>(
                 services, ServiceDescriptor.Singleton<ICrudPermissionProvider, ClaimsPermissionProvider>());

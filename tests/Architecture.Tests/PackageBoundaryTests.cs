@@ -20,7 +20,18 @@ public class PackageBoundaryTests
             $"Abstractions must reference only the .NET base library, but references: {string.Join(", ", offenders)}");
     }
 
+    [Fact]
+    public void Contracts_depends_only_on_the_base_library_and_has_no_logic()
+    {
+        var offenders = EnginePackages.ReferencedAssemblyNames("Contracts").Where(name => !IsBaseLibrary(name)).ToArray();
+        Assert.True(offenders.Length == 0, $"Contracts must reference only the .NET base library, but references: {string.Join(", ", offenders)}");
+
+        var notInterfaces = EnginePackages.Load("Contracts").GetExportedTypes().Where(t => !t.IsInterface).Select(t => t.FullName).ToArray();
+        Assert.True(notInterfaces.Length == 0, $"Contracts holds interfaces only, but has: {string.Join(", ", notInterfaces)}");
+    }
+
     [Theory]
+    [InlineData("Contracts")]
     [InlineData("Abstractions")]
     [InlineData("Core")]
     public void Package_does_not_depend_on_EF_Core_or_ASP_NET_Core(string role)
@@ -50,6 +61,7 @@ public class PackageBoundaryTests
     }
 
     [Theory]
+    [InlineData("Contracts")]
     [InlineData("Abstractions")]
     [InlineData("Core")]
     [InlineData("EntityFrameworkCore")]

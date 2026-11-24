@@ -1,4 +1,5 @@
 using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Query;
 using ArchitectureEngine.Core.Store;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,11 +22,30 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
     /// <inheritdoc />
     public virtual IQueryable<TEntity> QueryForUpdate<TEntity>() where TEntity : class => DbContext.Set<TEntity>();
 
+    /// <summary>
+    /// Like <see cref="Query{TEntity}()"/>; for deleted rows the named <c>"SoftDelete"</c> filter is switched off
+    /// (the engine applies the row state itself). Other query filters stay on.
+    /// </summary>
+    public virtual IQueryable<TEntity> Query<TEntity>(RowState rows) where TEntity : class =>
+        rows == RowState.Active ? Query<TEntity>() : Query<TEntity>().IgnoreQueryFilters([CrudConventions.SoftDeleteFilter]);
+
+    /// <summary>Like <see cref="QueryForUpdate{TEntity}()"/>, able to load soft-deleted rows (restore, purge).</summary>
+    public virtual IQueryable<TEntity> QueryForUpdate<TEntity>(RowState rows) where TEntity : class =>
+        rows == RowState.Active ? QueryForUpdate<TEntity>() : QueryForUpdate<TEntity>().IgnoreQueryFilters([CrudConventions.SoftDeleteFilter]);
+
     /// <inheritdoc />
     public virtual void Add<TEntity>(TEntity entity) where TEntity : class => DbContext.Set<TEntity>().Add(entity);
 
     /// <inheritdoc />
     public virtual void Remove<TEntity>(TEntity entity) where TEntity : class => DbContext.Set<TEntity>().Remove(entity);
+
+    /// <summary>Removes the row for real: marks it so the save interceptor doesn't turn it into a soft delete.</summary>
+    public virtual void RemovePermanently<TEntity>(TEntity entity) where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        CrudHardDelete.Mark(entity);
+        Remove(entity);
+    }
 
     /// <inheritdoc />
     public virtual async Task SaveChangesAsync(CancellationToken cancellationToken)

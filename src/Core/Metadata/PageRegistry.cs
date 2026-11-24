@@ -95,6 +95,9 @@ public class PageRegistry
     /// <summary>All pages.</summary>
     public virtual IReadOnlyList<PageMetadata> Pages => PageList;
 
+    /// <summary>Startup warnings of all pages (hosts log them, e.g. <c>MapCrudEngine</c>).</summary>
+    public virtual IReadOnlyList<string> Warnings => PageList.SelectMany(p => p.Warnings).Distinct().ToList();
+
     /// <summary>Finds a page by id.</summary>
     public virtual PageMetadata? FindById(string id) => _byId.GetValueOrDefault(id);
 

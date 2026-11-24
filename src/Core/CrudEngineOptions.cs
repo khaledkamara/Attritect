@@ -71,6 +71,45 @@ public class CrudEngineOptions
     /// <summary>Optional entity property stamped when a row is soft-deleted (<c>DateTime?</c> or <c>DateTimeOffset?</c>). Default <c>DeletedAt</c>.</summary>
     public virtual string DeletedAtPropertyName { get; set; } = "DeletedAt";
 
+    private readonly Dictionary<Type, Dictionary<Metadata.AuditField, string>> _auditFieldMaps = [];
+    private readonly Dictionary<Metadata.AuditField, string> _auditFieldNames = [];
+    private Metadata.AuditFieldResolver? _auditFields;
+
+    /// <summary>
+    /// Maps the app's own interface to the engine-managed fields, so a Domain layer can stay free of engine references:
+    /// <c>o.MapAuditFields&lt;IMyAudited&gt;(m =&gt; m.IsDeleted(x =&gt; x.Removed).CreatedBy(x =&gt; x.Author))</c>.
+    /// </summary>
+    public virtual CrudEngineOptions MapAuditFields<TInterface>(Action<Metadata.AuditFieldMap<TInterface>> map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        var fields = new Metadata.AuditFieldMap<TInterface>();
+        map(fields);
+        _auditFieldMaps[typeof(TInterface)] = fields.Names;
+        return this;
+    }
+
+    /// <summary>Interfaces mapped with <see cref="MapAuditFields{TInterface}"/>.</summary>
+    public virtual IReadOnlyDictionary<Type, Dictionary<Metadata.AuditField, string>> AuditFieldMaps => _auditFieldMaps;
+
+    /// <summary>Changes the property name the engine looks for (case-insensitive) when an entity uses no interface.</summary>
+    public virtual CrudEngineOptions AuditFieldNameFor(Metadata.AuditField field, string propertyName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(propertyName);
+        _auditFieldNames[field] = propertyName;
+        return this;
+    }
+
+    /// <summary>The property name looked for by convention (e.g. <c>IsDeleted</c>, <c>CreatedBy</c>).</summary>
+    public virtual string AuditFieldName(Metadata.AuditField field) => _auditFieldNames.TryGetValue(field, out var name) ? name : field switch
+    {
+        Metadata.AuditField.IsDeleted => SoftDeletePropertyName,
+        Metadata.AuditField.DeletedAt => DeletedAtPropertyName,
+        _ => field.ToString(),
+    };
+
+    /// <summary>Finds entities' engine-managed fields (soft delete, created/modified/deleted at and by).</summary>
+    public virtual Metadata.AuditFieldResolver AuditFields => _auditFields ??= new Metadata.AuditFieldResolver(this);
+
     /// <summary>True when multi-tenancy is on.</summary>
     public virtual bool IsMultiTenant => TenantKeyType is not null;
 

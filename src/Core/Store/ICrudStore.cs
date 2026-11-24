@@ -12,6 +12,12 @@ public interface ICrudReadStore
     /// <summary>A no-tracking query over an entity set (or view).</summary>
     IQueryable<TEntity> Query<TEntity>() where TEntity : class;
 
+    /// <summary>
+    /// A no-tracking query that may also need soft-deleted rows (<paramref name="rows"/> other than Active): stores
+    /// with their own soft-delete filter (EF's named filter) switch it off; the engine applies the row state itself.
+    /// </summary>
+    IQueryable<TEntity> Query<TEntity>(Query.RowState rows) where TEntity : class => Query<TEntity>();
+
     /// <summary>Executes a count.</summary>
     Task<int> CountAsync<T>(IQueryable<T> query, CancellationToken cancellationToken);
 
@@ -26,7 +32,7 @@ public interface ICrudReadStore
 }
 
 /// <summary>
-/// The write side: tracked loads, changes, saves and transactions. Its <see cref="ICrudReadStore.Query{TEntity}"/>
+/// The write side: tracked loads, changes, saves and transactions. Its <see cref="ICrudReadStore.Query{TEntity}()"/>
 /// reads the current state, which the engine uses where reads must be consistent (reloading a row it just
 /// saved, unique checks, foreign-key checks).
 /// </summary>
@@ -35,11 +41,17 @@ public interface ICrudWriteStore : ICrudReadStore
     /// <summary>A tracking query, for loading entities that will be changed.</summary>
     IQueryable<TEntity> QueryForUpdate<TEntity>() where TEntity : class;
 
+    /// <summary>A tracking query that may also need soft-deleted rows (restore, purge).</summary>
+    IQueryable<TEntity> QueryForUpdate<TEntity>(Query.RowState rows) where TEntity : class => QueryForUpdate<TEntity>();
+
     /// <summary>Marks a new entity for insertion.</summary>
     void Add<TEntity>(TEntity entity) where TEntity : class;
 
     /// <summary>Marks an entity for deletion.</summary>
     void Remove<TEntity>(TEntity entity) where TEntity : class;
+
+    /// <summary>Marks an entity for a real (hard) delete, even if the store would otherwise soft-delete it (purge).</summary>
+    void RemovePermanently<TEntity>(TEntity entity) where TEntity : class => Remove(entity);
 
     /// <summary>Saves pending changes. Translates database conflicts to <c>CrudConflictException</c>.</summary>
     Task SaveChangesAsync(CancellationToken cancellationToken);

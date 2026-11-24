@@ -84,7 +84,7 @@ public class PageReader<TModel, TSource>(PageReaderContext<TModel, TSource> cont
 
     /// <inheritdoc />
     public virtual IQueryable<TModel> List(PageQuery query, RowState rows) =>
-        Context.Query.Apply(Source(consistent: false), query, rows).Select(Context.Mapper.Projection);
+        Context.Query.Apply(Source(consistent: false, rows), query, rows).Select(Context.Mapper.Projection);
 
     /// <inheritdoc />
     public virtual Task<TModel?> LoadAsync(object key, bool consistent, CancellationToken cancellationToken) =>
@@ -93,7 +93,7 @@ public class PageReader<TModel, TSource>(PageReaderContext<TModel, TSource> cont
     /// <inheritdoc />
     public virtual Task<TModel?> LoadAsync(object key, bool consistent, RowState rows, CancellationToken cancellationToken)
     {
-        var query = Context.Query.ApplyFixedFilters(Source(consistent), rows).Where(Context.Query.KeyEquals(key)).Select(Context.Mapper.Projection);
+        var query = Context.Query.ApplyFixedFilters(Source(consistent, rows), rows).Where(Context.Query.KeyEquals(key)).Select(Context.Mapper.Projection);
         return StoreFor(consistent).FirstOrDefaultAsync(query, cancellationToken);
     }
 
@@ -121,8 +121,11 @@ public class PageReader<TModel, TSource>(PageReaderContext<TModel, TSource> cont
         await Store.ToListAsync(query, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Rows the caller may read, from the read side or (consistent) the write side.</summary>
-    protected virtual IQueryable<TSource> Source(bool consistent) =>
-        Context.Query.ApplyTenantScope(StoreFor(consistent).Query<TSource>(), Context.Tenant, forWrite: false);
+    protected virtual IQueryable<TSource> Source(bool consistent) => Source(consistent, RowState.Active);
+
+    /// <summary>The tenant-scoped source, able to include soft-deleted rows when <paramref name="rows"/> asks for them.</summary>
+    protected virtual IQueryable<TSource> Source(bool consistent, RowState rows) =>
+        Context.Query.ApplyTenantScope(StoreFor(consistent).Query<TSource>(rows), Context.Tenant, forWrite: false);
 
     /// <summary>The read store, or the write store for consistent reads.</summary>
     protected virtual ICrudReadStore StoreFor(bool consistent) =>

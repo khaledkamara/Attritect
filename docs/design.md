@@ -414,8 +414,30 @@ a soft page's `ReadEntity` doesn't carry the flag.
   **UI:** "Deleted items" on soft pages lists the rows with Restore and Delete permanently.
 - `ICrudBehavior<TModel>` wraps `ListDeletedAsync`, `RestoreAsync`, `PurgeAsync` and `CreateWithKeyAsync` too
   (default interface methods: existing behaviors are unaffected).
-- Known gap: computed values and views (e.g. a count of children) still count soft-deleted children unless
-  they filter the flag themselves.
+- Computed values over navigations hide soft-deleted children once the model calls `ApplyCrudConventions` (§6.8);
+  SQL views must still filter the flag themselves.
+
+### 6.8 Audit fields and the Contracts package
+
+`ArchitectureEngine.Contracts` (a fifth free package: interfaces only, no logic, no dependencies, so a Domain
+layer can reference it): `ISoftDelete`, `ICreationAudited`, `IModificationAudited`, `IDeletionAudited`,
+`IFullAudited`, each with a `string?` user and a generic one (`IFullAudited<Guid?>`) for a foreign key to users.
+
+- **How fields are found** (`AuditFieldResolver`): Contracts interfaces, then the app's own interfaces
+  (`o.MapAuditFields<IMyAudited>(m => m.IsDeleted(x => x.Removed)...)`, so a Domain can stay at zero references),
+  then property names, case-insensitive (`AuditFieldNameFor` renames them). A bool that looks like a misspelled flag
+  (`IsDelete`) is a startup warning (logged by `MapCrudEngine`), never silently a hard delete.
+- **Who:** `ICrudUser` (free); the ASP.NET Core package reads the signed-in user's `NameIdentifier`/`sub`/name. The
+  id is converted to the column type; an id that doesn't fit (e.g. "alice" for `int?`) stays null.
+- **Filling:** an EF Core `SaveChanges` interceptor (registered by `UseEntityFrameworkCore`, also for tenant
+  databases) stamps created at/by on insert, modified at/by on update (created values can't be changed), and turns
+  deletes of soft-delete entities into flag + deleted at/by, for engine writes **and the app's own saves**. Real
+  deletes: purge, pages with `Delete = Hard`, and `db.HardRemove(entity)`.
+- **Hiding:** `modelBuilder.ApplyCrudConventions(this)` (call last) adds the EF Core 10 named query filter
+  `"SoftDelete"`, so the app's own queries, navigations and counts hide deleted rows; switch it off with
+  `IgnoreQueryFilters(["SoftDelete"])`. It also makes unique indexes ignore deleted rows (no more manual
+  `HasFilter`) and sizes the "by" columns. The engine's store switches the filter off only when it needs deleted rows.
+- Known gap: SQLite returns audit times without a UTC marker, so the UI shows them as stored (UTC).
 
 ---
 
@@ -1147,6 +1169,7 @@ tests proving the other methods keep their default behavior.
 | 24 | Import/export | Own .xlsx and CSV code (no library); import is check-first and creates only when the whole file is valid; PDF through the browser's print (Arabic-safe), server PDF deferred (§14.4) |
 | 25 | Delete mode | `[CrudPage(Delete = ...)]`, **default Auto**: soft when the entity has `IsDeleted`, hard otherwise; deleted rows hidden by the engine, free their unique values (restore refuses a duplicate), can't be deleted while referenced; restore permission, purge only for the host or an explicit `crud:{page}:purge` (§6.7) |
 | 26 | Restore key | Restoring a hard-deleted row reuses its old key when the database allows it, else a new key; soft-delete pages always keep the key (§6.7, §14.3) |
+| 27 | Audit fields | Fifth free package `Contracts` (interfaces only) plus "bring your own interface" mapping and case-insensitive names with typo warnings; `string?` or generic user key; filled by an EF save interceptor (all saves); EF named filter `"SoftDelete"`; UTC `DateTime` (§6.8) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

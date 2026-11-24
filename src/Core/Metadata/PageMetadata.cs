@@ -83,6 +83,12 @@ public sealed class PageMetadata
     /// <summary>The entity property stamped with the deletion time on soft delete, if any.</summary>
     public PropertyInfo? DeletedAtProperty { get; init; }
 
+    /// <summary>The entity property stamped with the deleting user on soft delete, if any.</summary>
+    public PropertyInfo? DeletedByProperty { get; init; }
+
+    /// <summary>Startup warnings about this page (e.g. a misspelled soft-delete flag).</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     /// <summary>True when deleting marks rows deleted instead of removing them.</summary>
     public bool IsSoftDelete => SoftDeleteProperty is not null;
 

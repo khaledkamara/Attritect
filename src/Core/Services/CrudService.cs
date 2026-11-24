@@ -389,7 +389,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var key = Context.Query.ParseKey(id);
         if (PageMetadata.Key.EntityPath is not [var keyProperty] || !keyProperty.CanWrite)
             throw new CrudConflictException(Context.Text.Format("'{0}' can't create rows with a chosen key.", PageMetadata.Id));
-        if (await Context.Writes.AnyAsync(Context.Query.ApplyRowState(Context.Writes.Query<TEntity>(), RowState.Any).Where(Context.Query.KeyEquals(key)), cancellationToken).ConfigureAwait(false))
+        if (await Context.Writes.AnyAsync(Context.Writes.Query<TEntity>(RowState.Any).Where(Context.Query.KeyEquals(key)), cancellationToken).ConfigureAwait(false))
             throw new CrudConflictException(Context.Text.Format("Key '{0}' is already used.", key));
 
         await ValidateCoreAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
@@ -538,7 +538,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await CommitAsync(
             async ct =>
             {
-                Context.Writes.Remove(entity);
+                Context.Writes.RemovePermanently(entity);
                 await Context.Writes.SaveChangesAsync(ct).ConfigureAwait(false);
                 return true;
             },
@@ -658,7 +658,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>Loads a tracked entity among active or soft-deleted rows the caller may change.</summary>
     protected virtual Task<TEntity?> FindForUpdateAsync(object key, RowState rows, CancellationToken cancellationToken)
     {
-        var scoped = Context.Query.ApplyTenantScope(Context.Writes.QueryForUpdate<TEntity>(), Context.Tenant, forWrite: true);
+        var scoped = Context.Query.ApplyTenantScope(Context.Writes.QueryForUpdate<TEntity>(rows), Context.Tenant, forWrite: true);
         var query = Context.Query.ApplyFixedFilters(scoped, rows).Where(Context.Query.KeyEquals(key));
         return Context.Writes.FirstOrDefaultAsync(query, cancellationToken);
     }
@@ -724,6 +724,10 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         ArgumentNullException.ThrowIfNull(entity);
         PageMetadata.SoftDeleteProperty!.SetValue(entity, deleted);
+        if (PageMetadata.DeletedByProperty is { } by)
+            by.SetValue(entity, deleted
+                ? Context.Services.GetRequiredService<AuditFieldResolver>().ConvertUser(Context.Services.GetService<ICrudUser>()?.Id, by.PropertyType)
+                : null);
         if (PageMetadata.DeletedAtProperty is not { } at) return;
         var now = (Context.Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
         object? value = !deleted ? null : at.PropertyType == typeof(DateTimeOffset?) ? (object)now : now.UtcDateTime;
@@ -837,7 +841,9 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, RowState rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(property);
-        var source = property.UniquePerTenant ? ConsistentQuery() : Context.Writes.Query<TEntity>();
+        var source = property.UniquePerTenant
+            ? Context.Query.ApplyTenantScope(Context.Writes.Query<TEntity>(rows), Context.Tenant, forWrite: false)
+            : Context.Writes.Query<TEntity>(rows);
         var query = Context.Query.ApplyFixedFilters(source, rows).Where(Context.Query.PropertyEquals(property, value));
         if (excludeKey is not null)
             query = query.Where(Context.Query.KeyNotEquals(excludeKey));

@@ -11,7 +11,7 @@ internal static class EnginePackages
             .Single(a => a.Key == "EngineName")
             .Value!;
 
-    public static readonly string[] Roles = ["Abstractions", "Core", "EntityFrameworkCore", "AspNetCore"];
+    public static readonly string[] Roles = ["Contracts", "Abstractions", "Core", "EntityFrameworkCore", "AspNetCore"];
 
     public static Assembly Load(string role) => Assembly.Load($"{EngineName}.{role}");
 

@@ -98,3 +98,16 @@ public class HttpTenantContext(IHttpContextAccessor accessor, CrudHttpOptions ht
         return user.FindAll(httpOptions.TenantClaimType).Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 }
+
+/// <summary>
+/// The signed-in user for audit fields: id from <c>NameIdentifier</c>, else <c>sub</c>, else the identity name.
+/// Singleton (reads the request through <see cref="IHttpContextAccessor"/>). Every member is virtual.
+/// </summary>
+public class HttpCrudUser(IHttpContextAccessor accessor) : ICrudUser
+{
+    /// <inheritdoc />
+    public virtual string? Id => accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user
+        ? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value ?? user.Identity?.Name
+        : null;
+}
+

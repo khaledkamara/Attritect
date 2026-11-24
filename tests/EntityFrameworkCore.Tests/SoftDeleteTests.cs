@@ -35,7 +35,7 @@ public sealed class SoftDeleteTests : IAsyncDisposable
         await Create("Bolt");
         await Delete(acme.Id);
 
-        var stored = await Db(db => db.Set<Brand>().SingleAsync(b => b.Id == acme.Id, Ct));
+        var stored = await Db(db => db.Set<Brand>().IgnoreQueryFilters().SingleAsync(b => b.Id == acme.Id, Ct));
         Assert.True(stored.IsDeleted);                                                     // still in the table
         Assert.True(stored.DeletedAt > DateTime.UtcNow.AddMinutes(-1));
 
@@ -85,7 +85,7 @@ public sealed class SoftDeleteTests : IAsyncDisposable
         await Delete(acme.Id);
         await Brands(async s => { await s.PurgeAsync(acme.Id, Ct); return true; });
 
-        Assert.False(await Db(db => db.Set<Brand>().AnyAsync(b => b.Id == acme.Id, Ct)));
+        Assert.False(await Db(db => db.Set<Brand>().IgnoreQueryFilters().AnyAsync(b => b.Id == acme.Id, Ct)));
         Assert.Contains("purged Acme", _fx.Services.GetRequiredService<EventLog>().Snapshot());
     }
 

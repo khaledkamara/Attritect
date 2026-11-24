@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Interfaces an app's entities can implement: soft delete and audit fields (who/when created, changed,
+    deleted). RULE: references nothing but the BCL and contains no logic, so a Domain layer can take it
+    without depending on the engine. Enforced by tests/Architecture.Tests.
+  -->
+  <PropertyGroup>
+    <Description>Entity contracts for $(EngineName): soft delete and audit fields. No dependencies, no logic.</Description>
+  </PropertyGroup>
+
+</Project>

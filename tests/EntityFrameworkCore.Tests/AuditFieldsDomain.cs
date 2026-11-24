@@ -1,0 +1,56 @@
+using System.ComponentModel.DataAnnotations;
+using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Contracts;
+
+namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+
+/// <summary>The signed-in user for tests (singleton, changeable).</summary>
+public sealed class TestUser : ICrudUser
+{
+    public string? Id { get; set; } = "u1";
+}
+
+/// <summary>Full audit through the Contracts interface (user as text).</summary>
+public class Supplier : IFullAudited
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public List<Shipment> Shipments { get; set; } = [];
+    public bool IsDeleted { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedBy { get; set; }
+    public DateTime? ModifiedAt { get; set; }
+    public string? ModifiedBy { get; set; }
+    public DateTime? DeletedAt { get; set; }
+    public string? DeletedBy { get; set; }
+}
+
+[CrudPage("suppliers", Entity = typeof(Supplier))]
+public class SupplierModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Name { get; set; } = "";
+
+    [Grid]
+    public string? CreatedBy { get; set; }
+}
+
+/// <summary>Soft-deleted children with no page: the interceptor and the EF filter still apply.</summary>
+public class Shipment : ISoftDelete
+{
+    public int Id { get; set; }
+    public int SupplierId { get; set; }
+    public string Code { get; set; } = "";
+    public bool IsDeleted { get; set; }
+}
+
+/// <summary>Creation audit with a numeric user key (a foreign key to users).</summary>
+public class Contract : ICreationAudited<int?>
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+    public int? CreatedBy { get; set; }
+}

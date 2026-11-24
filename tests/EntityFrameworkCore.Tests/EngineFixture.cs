@@ -12,6 +12,9 @@ public sealed class EngineFixture : IAsyncDisposable
 
     public ServiceProvider Services { get; }
 
+    /// <summary>The signed-in user (change Id between calls).</summary>
+    public TestUser User { get; } = new();
+
     public EngineFixture(Action<CrudEngineOptions>? configure = null, Action<IServiceCollection, CrudEngineBuilder>? extra = null)
     {
         _connection.Open();
@@ -19,6 +22,7 @@ public sealed class EngineFixture : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddEventLog();
+        services.AddSingleton<ArchitectureEngine.Abstractions.ICrudUser>(User);
         services.AddDbContext<TestDb>(o => o.UseSqlite(_connection));
         services.AddCrudEngine(o =>
                 {
