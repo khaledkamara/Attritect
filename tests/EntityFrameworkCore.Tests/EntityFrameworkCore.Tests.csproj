@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\EntityFrameworkCore\EntityFrameworkCore.csproj" />
+    <!-- The source generator and analyzers, as an app gets them from the Abstractions package. -->
+    <ProjectReference Include="..\..\src\Analyzers\Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>

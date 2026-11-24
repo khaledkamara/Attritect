@@ -465,7 +465,19 @@ instead of the app failing at startup. Same rules and wording as `PageMetadataPr
 
 Attributes are recognized by name in a namespace ending in `.Abstractions` (`ISoftDelete` in `.Contracts`), so
 a product rename keeps working. The analyzer targets netstandard2.0 with Roslyn 4.8 so it loads in older IDEs.
-Not yet: code fixes (e.g. "implement ISoftDelete"), and the source generator (§15).
+Not yet: code fixes (e.g. "implement ISoftDelete").
+
+**Source generator (phase 5e).** The same assembly holds an incremental generator, so every project using the
+attributes gets it:
+
+- **Page catalog:** `[assembly: CrudPageCatalog(typeof(...), ...)]` lists the types the engine registers (page
+  models, service/mapper/query/reader subclasses, event handlers, behaviors). `AddPagesFrom(assembly)` reads it
+  instead of scanning every type (`UseGeneratedCatalog`, default true), and trimming keeps the listed types. A test
+  starts the engine both ways and requires identical service registrations.
+- **Typed names:** `CrudPages.Course.Id`, `.Permission`, `.Fields.DurationWeeks` (`"durationWeeks"`, the same
+  camelCase as the API) and `.Claims.View` (`"crud:courses:view"`), generated in each page model's namespace.
+- Not generated (yet): the page metadata and the mapping/query code still use reflection and expression trees at
+  startup, so the engine isn't fully trimming/AOT-safe; EF Core itself isn't AOT-ready either.
 
 ---
 
@@ -1158,7 +1170,8 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **5b. Audit & history (pro)** ✅ done | `Pro.Audit` + `Pro.Audit.AspNetCore`: in-transaction audit in the row's own database, history and deleted-items API with tenant isolation, restore through the page service; Blazor History / Deleted items | Unit tests (rollback, isolation, restore, permissions) and HTTP tests in the example; restore verified in the browser in English and Arabic |
 | **5c. Import & export (pro)** ✅ done | `Pro.ImportExport` + `.AspNetCore`: own xlsx/CSV reader-writer, grid export, check-first import with lookups by text and a per-row report; free `ICrudService.ValidateAsync`; Blazor Export / Print / Import | Unit tests (formats, import rules, tenancy, permissions) and HTTP tests in the example; export, check, import (Arabic headers and digits) and print verified in the browser |
 | **5d. Analyzers** ✅ done | Startup rules as compile-time errors/warnings (CRUD001–CRUD013), shipped inside the Abstractions package | Each rule tested on an in-memory compilation; a broken example page fails the build with the same message the startup would give |
-| **5. Productize** (rest) | Source generator, docs site, NuGet packaging | Used in one new real project |
+| **5e. Source generator** ✅ done (first part) | Page catalog (no type scanning at startup) and typed names (`CrudPages.X.Id/Fields/Claims`) | Engine registrations identical with and without the catalog; a generator that drops a type fails the tests; the example uses `CrudPages.Course.Id` |
+| **5. Productize** (rest) | Generated metadata/mapping (optional), analyzer code fixes, docs site, NuGet packaging | Used in one new real project |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
 create, update, delete and the unique check, and no query is evaluated in memory. **The override

@@ -9,6 +9,12 @@ public class CrudEngineOptions
 {
     private readonly List<Assembly> _assemblies = [];
 
+    /// <summary>
+    /// Read the source generator's <c>[assembly: CrudPageCatalog(...)]</c> list instead of scanning every type of an
+    /// assembly. Default true; set false to force scanning (e.g. while checking the generator).
+    /// </summary>
+    public virtual bool UseGeneratedCatalog { get; set; } = true;
+
     /// <summary>Assemblies scanned for <c>[CrudPage]</c> models and for service, mapper and query-builder subclasses.</summary>
     public virtual IReadOnlyList<Assembly> Assemblies => _assemblies;
 

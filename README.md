@@ -73,7 +73,10 @@ named filter hides soft-deleted rows in your own queries too.
 **Phase 5d done**: the startup rules are also compile-time checks (CRUD001–CRUD013) that ship inside the
 Abstractions package: mistakes like a text search on a number or a misspelled sort field fail the build.
 
-239 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
+**Phase 5e done (first part)**: a source generator writes a page catalog (startup reads it instead of scanning
+types) and typed names such as `CrudPages.Course.Fields.DurationWeeks` and `CrudPages.Course.Claims.View`.
+
+249 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>

@@ -33,7 +33,7 @@ public static class CrudEngineServiceCollectionExtensions
             throw new InvalidOperationException("AddCrudEngine: call o.AddPagesFrom(assembly) at least once.");
 
         // Top-level types (public or internal) and public nested types. Non-public nested types are ignored.
-        var types = options.Assemblies.SelectMany(LoadableTypes)
+        var types = options.Assemblies.SelectMany(a => CandidateTypes(a, options))
             .Where(t => !t.IsNested || t.IsNestedPublic)
             .Distinct()
             .ToArray();
@@ -177,6 +177,12 @@ public static class CrudEngineServiceCollectionExtensions
                 $"{string.Join(", ", matches.Select(t => t.FullName))}. Keep one."),
         };
     }
+
+    /// <summary>The generated catalog of the assembly when there is one (and it's allowed), else every type.</summary>
+    private static IEnumerable<Type> CandidateTypes(Assembly assembly, CrudEngineOptions options) =>
+        options.UseGeneratedCatalog && assembly.GetCustomAttribute<CrudPageCatalogAttribute>() is { } catalog
+            ? catalog.Types
+            : LoadableTypes(assembly);
 
     private static IEnumerable<Type> LoadableTypes(Assembly assembly)
     {
