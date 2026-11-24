@@ -95,6 +95,56 @@ public sealed class UniqueAttribute : Attribute
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class ComputedAttribute : Attribute;
 
+/// <summary>
+/// A foreign key chosen from another page (a dropdown / autocomplete fed by that page's lookup endpoint).
+/// On save, the value must be a row the current caller can see on that page (tenant-safe).
+/// Also makes the property filterable with equality.
+/// </summary>
+/// <param name="pageModel">The page model of the referenced page, e.g. <c>typeof(CityModel)</c>.</param>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class LookupAttribute(Type pageModel) : Attribute
+{
+    /// <summary>The referenced page model.</summary>
+    public Type PageModel { get; } = pageModel;
+}
+
+/// <summary>
+/// Makes this page a child (detail) of another page through this foreign key: lists need the parent
+/// (<c>f.{name}=parentId</c>), the parent must be a row the caller can see, and it can't change on update.
+/// The parent page's schema lists this page as a child, with a row action to open it.
+/// </summary>
+/// <param name="parentPageModel">The parent page model, e.g. <c>typeof(PackageModel)</c>.</param>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class ParentAttribute(Type parentPageModel) : Attribute
+{
+    /// <summary>The parent page model.</summary>
+    public Type PageModel { get; } = parentPageModel;
+
+    /// <summary>When true (default), listing this page requires the parent filter.</summary>
+    public bool RequiredForList { get; set; } = true;
+}
+
+/// <summary>An extra action on each row, described in the page schema for renderers.</summary>
+/// <param name="id">Action id, unique on the page.</param>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+public sealed class RowActionAttribute(string id) : Attribute
+{
+    /// <summary>Action id.</summary>
+    public string Id { get; } = id;
+
+    /// <summary>Button label. Defaults to the id.</summary>
+    public string? Label { get; set; }
+
+    /// <summary>Icon name hint.</summary>
+    public string? Icon { get; set; }
+
+    /// <summary>Link template; <c>{field}</c> placeholders take the row's values, e.g. <c>/reports?city={id}</c>.</summary>
+    public string? Navigate { get; set; }
+
+    /// <summary>camelCase boolean field that enables the action per row.</summary>
+    public string? EnabledBy { get; set; }
+}
+
 /// <summary>Text up to <see cref="MaxLength"/> characters that contains no angle brackets.</summary>
 /// <param name="maxLength">Maximum length.</param>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter)]

@@ -88,6 +88,33 @@ public class Note
     public int Id { get; set; }
     public int TenantId { get; set; }
     public string Title { get; set; } = "";
+    public int? TagId { get; set; }
+    public Tag? Tag { get; set; }
+}
+
+/// <summary>Child page of notes (master-detail), tenant-owned.</summary>
+public class NoteComment
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public int NoteId { get; set; }
+    public Note Note { get; set; } = null!;
+    public string Text { get; set; } = "";
+}
+
+[CrudPage("note-comments", Entity = typeof(NoteComment), Title = "Comments")]
+public class NoteCommentModel
+{
+    public int Id { get; set; }
+
+    [Parent(typeof(NoteModel)), Field]
+    public int NoteId { get; set; }
+
+    [Grid]
+    public string? NoteTitle { get; set; }
+
+    [Grid, Field, Required]
+    public string Text { get; set; } = "";
 }
 
 [CrudPage("notes", Entity = typeof(Note))]
@@ -101,6 +128,13 @@ public class NoteModel
     /// <summary>Marked [Field] on purpose: the engine must still ignore a tenant sent by the client.</summary>
     [Grid, Field]
     public int TenantId { get; set; }
+
+    /// <summary>Lookup into a shared + tenant rows page: only shared tags and the tenant's own are allowed.</summary>
+    [Lookup(typeof(TagModel)), Field]
+    public int? TagId { get; set; }
+
+    [Grid]
+    public string? TagName { get; set; }
 }
 
 /// <summary>Shared rows (TenantId null) plus each tenant's own rows.</summary>
@@ -156,6 +190,7 @@ public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<Country> Countries => Set<Country>();
+    public DbSet<NoteComment> NoteComments => Set<NoteComment>();
 }
 
 // ----------------------------------------------------------------- test sign-in

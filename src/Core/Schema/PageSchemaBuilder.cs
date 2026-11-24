@@ -5,8 +5,11 @@ using ArchitectureEngine.Core.Metadata;
 namespace ArchitectureEngine.Core.Schema;
 
 /// <summary>Builds the renderer-neutral <see cref="PageSchema"/> from page metadata. Override any step.</summary>
-public class PageSchemaBuilder
+public class PageSchemaBuilder(PageRegistry registry)
 {
+    /// <summary>All pages (for lookups, parents and children).</summary>
+    protected virtual PageRegistry Registry { get; } = registry;
+
     /// <summary>Builds the schema for a page, given the caller's permissions.</summary>
     public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions)
     {
@@ -28,7 +31,20 @@ public class PageSchemaBuilder
             DefaultSort = page.DefaultSort
                 .Select(s => new SortSchema(page.Find(s.Field)!.JsonName, s.Descending ? "desc" : "asc"))
                 .ToList(),
+            Parent = page.ParentProperty is { } parent
+                ? new ParentSchema(Registry.GetReferencedPage(parent).Id, parent.JsonName, parent.Parent!.RequiredForList)
+                : null,
+            Children = Registry.ChildrenOf(page)
+                .Select(c => new ChildSchema(c.Page.Id, c.Page.Title, c.ForeignKey.JsonName))
+                .ToList(),
         };
+    }
+
+    /// <summary>The lookup source of a lookup/parent property, or null.</summary>
+    protected virtual LookupSchema? BuildLookup(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.ReferencedPageModel is null ? null : new LookupSchema(Registry.GetReferencedPage(property).Id);
     }
 
     /// <summary>One list column.</summary>
@@ -61,18 +77,38 @@ public class PageSchemaBuilder
     {
         ArgumentNullException.ThrowIfNull(property);
         return new FieldSchema(property.JsonName, property.Label, InputFor(property, property.Field!.Type), TypeName(property.ClrType),
-            property.IsRequired, property.MaxLength, property.Pattern, property.IsUnique, property.Field.Placeholder);
+            property.IsRequired || property.Parent is not null, property.MaxLength, property.Pattern, property.IsUnique, property.Field.Placeholder)
+        {
+            Lookup = BuildLookup(property),
+        };
     }
 
-    /// <summary>Row actions: edit and delete, enabled per row by <c>CanEdit</c>/<c>CanDelete</c> when present.</summary>
+    /// <summary>
+    /// Row actions: edit and delete (enabled per row by <c>CanEdit</c>/<c>CanDelete</c> when present), one
+    /// <c>child:{page}</c> action per child page, then the page's <c>[RowAction]</c>s.
+    /// </summary>
     protected virtual IReadOnlyList<RowActionSchema> BuildRowActions(PageMetadata page)
     {
         ArgumentNullException.ThrowIfNull(page);
-        return
-        [
-            new RowActionSchema("edit", page.Find("CanEdit") is { ClrType: var e } && e == typeof(bool) ? "canEdit" : null),
-            new RowActionSchema("delete", page.Find("CanDelete") is { ClrType: var d } && d == typeof(bool) ? "canDelete" : null),
-        ];
+        var actions = new List<RowActionSchema>
+        {
+            new("edit", page.Find("CanEdit") is { ClrType: var e } && e == typeof(bool) ? "canEdit" : null),
+            new("delete", page.Find("CanDelete") is { ClrType: var d } && d == typeof(bool) ? "canDelete" : null),
+        };
+
+        actions.AddRange(Registry.ChildrenOf(page).Select(c => new RowActionSchema($"child:{c.Page.Id}")
+        {
+            Label = c.Page.Title,
+            Navigate = $"/{c.Page.Id}?f.{c.ForeignKey.JsonName}={{{page.Key.JsonName}}}",
+        }));
+
+        actions.AddRange(page.RowActions.Select(a => new RowActionSchema(a.Id, a.EnabledBy)
+        {
+            Label = a.Label ?? a.Id,
+            Icon = a.Icon,
+            Navigate = a.Navigate,
+        }));
+        return actions;
     }
 
     /// <summary>The input type for a property.</summary>

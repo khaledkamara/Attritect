@@ -148,7 +148,8 @@ AutoMapper (commercial since 2025) and MediatR. Mapping is built in (§6).
 | `[Filter(value)]` | `[Const(value)]` | Fixed filter, always applied. Several on one property are ORed; different properties are ANDed. |
 | `[Unique]` | `[Remote("CheckDuplicate", …)]` + controller action | Unique within the table (and tenant), excluding the current id. Remote-check endpoint provided and enforced again on save. |
 | `[Computed]` | mapper `ForMember` setups | Read-only, filled from an expression (§6.2) |
-| `[Lookup(typeof(CityModel), Text = "Name")]` | reflection-invoked lookup manager | Dropdown/autocomplete fed by another page |
+| `[Lookup(typeof(CityModel))]` | reflection-invoked lookup manager | Foreign key chosen from another page (§4.4). The text shown comes from that page's `LookupText`. |
+| `[Parent(typeof(PackageModel))]` | `DefaultProgram?PackageId=...` links + hand-written filters | Makes the page a child (detail) page of another (§4.4) |
 | `[Required]`, `[StringLength]`, `[Range]`, `[EmailAddress]`, `[RegularExpression]` | custom duplicates of each | Standard DataAnnotations work as-is |
 | `[SafeText(max)]`, `[Phone(Region.SA)]`, `[NationalId(Region.SA)]` | 50+ classes (`String6`…`String1000`, `SafeString15`…) | A few parameterized presets |
 | `[Audit]` on class | `[LogName]` | Include in the audit log (pro, §14) |
@@ -159,11 +160,48 @@ Values are converted to the **property's real type** (int, decimal, DateOnly, en
 ### 4.3 Row actions
 
 ```csharp
-[RowAction("programs", Label = "Programs", Icon = "list",
-           Navigate = "/package-programs?f.packageId={Id}")]
+[RowAction("report", Label = "Report", Icon = "chart", Navigate = "/reports/packages/{id}", EnabledBy = "canReport")]
 ```
 Edit and Delete exist by default and depend on permissions. Per-row enablement comes from a
-`[Computed] bool CanDelete` / `CanEdit`, computed in SQL. Actions are data in the schema (§10), not HTML.
+`[Computed] bool CanDelete` / `CanEdit`, computed in SQL. **Child pages add their own row action
+automatically** (`child:{page}`, navigating to the child list filtered by the row). Actions are data in the
+schema (§11), not HTML.
+
+### 4.4 Lookups and master-detail (implemented in phase 3)
+
+```csharp
+[CrudPage("package-courses", Entity = typeof(PackageCourse))]
+public class PackageCourseModel
+{
+    public int Id { get; set; }
+
+    [Parent(typeof(PackageModel)), Field]          // detail of a package
+    public int PackageId { get; set; }
+
+    [Lookup(typeof(CourseModel)), Field, Required] // chosen from the courses page
+    public int CourseId { get; set; }
+
+    [Grid] public string? CourseName { get; set; } // flattened: Course.Name, in SQL
+}
+```
+
+**Lookups**
+- Options come from the referenced page: `GET /api/crud/courses/lookup?q=mat&take=20` (search), or `?ids=3&ids=7`
+  (labels for existing values). The result is a list of `{ value, text }`. The text is the page's `LookupText`
+  (default: a `Name` or `Title` property, else the first text column).
+- **Tenant-safe:** options and save-time validation both run *as the caller*, with tenant scope and fixed
+  filters. A key pointing to another tenant's row is rejected with 400, exactly like a key that doesn't exist.
+- Lookup and parent keys are filterable with equality automatically (`f.courseId=3`).
+- Startup checks: the referenced page exists, the key types match, and the lookup page has text to show.
+
+**Master-detail**
+- Listing a child page needs the parent: `f.packageId=…`, otherwise 400 (`RequiredForList = false` turns this off).
+- The parent must be visible to the caller (tenant-safe), and **can't change** on update (400).
+- The parent page's schema lists its `children`, and each child adds a `child:{page}` row action. The child's
+  schema names its `parent`.
+- A `[Parent]` key must also be a `[Field]`, so new rows can be given their parent (startup check).
+- Deleting a parent that still has children is refused by the database (409). Show it per row with a
+  computed `CanDelete`.
 
 ---
 
@@ -531,7 +569,7 @@ Routes sit under a configurable prefix (default `/api/crud`):
 | `PUT  /api/crud/{page}/{id}` | Update | `update` |
 | `DELETE /api/crud/{page}/{id}` | Delete | `delete` |
 | `GET  /api/crud/{page}/unique/{field}?value&id` | Remote unique check | `create` or `update` |
-| `GET  /api/crud/{page}/lookup?q&take` | Text/value pairs for dropdowns | `view` on the lookup page |
+| `GET  /api/crud/{page}/lookup?q&take&ids` | `{ value, text }` options for dropdowns, only rows the caller can see | `view` on the lookup page |
 
 **Generic controllers, with no class to write:** an `IApplicationFeatureProvider<ControllerFeature>`
 adds a closed controller for every `[CrudPage]` model. It uses `CrudController<TModel>`, or the
@@ -907,7 +945,7 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **1. Core + EF + API** ✅ done | Attributes, metadata, SQL query engine, projection, CRUD service, HTTP API, schema endpoint, ProblemDetails, OpenAPI | `Nationality`, `City` pages over HTTP, every query verified as SQL |
 | **2. Security + tenancy** ✅ done | Claims permissions (deny by default, 401/403), host role, tenant resolution with switching, engine-enforced scoping (tenant, shared, shared + tenant rows), stamping, per-tenant unique, exception mapping, cross-tenant leak suite | Leak suite green (and fails when the filter is disabled) |
 | **2b. Events & behaviors** ✅ done | `CrudPageEvents<TModel>` (replaces hooks), `ICrudEventHandler<T>`, custom + domain events, transaction phase per handler, `ICrudBehavior<TModel>`, Strict/Pragmatic architecture tests | The example's capital-city rule moves from a controller override to a `CityEvents` class; a cross-page audit handler logs every create |
-| **3. Relations & both DB paths** | `[Lookup]`, computed fields, master-detail, row actions, code-first and database-first samples | `Package` → `PackageProgram` in both samples |
+| **3. Relations & both DB paths** ✅ done | `[Lookup]` + lookup endpoint (tenant-safe foreign keys), `[Parent]` master-detail, `[RowAction]` + automatic child actions, schema parent/children/lookups; code-first and database-first examples | Packages → Package courses (Courses as lookup) in both examples |
 | **3b. Read/write & tenant databases** | `ICrudReadStore`/`ICrudWriteStore` split, `UseReadStore<T>()`, consistency rules, `ReadEntity` (views / read tables); `ITenantConnectionResolver`, `UseTenantDatabases` with a shared + dedicated mix, host database for shared pages | Example reads lists from a view; one tenant on its own database while two others share one, and the leak suite passes across both |
 | **4. Localization + first renderer (pro)** | ar/en, RTL/Hijri hints, generic UI with own components | Sample pages usable in a browser with no per-page markup |
 | **5. Productize** | Source generator + analyzers, audit, import/export, docs site, NuGet packaging, `Pro.Licensing` (offline signed keys, version-based coverage) + `license-tool` | Used in one new real project; a pro package runs with a valid key, and with a missing key logs a warning but never blocks |

@@ -30,8 +30,12 @@ cross-tenant leak suite.
 
 **Phase 2b done**: events and behaviors. Page rules go in `CrudPageEvents<TModel>` (override only what
 you need). Cross-page, custom and domain events use `ICrudEventHandler<T>`, after commit or inside the
-transaction. Behaviors wrap whole operations. 147 engine tests.
-Next is phase 3: lookups, master-detail, row actions. The design and roadmap are in [docs/design.md](docs/design.md).
+transaction. Behaviors wrap whole operations.
+
+**Phase 3 done**: `[Lookup]` foreign keys with a lookup endpoint (tenant-safe options and validation),
+`[Parent]` master-detail pages, `[RowAction]` and automatic child actions, all in the page schema.
+Both examples (code-first and database-first) show Packages → Courses. 159 engine tests.
+Next is phase 3b: read/write stores (CQRS) and tenant databases. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>

@@ -144,6 +144,8 @@ public static class CrudEngineServiceCollectionExtensions
             ?? serviceBase;
         services.AddScoped(serviceType);
         services.AddScoped(typeof(ICrudService<>).MakeGenericType(m), sp => sp.GetRequiredService(serviceType));
+        // Lets other pages validate foreign keys and fetch lookup options by page id.
+        services.AddKeyedScoped<ICrudLookupSource>(page.Id, (sp, _) => (ICrudLookupSource)sp.GetRequiredService(serviceType));
     }
 
     /// <summary>The single concrete subclass of <paramref name="baseType"/>, null if none, or a startup error if several.</summary>

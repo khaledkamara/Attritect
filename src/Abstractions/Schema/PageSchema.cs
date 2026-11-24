@@ -38,7 +38,34 @@ public sealed record PageSchema
 
     /// <summary>Default sort.</summary>
     public IReadOnlyList<SortSchema> DefaultSort { get; init; } = [];
+
+    /// <summary>The parent page, when this is a child (detail) page.</summary>
+    public ParentSchema? Parent { get; init; }
+
+    /// <summary>Child (detail) pages of this page.</summary>
+    public IReadOnlyList<ChildSchema> Children { get; init; } = [];
 }
+
+/// <summary>The parent of a child page.</summary>
+/// <param name="Page">Parent page id.</param>
+/// <param name="Field">camelCase foreign key field on this page.</param>
+/// <param name="Required">Whether listing needs the parent filter.</param>
+public sealed record ParentSchema(string Page, string Field, bool Required);
+
+/// <summary>A child page of this page.</summary>
+/// <param name="Page">Child page id.</param>
+/// <param name="Title">Child page title.</param>
+/// <param name="Field">camelCase foreign key field on the child page (filter key: <c>f.{field}</c>).</param>
+public sealed record ChildSchema(string Page, string Title, string Field);
+
+/// <summary>Where a lookup field gets its options.</summary>
+/// <param name="Page">Referenced page id (options from <c>GET {prefix}/{page}/lookup</c>).</param>
+public sealed record LookupSchema(string Page);
+
+/// <summary>One lookup option.</summary>
+/// <param name="Value">The key.</param>
+/// <param name="Text">Display text.</param>
+public sealed record LookupItem(object Value, string Text);
 
 /// <summary>Allowed actions for the current caller.</summary>
 /// <param name="View">May list and read.</param>
@@ -79,12 +106,26 @@ public sealed record SearchSchema(string Name, string Label, string Op, string I
 /// <param name="Placeholder">Placeholder hint.</param>
 public sealed record FieldSchema(
     string Name, string Label, string Input, string Type, bool Required,
-    int? MaxLength, string? Pattern, bool Unique, string? Placeholder);
+    int? MaxLength, string? Pattern, bool Unique, string? Placeholder)
+{
+    /// <summary>Options source, for lookup and parent fields.</summary>
+    public LookupSchema? Lookup { get; init; }
+}
 
 /// <summary>A row action.</summary>
-/// <param name="Id">Action id (<c>edit</c>, <c>delete</c>, ...).</param>
+/// <param name="Id">Action id (<c>edit</c>, <c>delete</c>, <c>child:{page}</c>, or custom).</param>
 /// <param name="EnabledBy">camelCase boolean field that enables the action per row.</param>
-public sealed record RowActionSchema(string Id, string? EnabledBy = null);
+public sealed record RowActionSchema(string Id, string? EnabledBy = null)
+{
+    /// <summary>Button label.</summary>
+    public string? Label { get; init; }
+
+    /// <summary>Icon name hint.</summary>
+    public string? Icon { get; init; }
+
+    /// <summary>Link template with <c>{field}</c> placeholders.</summary>
+    public string? Navigate { get; init; }
+}
 
 /// <summary>A sort column.</summary>
 /// <param name="Name">camelCase field name.</param>

@@ -8,12 +8,29 @@ using ArchitectureEngine.Core.Mapping;
 using ArchitectureEngine.Core.Metadata;
 using ArchitectureEngine.Core.Query;
 using ArchitectureEngine.Core.Store;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchitectureEngine.Core.Services;
 
+/// <summary>
+/// A page as a source of lookup options and foreign-key checks. Resolved by page id
+/// (keyed DI service), so one page can validate keys that point to another.
+/// </summary>
+public interface ICrudLookupSource
+{
+    /// <summary>
+    /// Options (key + text) visible to the caller: text containing <paramref name="search"/>, and/or the given
+    /// <paramref name="ids"/> (to label existing values). Ordered by text.
+    /// </summary>
+    Task<IReadOnlyList<LookupItem>> LookupAsync(string? search, IReadOnlyList<string>? ids, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>True when the row exists and the caller may see it (tenant scope, fixed filters).</summary>
+    Task<bool> IsVisibleAsync(object id, CancellationToken cancellationToken = default);
+}
+
 /// <summary>The use cases of one page. Controllers and app code call this.</summary>
 /// <typeparam name="TModel">Page model.</typeparam>
-public interface ICrudService<TModel> where TModel : class
+public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
 {
     /// <summary>Lists one page of rows.</summary>
     Task<PagedResult<TModel>> ListAsync(PageQuery query, CancellationToken cancellationToken = default);
@@ -50,6 +67,9 @@ public class CrudServiceContext<TModel, TEntity>(
     where TModel : class
     where TEntity : class
 {
+    /// <summary>All pages (for lookups and parents).</summary>
+    public virtual PageRegistry Registry { get; } = registry ?? throw new ArgumentNullException(nameof(registry));
+
     /// <summary>The page.</summary>
     public virtual PageMetadata Page { get; } = (registry ?? throw new ArgumentNullException(nameof(registry))).GetByModel(typeof(TModel));
 
@@ -175,6 +195,46 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public virtual async Task<IReadOnlyList<LookupItem>> LookupAsync(string? search, IReadOnlyList<string>? ids, int take, CancellationToken cancellationToken = default)
+    {
+        var text = PageMetadata.LookupText
+            ?? throw new CrudValidationException("page", $"'{PageMetadata.Id}' can't be used as a lookup (no text property).");
+        var (_, size) = Context.Query.NormalizePaging(1, take);
+
+        var query = Context.Query.ApplyFixedFilters(BaseQuery());
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(Context.Query.BuildComparison(text, Op.Contains, search));
+        if (ids is { Count: > 0 })
+            query = query.Where(Context.Query.BuildIn(PageMetadata.Key, ids.Select(Context.Query.ParseKey).ToList<object?>()));
+
+        query = Context.Query.ApplyOrder(query, text, descending: false, thenBy: false);
+        query = Context.Query.ApplyOrder(query, PageMetadata.Key, descending: false, thenBy: true);
+        return await Context.Store.ToListAsync(Context.Query.ApplyPaging(query.Select(BuildLookupProjection()), 1, size), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public virtual Task<bool> IsVisibleAsync(object id, CancellationToken cancellationToken = default)
+    {
+        var key = Context.Query.ParseKey(id);
+        return Context.Store.AnyAsync(Context.Query.ApplyFixedFilters(BaseQuery()).Where(Context.Query.KeyEquals(key)), cancellationToken);
+    }
+
+    /// <summary>Builds <c>e =&gt; new LookupItem(e.Key, e.Text)</c>, translated to SQL.</summary>
+    protected virtual System.Linq.Expressions.Expression<Func<TEntity, LookupItem>> BuildLookupProjection()
+    {
+        var e = System.Linq.Expressions.Expression.Parameter(typeof(TEntity), "e");
+        System.Linq.Expressions.Expression Path(PropertyMetadata p) =>
+            p.EntityPath!.Aggregate((System.Linq.Expressions.Expression)e, System.Linq.Expressions.Expression.Property);
+
+        var constructor = typeof(LookupItem).GetConstructor([typeof(object), typeof(string)])!;
+        var body = System.Linq.Expressions.Expression.New(constructor,
+            System.Linq.Expressions.Expression.Convert(Path(PageMetadata.Key), typeof(object)),
+            Path(PageMetadata.LookupText!));
+        return System.Linq.Expressions.Expression.Lambda<Func<TEntity, LookupItem>>(body, e);
+    }
+
     // ================================================================ core steps
 
     /// <summary>List: <c>Listing</c> → query (+ handler filters) → <c>Listed</c>.</summary>
@@ -185,6 +245,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await PublishBeforeAsync(listing, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(listing, cancelMeansForbidden: true);
         query = listing.Query;
+        EnsureParentFilter(query);
 
         var (page, size) = Context.Query.NormalizePaging(query.Page, query.Size);
         var projected = Project(BuildListQuery(query));
@@ -246,6 +307,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         EnsureCanWrite();
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+        EnsureParentUnchanged(model, entity);
         await ValidateAsync(model, key, cancellationToken).ConfigureAwait(false);
 
         if (Context.Events.HasHandlers(typeof(Updating<TModel>)))
@@ -450,6 +512,12 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
                 Add(property.JsonName, $"{property.Label} '{value}' is already used.");
         }
 
+        foreach (var property in PageMetadata.Properties.Where(p => p.ReferencedPageModel is not null && p.Field is not null && !errors.ContainsKey(p.JsonName)))
+        {
+            if (await ValidateReferenceAsync(property, property.Property.GetValue(model), cancellationToken).ConfigureAwait(false) is { } error)
+                Add(property.JsonName, error);
+        }
+
         var validating = new Validating<TModel>(PageMetadata.Id, existingKey, model, Context.Services);
         await PublishBeforeAsync(validating, cancellationToken).ConfigureAwait(false);
         foreach (var (field, messages) in validating.Errors)
@@ -459,6 +527,49 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         if (errors.Count > 0)
             throw new CrudValidationException(errors.ToDictionary(e => e.Key, e => e.Value.ToArray()));
         ThrowIfStopped(validating);
+    }
+
+    /// <summary>
+    /// Checks a lookup/parent value against the referenced page, <b>as the current caller</b>: the row must
+    /// exist and be visible to them (tenant scope, fixed filters). Returns an error message, or null.
+    /// </summary>
+    protected virtual async Task<string?> ValidateReferenceAsync(PropertyMetadata property, object? value, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        if (value is null)
+            return property.Parent is not null ? $"{property.Label} is required." : null;
+
+        var target = Context.Registry.GetReferencedPage(property);
+        var source = Context.Services.GetRequiredKeyedService<ICrudLookupSource>(target.Id);
+        return await source.IsVisibleAsync(value, cancellationToken).ConfigureAwait(false)
+            ? null
+            : $"{property.Label} '{value}' doesn't exist.";
+    }
+
+    /// <summary>On child pages, listing needs the parent filter (unless the parent says otherwise).</summary>
+    protected virtual void EnsureParentFilter(PageQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (PageMetadata.ParentProperty is not { Parent.RequiredForList: true } parent)
+            return;
+
+        var hasValue = query.Filters.Any(f => string.Equals(f.Key, parent.JsonName, StringComparison.OrdinalIgnoreCase)
+                                              && !string.IsNullOrWhiteSpace(f.Value));
+        if (!hasValue)
+            throw new CrudValidationException(parent.JsonName,
+                $"Choose the {Context.Registry.GetReferencedPage(parent).ItemTitle} first (f.{parent.JsonName}=...).");
+    }
+
+    /// <summary>On child pages, a row can't move to another parent.</summary>
+    protected virtual void EnsureParentUnchanged(TModel model, TEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(entity);
+        if (PageMetadata.ParentProperty is not { EntityPath: [var foreignKey] } parent)
+            return;
+
+        if (!Equals(foreignKey.GetValue(entity), parent.Property.GetValue(model)))
+            throw new CrudValidationException(parent.JsonName, $"{parent.Label} can't be changed.");
     }
 
     /// <summary>True when another row (not <paramref name="excludeKey"/>) has this value.</summary>

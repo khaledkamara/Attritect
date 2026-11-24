@@ -13,10 +13,13 @@ public sealed class PageMetadata
     public PageMetadata(
         string id, Type modelType, Type entityType, string title, string itemTitle, string? group,
         string permission, PropertyMetadata key, IReadOnlyList<PropertyMetadata> properties,
-        IReadOnlyList<SortSpec> defaultSort, PageTenancy tenancy = PageTenancy.None, PropertyInfo? tenantProperty = null)
+        IReadOnlyList<SortSpec> defaultSort, PageTenancy tenancy = PageTenancy.None, PropertyInfo? tenantProperty = null,
+        PropertyMetadata? lookupText = null, IReadOnlyList<RowActionAttribute>? rowActions = null)
     {
         Tenancy = tenancy;
         TenantProperty = tenantProperty;
+        LookupText = lookupText;
+        RowActions = rowActions ?? [];
         ArgumentNullException.ThrowIfNull(properties);
         Id = id;
         ModelType = modelType;
@@ -67,6 +70,15 @@ public sealed class PageMetadata
     /// <summary>The entity's tenant property, when the page has tenant rows.</summary>
     public PropertyInfo? TenantProperty { get; }
 
+    /// <summary>The text shown when other pages look this page up, or null if the page can't be looked up.</summary>
+    public PropertyMetadata? LookupText { get; }
+
+    /// <summary>Extra row actions declared with <see cref="RowActionAttribute"/>.</summary>
+    public IReadOnlyList<RowActionAttribute> RowActions { get; }
+
+    /// <summary>The parent foreign key, when this is a child page.</summary>
+    public PropertyMetadata? ParentProperty => Properties.FirstOrDefault(p => p.Parent is not null);
+
     /// <summary>Finds a property by name (case-insensitive).</summary>
     public PropertyMetadata? Find(string name) => _byName.GetValueOrDefault(name);
 }
@@ -97,7 +109,10 @@ public sealed class PropertyMetadata
         IsKey = property.IsDefined(typeof(System.ComponentModel.DataAnnotations.KeyAttribute), true);
         Grid = property.GetCustomAttribute<GridAttribute>();
         Field = property.GetCustomAttribute<FieldAttribute>();
-        Search = property.GetCustomAttribute<SearchAttribute>();
+        Lookup = property.GetCustomAttribute<LookupAttribute>();
+        Parent = property.GetCustomAttribute<ParentAttribute>();
+        // Lookup and parent keys are filterable by equality unless the property says otherwise.
+        Search = property.GetCustomAttribute<SearchAttribute>() ?? (Lookup is not null || Parent is not null ? new SearchAttribute(Op.Eq) : null);
         Filters = property.GetCustomAttributes<FilterAttribute>().Select(f => f.Value).ToArray();
         var unique = property.GetCustomAttribute<UniqueAttribute>();
         IsUnique = unique is not null;
@@ -150,6 +165,15 @@ public sealed class PropertyMetadata
 
     /// <summary>Search settings, if searchable.</summary>
     public SearchAttribute? Search { get; }
+
+    /// <summary>Lookup settings, if this is a foreign key chosen from another page.</summary>
+    public LookupAttribute? Lookup { get; }
+
+    /// <summary>Parent settings, if this foreign key makes the page a child page.</summary>
+    public ParentAttribute? Parent { get; }
+
+    /// <summary>The page this foreign key points to (lookup or parent), if any.</summary>
+    public Type? ReferencedPageModel => Parent?.PageModel ?? Lookup?.PageModel;
 
     /// <summary>Fixed filter values.</summary>
     public IReadOnlyList<object?> Filters { get; }

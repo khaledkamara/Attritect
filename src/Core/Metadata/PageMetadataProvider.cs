@@ -37,10 +37,32 @@ public class PageMetadataProvider
         var metadata = new PageMetadata(
             page.Id, modelType, entityType, title, page.ItemTitle ?? title, page.Group,
             page.Permission ?? page.Id, key, properties, ParseDefaultSort(page.DefaultSort, key),
-            tenancy, tenantProperty);
+            tenancy, tenantProperty, ResolveLookupText(page, properties), modelType.GetCustomAttributes<RowActionAttribute>().ToList());
 
         Validate(metadata);
         return metadata;
+    }
+
+    /// <summary>
+    /// The text other pages show when looking this page up: <see cref="CrudPageAttribute.LookupText"/>, else a
+    /// mapped text property named Name or Title, else the first mapped text column. Null = not lookup-able.
+    /// </summary>
+    public virtual PropertyMetadata? ResolveLookupText(CrudPageAttribute page, IReadOnlyList<PropertyMetadata> properties)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(properties);
+        bool IsText(PropertyMetadata p) => p.IsMapped && p.EntityType == typeof(string);
+
+        if (page.LookupText is { } name)
+        {
+            var explicitText = properties.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (explicitText is null || !IsText(explicitText))
+                throw new InvalidOperationException($"Page '{page.Id}': LookupText '{name}' must be a text property that maps to the entity.");
+            return explicitText;
+        }
+
+        return properties.FirstOrDefault(p => IsText(p) && p.Name is "Name" or "Title")
+            ?? properties.FirstOrDefault(p => IsText(p) && p.Grid is not null);
     }
 
     /// <summary>Resolves the page's tenancy from <see cref="CrudPageAttribute.Tenancy"/> and the entity.</summary>
@@ -186,6 +208,8 @@ public class PageMetadataProvider
                 throw new InvalidOperationException($"{Where(p)}: [Filter] needs a matching entity property.");
             if (p.IsUnique && !p.IsMapped)
                 throw new InvalidOperationException($"{Where(p)}: [Unique] needs a matching entity property.");
+            if (p.Parent is not null && p.Field is null)
+                throw new InvalidOperationException($"{Where(p)}: a [Parent] key must also be a [Field], so new rows can be given their parent.");
             if (p.Search?.Op is Op.Contains or Op.StartsWith && p.EntityType != typeof(string))
                 throw new InvalidOperationException($"{Where(p)}: {p.Search.Op} works on text properties only.");
         }

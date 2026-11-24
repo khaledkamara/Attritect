@@ -99,6 +99,18 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
         return ToActionResult(Context.SchemaBuilder.Build(PageMetadata, permissions));
     }
 
+    /// <summary>
+    /// Options for dropdowns/autocomplete on other pages: <c>?q=text&amp;take=20</c>, or <c>?ids=1&amp;ids=2</c>
+    /// to label existing values. Only rows the caller may see.
+    /// </summary>
+    [HttpGet("lookup")]
+    public virtual async Task<IActionResult> Lookup([FromQuery] string? q, [FromQuery] string[]? ids, [FromQuery] int? take, CancellationToken cancellationToken)
+    {
+        if (await AuthorizeAsync(CrudAction.View, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        var items = await Context.Service.LookupAsync(q, ids, take ?? 20, cancellationToken).ConfigureAwait(false);
+        return ToActionResult(items);
+    }
+
     /// <summary>Remote unique check for forms: <c>true</c> when the value is free.</summary>
     [HttpGet("unique/{field}")]
     public virtual async Task<IActionResult> Unique(string field, [FromQuery] string? value, [FromQuery] string? id, CancellationToken cancellationToken)
