@@ -1020,7 +1020,38 @@ app.MapCrudAudit();
 - Known gaps: a deleted item stays in the list after it was restored; history uses the row's current key
   (a re-created row starts a new history); entries can't be purged yet (retention is future work).
 
-### 14.4 Feature boundaries can still move
+### 14.4 Import and export (implemented in phase 5c, pro)
+
+Packages: `Pro.ImportExport` (no ASP.NET Core) and `Pro.ImportExport.AspNetCore` (HTTP API).
+
+```csharp
+builder.Services.AddCrudEngine(...).AddHttpApi().AddImportExport();
+app.MapCrudImportExport();
+```
+
+- **Formats, no library:** Excel (.xlsx) is written and read with `ZipArchive` + `XmlReader`/`XmlWriter`
+  (typed cells, bold frozen header, right-to-left sheets; shared/inline strings, dates by number format;
+  safe XML, zip-bomb guard). CSV is RFC 4180, UTF-8 with BOM (Arabic in Excel), separator detection, and
+  formula neutralizing (CSV injection). More formats: register an `ITableFormat`.
+- **Export** (`GET {page}/export/{format}`, needs View): the grid's columns and translated titles, the same
+  `f.*` filters and `sort`, every matching row (up to `MaxExportRows`), read through the page service.
+- **Import** (`POST {page}/import/{format}?dryRun=true`, needs Create; template at
+  `GET {page}/import/template/{format}`): columns match fields by label (translated or not) or name;
+  lookups accept the option text (case-insensitive) or the id; Arabic-Indic digits are accepted.
+  **Every row is checked first** with the engine's new free `ICrudService.ValidateAsync` (field rules,
+  unique values, references, `Validating` handlers) plus values repeated in the file. Rows are created
+  only when the whole file is valid, one by one through the service (tenant stamping, events, audit).
+  The report lists problems by sheet row and field, ignored columns and missing required columns.
+- **PDF:** the UI's Print view (all matching rows, print stylesheet) uses the browser's Save as PDF, which
+  renders Arabic correctly. A server-side PDF writer would need font embedding and Arabic shaping: that is
+  library-sized work, deferred.
+- **UI:** `AddCrudUi(o => o.ShowImportExport = true)` adds Export (Excel, CSV), Print and Import (template,
+  Check, Import, per-row report) to every page; child pages fix the parent automatically.
+- Known gaps: rows are created one by one after the check, so a change between the check and the save
+  (e.g. someone adds the same unique value) stops the import part-way, with the rows before it kept;
+  no update-by-key ("upsert") import yet; one sheet per workbook.
+
+### 14.5 Feature boundaries can still move
 
 The free/pro table above is a proposal (see §16 "Still open"). Because pro features are add-on
 packages using public extension points, moving a feature from pro to free later is just a package
@@ -1041,7 +1072,8 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **4. Localization + first renderer (pro)** ✅ done | ar/en (`UseLocalization<T>`, translated schema + messages), RTL/Hijri hints, Blazor generic UI with own components (pro repo) | Every example page usable at `/admin` in English and Arabic with no per-page markup, including Packages → Package courses |
 | **5a. Licensing (pro)** ✅ done | `Pro.Licensing` (offline ECDSA-signed keys, build-date coverage, features, expiry, startup + daily warnings), `license-tool` (keygen / issue / verify), the Blazor UI registered as the `ui` feature | Tampered, foreign, expired and not-covered keys are rejected in tests; the example logs a trial warning and keeps working |
 | **5b. Audit & history (pro)** ✅ done | `Pro.Audit` + `Pro.Audit.AspNetCore`: in-transaction audit in the row's own database, history and deleted-items API with tenant isolation, restore through the page service; Blazor History / Deleted items | Unit tests (rollback, isolation, restore, permissions) and HTTP tests in the example; restore verified in the browser in English and Arabic |
-| **5. Productize** (rest) | Source generator + analyzers, import/export, docs site, NuGet packaging | Used in one new real project |
+| **5c. Import & export (pro)** ✅ done | `Pro.ImportExport` + `.AspNetCore`: own xlsx/CSV reader-writer, grid export, check-first import with lookups by text and a per-row report; free `ICrudService.ValidateAsync`; Blazor Export / Print / Import | Unit tests (formats, import rules, tenancy, permissions) and HTTP tests in the example; export, check, import (Arabic headers and digits) and print verified in the browser |
+| **5. Productize** (rest) | Source generator + analyzers, docs site, NuGet packaging | Used in one new real project |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
 create, update, delete and the unique check, and no query is evaluated in memory. **The override
@@ -1078,6 +1110,7 @@ tests proving the other methods keep their default behavior.
 | 21 | Pro repo | `ArchitectureEngine.Pro` is a separate private repo with its own build and local feed; pro packages reference only free packages; examples consume them by package (§14) |
 | 22 | License signature | **ECDSA P-256** instead of Ed25519: built into .NET, no third-party library; same offline model (§14.2) |
 | 23 | Audit storage | **In the app's own database**, same transaction by default, through the page's write store (tenant databases included); history is tenant-private; restore goes through the normal service (§14.3) |
+| 24 | Import/export | Own .xlsx and CSV code (no library); import is check-first and creates only when the whole file is valid; PDF through the browser's print (Arabic-safe), server PDF deferred (§14.4) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

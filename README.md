@@ -55,7 +55,10 @@ Both examples (code-first and database-first) show Packages → Courses.
 **Phase 5b done (pro repo)**: audit and history: who changed what and when, in the same transaction and
 database as the change, per-row history, deleted items, and restore of any version.
 
-194 engine tests. Next in phase 5: source generator and analyzers, import/export, docs. The design and roadmap are in [docs/design.md](docs/design.md).
+**Phase 5c done (pro repo)**: Excel and CSV export of any page, and import with a check-first report.
+The free engine gained `ICrudService.ValidateAsync` (validate without saving).
+
+195 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>

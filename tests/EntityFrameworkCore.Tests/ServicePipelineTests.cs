@@ -143,6 +143,20 @@ public sealed class ServicePipelineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ValidateAsync_checks_everything_without_saving()
+    {
+        var garden = await CategoryId("Garden");
+        var ex = await Assert.ThrowsAsync<CrudValidationException>(() =>
+            WithService<ProductModel, bool>(async s => { await s.ValidateAsync(new ProductModel { Name = "Rake", CategoryId = garden }, null, Ct); return true; }));
+        Assert.True(ex.Errors.ContainsKey("name"));   // unique, against the database
+
+        var rakeId = await WithServiceDb(db => db.Products.Where(p => p.Name == "Rake").Select(p => p.Id).SingleAsync(Ct));
+        await WithService<ProductModel, bool>(async s => { await s.ValidateAsync(new ProductModel { Name = "Rake", CategoryId = garden }, rakeId.ToString(System.Globalization.CultureInfo.InvariantCulture), Ct); return true; });
+        await WithService<ProductModel, bool>(async s => { await s.ValidateAsync(new ProductModel { Name = "Brand new", CategoryId = garden }, null, Ct); return true; });
+        Assert.Equal(0, await WithServiceDb(db => db.Products.CountAsync(p => p.Name == "Brand new", Ct)));   // nothing saved
+    }
+
+    [Fact]
     public async Task IsUnique_checks_for_forms()
     {
         var rakeId = await WithServiceDb(db => db.Products.Where(p => p.Name == "Rake").Select(p => p.Id).SingleAsync(Ct));

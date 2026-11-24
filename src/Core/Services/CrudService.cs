@@ -50,6 +50,13 @@ public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
 
     /// <summary>True when no other row has this value for a <c>[Unique]</c> field.</summary>
     Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Validates as a create (<paramref name="id"/> null) or an update of that row would, without saving:
+    /// field rules, unique values, references and <c>Validating</c> handlers. Throws
+    /// <see cref="CrudValidationException"/> with every error. Used by import checks and forms.
+    /// </summary>
+    Task ValidateAsync(TModel model, object? id = null, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Dependencies of <see cref="CrudService{TModel, TEntity}"/>, bundled so subclass constructors stay stable.</summary>
@@ -196,6 +203,14 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
+    public virtual Task ValidateAsync(TModel model, object? id = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        EnsureCanWrite();
+        return ValidateCoreAsync(model, id is null ? null : Context.Query.ParseKey(id), cancellationToken);
+    }
+
+    /// <inheritdoc />
     public virtual async Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default)
     {
         var property = PageMetadata.Find(field ?? string.Empty);
@@ -262,7 +277,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         ArgumentNullException.ThrowIfNull(model);
         EnsureCanWrite();
-        await ValidateAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
+        await ValidateCoreAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
 
         var creating = new Creating<TModel>(PageMetadata.Id, model, Context.Services);
         await PublishBeforeAsync(creating, cancellationToken).ConfigureAwait(false);
@@ -291,7 +306,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
         EnsureParentUnchanged(model, entity);
-        await ValidateAsync(model, key, cancellationToken).ConfigureAwait(false);
+        await ValidateCoreAsync(model, key, cancellationToken).ConfigureAwait(false);
 
         if (Context.Events.HasHandlers(typeof(Updating<TModel>)))
         {
@@ -464,7 +479,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// Validates the model: DataAnnotations on every property, <c>[Unique]</c> checks, then <c>Validating</c>
     /// handlers. Throws <see cref="CrudValidationException"/> with all errors.
     /// </summary>
-    protected virtual async Task ValidateAsync(TModel model, object? existingKey, CancellationToken cancellationToken)
+    protected virtual async Task ValidateCoreAsync(TModel model, object? existingKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(model);
         var errors = new Dictionary<string, List<string>>(StringComparer.Ordinal);
