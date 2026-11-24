@@ -991,7 +991,36 @@ once a day. `ProLicense.IsLicensed(feature)` is available to pro code, but no pr
 - **Vendor tooling:** `tools/LicenseTool` in the pro repo (`keygen`, `issue`, `verify`), never packed or shipped.
   A license portal is out of scope until there are customers.
 
-### 14.3 Feature boundaries can still move
+### 14.3 Audit and history (implemented in phase 5b, pro)
+
+Packages: `Pro.Audit` (no ASP.NET Core, so a Clean Architecture Infrastructure layer can map the table)
+and `Pro.Audit.AspNetCore` (the signed-in user and the HTTP API).
+
+```csharp
+modelBuilder.AddAuditTrail();                          // in each DbContext the engine writes to
+builder.Services.AddCrudEngine(...).AddHttpApi().AddHttpAudit(o => o.ExcludeField("users", "password"));
+app.MapCrudAudit();
+```
+
+- **Capture:** one handler (`AuditRecorder`) on `ICreated`, `IUpdating`, `IUpdated` and `IDeleted` records
+  page, row key, action, tenant, user, UTC time and the `[Field]` values before and after (JSON). Updates
+  that change nothing are skipped. Pages and fields (secrets) can be excluded.
+- **Same database, same transaction:** it writes through `ICrudStoreProvider.WriteStore(page)`, so each
+  entry lands in the row's own database (tenant databases included), and by default it runs
+  `InTransaction`: a failed audit write rolls the change back. `Phase = AfterCommit` keeps the change and
+  logs the failure instead.
+- **History** (`AuditHistory`, every method virtual): `GET {page}/{id}/history` (newest first, with the
+  changed fields) and `GET {page}/history/recent?action=delete` (deleted items). Needs the page's View
+  permission. Callers see only entries made under their own tenant; the host sees all.
+- **Restore:** `POST {page}/{id}/history/{entryId}/restore` puts the row back to that entry's values through
+  the page's normal service: Update (needs Update), or Create for a deleted row (needs Create, may get a
+  new key). Validation, events and the audit itself all apply.
+- **UI:** `AddCrudUi(o => o.ShowHistory = true)` adds "History" on rows (changes, who, when, restore) and
+  "Deleted items" on pages.
+- Known gaps: a deleted item stays in the list after it was restored; history uses the row's current key
+  (a re-created row starts a new history); entries can't be purged yet (retention is future work).
+
+### 14.4 Feature boundaries can still move
 
 The free/pro table above is a proposal (see §16 "Still open"). Because pro features are add-on
 packages using public extension points, moving a feature from pro to free later is just a package
@@ -1011,7 +1040,8 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **3b. Read/write & tenant databases** ✅ done | `ICrudReadStore`/`ICrudWriteStore` split, `UseReadStore<T>()`, consistency rules, `ReadEntity` (views / read tables); `ITenantConnectionResolver`, `UseTenantDatabases` with a shared + dedicated mix, host database for shared pages | Example reads lists from a view; one tenant on its own database while two others share one, and the leak suite passes across both |
 | **4. Localization + first renderer (pro)** ✅ done | ar/en (`UseLocalization<T>`, translated schema + messages), RTL/Hijri hints, Blazor generic UI with own components (pro repo) | Every example page usable at `/admin` in English and Arabic with no per-page markup, including Packages → Package courses |
 | **5a. Licensing (pro)** ✅ done | `Pro.Licensing` (offline ECDSA-signed keys, build-date coverage, features, expiry, startup + daily warnings), `license-tool` (keygen / issue / verify), the Blazor UI registered as the `ui` feature | Tampered, foreign, expired and not-covered keys are rejected in tests; the example logs a trial warning and keeps working |
-| **5. Productize** (rest) | Source generator + analyzers, audit, import/export, docs site, NuGet packaging | Used in one new real project |
+| **5b. Audit & history (pro)** ✅ done | `Pro.Audit` + `Pro.Audit.AspNetCore`: in-transaction audit in the row's own database, history and deleted-items API with tenant isolation, restore through the page service; Blazor History / Deleted items | Unit tests (rollback, isolation, restore, permissions) and HTTP tests in the example; restore verified in the browser in English and Arabic |
+| **5. Productize** (rest) | Source generator + analyzers, import/export, docs site, NuGet packaging | Used in one new real project |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
 create, update, delete and the unique check, and no query is evaluated in memory. **The override
@@ -1047,6 +1077,7 @@ tests proving the other methods keep their default behavior.
 | 20 | Localization | **Free**, through `IStringLocalizer`; attribute texts are resource keys with literal fallback; schema carries culture, direction and calendar (§11) |
 | 21 | Pro repo | `ArchitectureEngine.Pro` is a separate private repo with its own build and local feed; pro packages reference only free packages; examples consume them by package (§14) |
 | 22 | License signature | **ECDSA P-256** instead of Ed25519: built into .NET, no third-party library; same offline model (§14.2) |
+| 23 | Audit storage | **In the app's own database**, same transaction by default, through the page's write store (tenant databases included); history is tenant-private; restore goes through the normal service (§14.3) |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

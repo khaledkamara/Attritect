@@ -52,7 +52,10 @@ Both examples (code-first and database-first) show Packages → Courses.
 
 **Phase 5a done (pro repo)**: license keys for the pro packages: offline-signed and never blocking.
 
-194 engine tests. Next in phase 5: source generator and analyzers, audit, import/export, docs. The design and roadmap are in [docs/design.md](docs/design.md).
+**Phase 5b done (pro repo)**: audit and history: who changed what and when, in the same transaction and
+database as the change, per-row history, deleted items, and restore of any version.
+
+194 engine tests. Next in phase 5: source generator and analyzers, import/export, docs. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>
