@@ -228,7 +228,7 @@ public class CrudQueryBuilder<TModel, TEntity>
         var parameter = Expression.Parameter(typeof(TEntity), "e");
         var member = BuildMemberAccess(parameter, property);
 
-        if (member.Type == typeof(string) && Context.Options.CaseInsensitiveText && op is Op.Eq or Op.NotEq or Op.Contains or Op.StartsWith)
+        if (member.Type == typeof(string) && IgnoreCase(property) && op is Op.Eq or Op.NotEq or Op.Contains or Op.StartsWith)
         {
             member = Expression.Call(member, StringToLower);
             value = (value as string)?.ToLowerInvariant();
@@ -252,6 +252,21 @@ public class CrudQueryBuilder<TModel, TEntity>
         };
 
         return Expression.Lambda<Func<TEntity, bool>>(body, parameter);
+    }
+
+    /// <summary>
+    /// Whether text comparisons on this property ignore case: the property's <c>[Search(Case = ...)]</c>
+    /// setting wins; otherwise the engine-wide <c>CaseInsensitiveText</c> option.
+    /// </summary>
+    protected virtual bool IgnoreCase(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.Search?.Case switch
+        {
+            TextCase.Insensitive => true,
+            TextCase.Sensitive => false,
+            _ => Context.Options.CaseInsensitiveText,
+        };
     }
 
     /// <summary>Builds <c>e =&gt; values.Contains(e.Path)</c> (SQL IN).</summary>

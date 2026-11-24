@@ -111,6 +111,25 @@ public sealed class QueryTranslationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Search_attribute_Insensitive_overrides_the_database_collation() =>
+        Assert.Equal(["Rake", "Shovel"], await SearchAsync(("categoryName", "gar"))); // global option is off here
+
+    [Fact]
+    public async Task Search_attribute_Sensitive_overrides_the_global_option()
+    {
+        await using var fx = new EngineFixture(o => o.CaseInsensitiveText = true);
+        await using var scope = fx.Scope();
+        var service = scope.ServiceProvider.GetRequiredService<ICrudService<CategoryModel>>();
+        var ct = TestContext.Current.CancellationToken;
+
+        var lower = await service.ListAsync(new PageQuery { Filters = new Dictionary<string, string> { ["name"] = "tools" } }, ct);
+        var exact = await service.ListAsync(new PageQuery { Filters = new Dictionary<string, string> { ["name"] = "Tools" } }, ct);
+
+        Assert.Empty(lower.Items);
+        Assert.Single(exact.Items);
+    }
+
+    [Fact]
     public async Task Unknown_filter_keys_and_empty_values_are_ignored() =>
         Assert.Equal(4, (await SearchAsync(("nope", "x"), ("name", ""))).Length);
 

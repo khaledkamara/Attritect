@@ -190,8 +190,13 @@ Pipeline for `GET /api/crud/{page}?page=2&size=20&sort=name:asc&f.name=ali&f.cit
 7. **Page.** `CountAsync` and `Skip/Take` + `ToListAsync`, both async. Maximum page size is configurable (default 100).
 
 **Text and case:** by default, text comparisons follow the database collation (SQL Server is usually
-case-insensitive; SQLite and PostgreSQL are case-sensitive). `o.CaseInsensitiveText = true` lower-cases
-both sides for portable case-insensitive search, at the cost of index use.
+case-insensitive; SQLite and PostgreSQL are case-sensitive). Two levels, the most specific wins:
+- **Per property:** `[Search(Op.Contains, Case = TextCase.Insensitive)]` or `Case = TextCase.Sensitive`.
+- **Engine-wide:** `o.CaseInsensitiveText = true` for every property left at `TextCase.Default`.
+
+Ignoring case lower-cases both sides, so the database can't use an index for that comparison. Use it
+where it matters (names), not everywhere. The schema reports a property's explicit setting
+(`ignoreCase`) to renderers. The same setting applies to `[Unique]` checks on that property.
 
 **Test guarantee:** every operator has a unit test that calls `ToQueryString()` on SQLite and SQL
 Server providers to prove it translates to SQL. A query that falls back to client evaluation fails the build.

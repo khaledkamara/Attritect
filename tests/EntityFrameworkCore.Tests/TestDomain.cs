@@ -52,7 +52,7 @@ public class ProductModel
     [Search(Op.Eq), Field]
     public int CategoryId { get; set; }
 
-    [Grid(Sortable = true), Search(Op.StartsWith)]
+    [Grid(Sortable = true), Search(Op.StartsWith, Case = TextCase.Insensitive)]
     public string? CategoryName { get; set; }
 
     [Filter(false)]
@@ -64,7 +64,7 @@ public class CategoryModel
 {
     public int Id { get; set; }
 
-    [Grid, Field, Required]
+    [Grid, Field, Required, Search(Op.Eq, Case = TextCase.Sensitive)]
     public string Name { get; set; } = "";
 
     [Grid, Computed]

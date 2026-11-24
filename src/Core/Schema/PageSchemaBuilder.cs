@@ -45,7 +45,15 @@ public class PageSchemaBuilder
         ArgumentNullException.ThrowIfNull(property);
         var op = property.Search!.Op;
         return new SearchSchema(property.JsonName, property.Search.Label ?? property.Label,
-            JsonNamingPolicy.CamelCase.ConvertName(op.ToString()), InputFor(property, FieldType.Auto), TypeName(property.ClrType));
+            JsonNamingPolicy.CamelCase.ConvertName(op.ToString()), InputFor(property, FieldType.Auto), TypeName(property.ClrType))
+        {
+            IgnoreCase = property.Search.Case switch
+            {
+                TextCase.Insensitive => true,
+                TextCase.Sensitive => false,
+                _ => null,
+            },
+        };
     }
 
     /// <summary>One form field.</summary>

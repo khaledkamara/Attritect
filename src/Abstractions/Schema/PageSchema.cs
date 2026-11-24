@@ -61,7 +61,11 @@ public sealed record ColumnSchema(string Name, string Title, string Type, bool S
 /// <param name="Op">Operator name.</param>
 /// <param name="Input">Input type.</param>
 /// <param name="Type">Data type name.</param>
-public sealed record SearchSchema(string Name, string Label, string Op, string Input, string Type);
+public sealed record SearchSchema(string Name, string Label, string Op, string Input, string Type)
+{
+    /// <summary>True/false when the property sets its case handling explicitly; null when it uses the engine default.</summary>
+    public bool? IgnoreCase { get; init; }
+}
 
 /// <summary>A form field with its validation rules.</summary>
 /// <param name="Name">camelCase field name.</param>

@@ -54,6 +54,12 @@ public sealed class SearchAttribute(Op op = Op.Eq) : Attribute
 
     /// <summary>Label on the search form. Defaults to the field label.</summary>
     public string? Label { get; set; }
+
+    /// <summary>
+    /// Case handling for text comparisons on this property. <see cref="TextCase.Default"/> uses the
+    /// engine-wide setting (<c>CaseInsensitiveText</c>), which by default follows the database collation.
+    /// </summary>
+    public TextCase Case { get; set; } = TextCase.Default;
 }
 
 /// <summary>

@@ -27,6 +27,17 @@ public enum Op
     IsNull,
 }
 
+/// <summary>Case handling for text comparisons.</summary>
+public enum TextCase
+{
+    /// <summary>Use the engine-wide setting (which by default follows the database collation).</summary>
+    Default,
+    /// <summary>Follow the database collation for this property, even if the engine-wide setting ignores case.</summary>
+    Sensitive,
+    /// <summary>Ignore case for this property (compares lower-cased values; prevents index use).</summary>
+    Insensitive,
+}
+
 /// <summary>Form input types.</summary>
 public enum FieldType
 {
