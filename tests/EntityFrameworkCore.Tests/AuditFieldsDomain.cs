@@ -8,6 +8,21 @@ namespace ArchitectureEngine.EntityFrameworkCore.Tests;
 public sealed class TestUser : ICrudUser
 {
     public string? Id { get; set; } = "u1";
+
+    public Dictionary<string, List<string>> Claims { get; } = new(StringComparer.Ordinal);
+
+    public IReadOnlyList<string> ClaimValues(string claimType) => Claims.TryGetValue(claimType, out var values) ? values : [];
+}
+
+/// <summary>Allows every page action and named right except the ones a test denies.</summary>
+public sealed class TestPermissions : ICrudPermissionProvider
+{
+    public HashSet<string> DeniedRights { get; } = new(StringComparer.Ordinal);
+
+    public ValueTask<bool> IsAllowedAsync(string permission, CrudAction action, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+
+    public ValueTask<bool> IsAllowedAsync(string permission, string right, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(!DeniedRights.Contains($"{permission}:{right}"));
 }
 
 /// <summary>Full audit through the Contracts interface (user as text).</summary>

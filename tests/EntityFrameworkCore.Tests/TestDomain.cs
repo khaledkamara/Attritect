@@ -110,6 +110,9 @@ public class TestDb : DbContext
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<Shipment> Shipments => Set<Shipment>();
     public DbSet<Contract> Contracts => Set<Contract>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<WorkItem> WorkItems => Set<WorkItem>();
+    public DbSet<Document> Documents => Set<Document>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

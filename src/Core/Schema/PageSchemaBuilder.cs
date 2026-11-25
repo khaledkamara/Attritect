@@ -18,8 +18,15 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
     protected virtual string T(string value) => Text.Translate(value);
 
     /// <summary>Builds the schema for a page, given the caller's permissions.</summary>
-    public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions)
+    public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions) => Build(page, permissions, null);
+
+    /// <summary>
+    /// The schema for a caller: hidden restricted fields are left out (columns, search, form) and read-only ones are
+    /// marked <c>ReadOnly</c>.
+    /// </summary>
+    public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions, ArchitectureEngine.Core.Security.PageFieldAccess? access)
     {
+        access ??= ArchitectureEngine.Core.Security.PageFieldAccess.None;
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(permissions);
 
@@ -35,9 +42,10 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
             Key = page.Key.JsonName,
             Permissions = permissions,
             SoftDelete = page.IsSoftDelete,
-            Columns = page.Properties.Where(p => p.Grid is not null).OrderBy(p => p.Grid!.Order).Select(BuildColumn).ToList(),
-            Search = page.Properties.Where(p => p.Search is not null).Select(BuildSearch).ToList(),
-            Fields = page.Properties.Where(p => p.Field is not null && p != page.Key).OrderBy(p => p.Field!.Order).Select(BuildField).ToList(),
+            Columns = page.Properties.Where(p => p.Grid is not null && !access.Hidden.Contains(p.Name)).OrderBy(p => p.Grid!.Order).Select(BuildColumn).ToList(),
+            Search = page.Properties.Where(p => p.Search is not null && !access.Hidden.Contains(p.Name)).Select(BuildSearch).ToList(),
+            Fields = page.Properties.Where(p => p.Field is not null && p != page.Key && !access.Hidden.Contains(p.Name)).OrderBy(p => p.Field!.Order)
+                .Select(p => BuildField(p) with { ReadOnly = access.ReadOnly.Contains(p.Name) }).ToList(),
             RowActions = BuildRowActions(page),
             DefaultSort = page.DefaultSort
                 .Select(s => new SortSchema(page.Find(s.Field)!.JsonName, s.Descending ? "desc" : "asc"))

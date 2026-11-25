@@ -15,13 +15,61 @@ With `AddHttpApi()`, permissions come from the signed-in user's claims (type `pe
 | `crud:cities:purge` | Delete soft-deleted rows for good: **only this exact claim**, never a wildcard |
 | `crud:cities:*` | Every action of `cities` except purge |
 | `crud:*` | Every action of every page except purge |
+| `crud:cities:{name}:view` / `:edit` | A `[Restricted]` field: **only this exact claim** (below) |
+| `crud:cities:all` | Skip the page's row rules: **only this exact claim** (below) |
 
 `CrudPages.City.Claims.View` etc. hold these strings. The schema's `permissions` tells UIs which buttons to show.
 
 **The host role** (`AddHttpApi(o => o.HostRole = "admin")`) may do everything, including purge, across tenants.
 
 Your own rules: implement `ICrudPermissionProvider` (e.g. permissions stored in a database) and register it; the
-engine never replaces your registration. `AllowAllPermissions = true` switches checks off (development only).
+engine never replaces your registration. Implement its second `IsAllowedAsync(permission, right)` for restricted
+fields and "all rows": the default answer is **no** (fail closed). `AllowAllPermissions = true` switches checks off (development only).
+
+## Restricted fields
+
+```csharp
+[Grid, Field, Restricted("salary")]
+public decimal? Salary { get; set; }
+```
+
+| Claim | Effect |
+|---|---|
+| none | The value is removed (null), the column and field leave the schema, filtering or sorting on it is a 400 |
+| `crud:employees:salary:view` | Visible; in forms it's read-only and saving keeps the stored value |
+| `...:salary:view` + `...:salary:edit` | Normal field |
+
+Only the exact claims or the host role grant these; `crud:*` doesn't. Use a nullable type so hidden values read as
+null. Exports leave hidden columns out, imports can't set read-only fields, and audit history hides their values.
+The generator adds `CrudPages.Employee.Claims.Salary.View` / `.Edit`.
+
+## Row rules
+
+Limit which rows a caller sees and changes, inside their tenant:
+
+```csharp
+[CrudPage("work-items", Entity = typeof(WorkItem))]
+[OwnRows]                                            // only rows they created (the entity's CreatedBy)
+public class WorkItemModel { ... }
+
+[CrudPage("orders", Entity = typeof(Order))]
+[ScopeBy(nameof(Order.BranchId), "branch_id")]       // BranchId must be one of the user's branch_id claims
+public class OrderModel { ... }
+
+public class ConfidentialRule(ICrudUser user) : ICrudRowRule<Document>   // anything else, as a filter
+{
+    public ValueTask<Expression<Func<Document, bool>>?> GetFilterAsync(string page, CancellationToken ct) =>
+        ValueTask.FromResult<Expression<Func<Document, bool>>?>(user.Id == "boss" ? null : d => !d.Confidential);
+}
+```
+
+- Rules apply together, to every read (list, get, lookups, history) and write (update, delete, restore, purge),
+  in SQL. Rows outside them behave like another tenant's: hidden, 404.
+- A new or changed row must stay inside the rules (403): e.g. a user of branch 1 can't create a branch-2 order.
+- `crud:{page}:all` (exact claim or the host role) skips the rules: managers, auditors.
+- Unique values stay unique across all rows, including ones the caller can't see.
+- On pages with row rules, audit history shows rows the caller can see, and deleted items only the caller's own.
+- Startup fails if `[OwnRows]` has no `CreatedBy` or `[ScopeBy]` names a missing property (no compile-time check yet).
 
 ## Multi-tenancy
 

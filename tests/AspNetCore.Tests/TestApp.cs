@@ -55,6 +55,31 @@ public class GadgetModel
     public string Code { get; set; } = "";
 }
 
+/// <summary>A restricted amount and rows scoped by branch claims.</summary>
+public class Payslip
+{
+    public int Id { get; set; }
+    public string Employee { get; set; } = "";
+    public decimal? Amount { get; set; }
+    public int Branch { get; set; }
+}
+
+[CrudPage("payslips", Entity = typeof(Payslip))]
+[ScopeBy(nameof(Payslip.Branch), "branch_id")]
+public class PayslipModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Employee { get; set; } = "";
+
+    [Grid, Search(Op.Gte), Field, Restricted("amount")]
+    public decimal? Amount { get; set; }
+
+    [Grid, Field]
+    public int Branch { get; set; }
+}
+
 /// <summary>Soft delete (Auto: the entity has IsDeleted), tenant-owned.</summary>
 public class Draft
 {
@@ -211,6 +236,7 @@ public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
     public DbSet<Country> Countries => Set<Country>();
     public DbSet<NoteComment> NoteComments => Set<NoteComment>();
     public DbSet<Draft> Drafts => Set<Draft>();
+    public DbSet<Payslip> Payslips => Set<Payslip>();
 }
 
 // ----------------------------------------------------------------- test sign-in
@@ -232,6 +258,7 @@ public sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions>
         claims.AddRange(Split("X-Test-Permissions").Select(p => new Claim("permission", p)));
         claims.AddRange(Split("X-Test-Roles").Select(r => new Claim(ClaimTypes.Role, r)));
         claims.AddRange(Split("X-Test-Tenants").Select(t => new Claim("tenant_id", t)));
+        claims.AddRange(Split("X-Test-Branches").Select(b => new Claim("branch_id", b)));
 
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));

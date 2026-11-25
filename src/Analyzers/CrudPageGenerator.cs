@@ -75,7 +75,8 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
                           || n.StartsWith("ArchitectureEngine.Core.Services.CrudService<", StringComparison.Ordinal));
         var implements = type.AllInterfaces.Any(i => i.OriginalDefinition.ToDisplayString() is var n
             && (n.StartsWith(Abstractions + ".ICrudEventHandler<", StringComparison.Ordinal)
-                || n.StartsWith(Abstractions + ".ICrudBehavior<", StringComparison.Ordinal)));
+                || n.StartsWith(Abstractions + ".ICrudBehavior<", StringComparison.Ordinal)
+                || n.StartsWith(Abstractions + ".ICrudRowRule<", StringComparison.Ordinal)));
 
         // Open generics: only behaviors (one type parameter) are registered as open types.
         if (type.IsGenericType && !(implements && type.TypeParameters.Length == 1)) return null;
@@ -106,15 +107,21 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
         var permission = attribute.NamedArguments.FirstOrDefault(a => a.Key == "Permission").Value.Value as string ?? id!;
 
         var fields = new List<string>();
+        var restrictions = new SortedSet<string>(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var t = (ITypeSymbol?)model; t is not null && t.SpecialType != SpecialType.System_Object; t = t.BaseType)
             foreach (var p in t.GetMembers().OfType<IPropertySymbol>())
                 if (!p.IsStatic && !p.IsIndexer && p.GetMethod is not null && p.DeclaredAccessibility == Accessibility.Public && seen.Add(p.Name))
+                {
                     fields.Add(p.Name);
+                    var restricted = p.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == Abstractions + ".RestrictedAttribute");
+                    if (restricted?.ConstructorArguments.Length > 0 && restricted.ConstructorArguments[0].Value is string r && r.Length > 0)
+                        restrictions.Add(r);
+                }
 
         var ns = model.ContainingNamespace.IsGlobalNamespace ? "" : model.ContainingNamespace.ToDisplayString();
         var accessibility = model.DeclaredAccessibility == Accessibility.Public && model.ContainingType is null ? "public" : "internal";
-        return new PageNames(ns, model.Name, accessibility, id!, permission, string.Join("|", fields));
+        return new PageNames(ns, model.Name, accessibility, id!, permission, string.Join("|", fields), string.Join("|", restrictions));
     }
 
     private static string TypedNames(string ns, List<PageNames> pages)
@@ -165,8 +172,20 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
             foreach (var action in new[] { "View", "Create", "Update", "Delete", "Restore", "Purge" })
                 s.Append(i).Append("        public const string ").Append(action).Append(" = ")
                  .Append(Literal($"crud:{page.Permission}:{action.ToLowerInvariant()}")).AppendLine(";");
-            s.Append(i).Append("        /// <summary>Every action except purge, which needs its own claim.</summary>").AppendLine();
+            s.Append(i).Append("        /// <summary>Every action except purge, restricted fields and all rows, which need their own claims.</summary>").AppendLine();
             s.Append(i).Append("        public const string All = ").Append(Literal($"crud:{page.Permission}:*")).AppendLine(";");
+            s.Append(i).Append("        /// <summary>Skips the page's row rules ([OwnRows], [ScopeBy], custom rules).</summary>").AppendLine();
+            s.Append(i).Append("        public const string AllRows = ").Append(Literal($"crud:{page.Permission}:all")).AppendLine(";");
+            foreach (var restriction in page.Restrictions.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var restrictionClass = Pascal(restriction);
+                s.Append(i).Append("        /// <summary>The restricted field <c>").Append(restriction).AppendLine("</c>.</summary>");
+                s.Append(i).Append("        public static class ").AppendLine(restrictionClass);
+                s.Append(i).AppendLine("        {");
+                s.Append(i).Append("            public const string View = ").Append(Literal($"crud:{page.Permission}:{restriction}:view")).AppendLine(";");
+                s.Append(i).Append("            public const string Edit = ").Append(Literal($"crud:{page.Permission}:{restriction}:edit")).AppendLine(";");
+                s.Append(i).AppendLine("        }");
+            }
             s.Append(i).AppendLine("    }");
             s.Append(i).AppendLine("}");
             s.AppendLine();
@@ -197,10 +216,19 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
         return new string(chars);
     }
 
+    /// <summary>A restriction name as a class name: <c>base-salary</c> → <c>BaseSalary</c> (never clashing with the action constants).</summary>
+    private static string Pascal(string name)
+    {
+        var text = string.Concat(name.Split(new[] { '-' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(part => char.ToUpperInvariant(part[0]) + part.Substring(1)));
+        if (text.Length == 0 || char.IsDigit(text[0])) text = "_" + text;
+        return text is "View" or "Create" or "Update" or "Delete" or "Restore" or "Purge" or "All" or "AllRows" ? text + "Field" : text;
+    }
+
     private static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
     /// <summary>What a page contributes to the typed names (all strings, so the incremental cache compares by value).</summary>
-    private readonly struct PageNames(string ns, string model, string accessibility, string id, string permission, string fields) : IEquatable<PageNames>
+    private readonly struct PageNames(string ns, string model, string accessibility, string id, string permission, string fields, string restrictions) : IEquatable<PageNames>
     {
         public string Namespace { get; } = ns;
         public string Model { get; } = model;
@@ -208,10 +236,11 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
         public string Id { get; } = id;
         public string Permission { get; } = permission;
         public string Fields { get; } = fields;
+        public string Restrictions { get; } = restrictions;
 
         public bool Equals(PageNames other) =>
             Namespace == other.Namespace && Model == other.Model && Accessibility == other.Accessibility
-            && Id == other.Id && Permission == other.Permission && Fields == other.Fields;
+            && Id == other.Id && Permission == other.Permission && Fields == other.Fields && Restrictions == other.Restrictions;
 
         public override bool Equals(object? obj) => obj is PageNames other && Equals(other);
 

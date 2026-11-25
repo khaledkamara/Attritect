@@ -34,6 +34,11 @@ First preview.
   `IFullAudited`; your own interfaces via `MapAuditFields`; EF interceptor fills created/modified/deleted at and by;
   `ApplyCrudConventions` adds the `"SoftDelete"` named filter and filtered unique indexes.
 
+### Field and row access
+- `[Restricted("name")]` fields: hidden, read-only or editable by claims `crud:{page}:{name}:view/edit`.
+- Row rules: `[OwnRows]`, `[ScopeBy(property, claim)]`, `ICrudRowRule<TEntity>`; skipped by `crud:{page}:all`.
+- Named rights (restricted fields, all rows, purge) are never granted by wildcards.
+
 ### Localization
 - Translated titles, labels and messages through `IStringLocalizer`; schema culture, direction and calendar
   (Hijri Umm al-Qura); UTC audit times.

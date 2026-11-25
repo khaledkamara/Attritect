@@ -80,7 +80,10 @@ types) and typed names such as `CrudPages.Course.Fields.DurationWeeks` and `Crud
 checks on every build, and a release workflow that publishes only after approval ([releasing](docs/releasing.md)).
 Nothing is published yet: the product name comes first.
 
-249 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
+**Field and row access**: `[Restricted]` fields need their own claims; `[OwnRows]`, `[ScopeBy]` and custom
+`ICrudRowRule<T>` limit rows; enforced on every read and write, and in the pro export, import and history.
+
+261 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
 public class CityEvents : CrudPageEvents<CityModel>

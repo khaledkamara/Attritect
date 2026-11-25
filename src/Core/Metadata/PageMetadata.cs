@@ -86,6 +86,12 @@ public sealed class PageMetadata
     /// <summary>The entity property stamped with the deleting user on soft delete, if any.</summary>
     public PropertyInfo? DeletedByProperty { get; init; }
 
+    /// <summary><c>[OwnRows]</c>: callers see only rows they created (unless <c>crud:{page}:all</c>).</summary>
+    public bool OwnRows { get; init; }
+
+    /// <summary><c>[ScopeBy]</c> rules: entity property and the claim type holding the allowed values.</summary>
+    public IReadOnlyList<(string Property, string ClaimType)> ScopeBy { get; init; } = [];
+
     /// <summary>Startup warnings about this page (e.g. a misspelled soft-delete flag).</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
@@ -147,6 +153,7 @@ public sealed class PropertyMetadata
         IsUnique = unique is not null;
         UniquePerTenant = unique?.PerTenant ?? true;
         IsComputed = property.IsDefined(typeof(ComputedAttribute), true);
+        Restriction = property.GetCustomAttribute<RestrictedAttribute>()?.Name;
 
         var stringLength = property.GetCustomAttribute<System.ComponentModel.DataAnnotations.StringLengthAttribute>();
         var maxLength = property.GetCustomAttribute<System.ComponentModel.DataAnnotations.MaxLengthAttribute>();
@@ -164,6 +171,9 @@ public sealed class PropertyMetadata
 
     /// <summary>The model property.</summary>
     public PropertyInfo Property { get; }
+
+    /// <summary>The <c>[Restricted]</c> name (claims <c>crud:{page}:{name}:view/edit</c>), or null.</summary>
+    public string? Restriction { get; }
 
     /// <summary>Property name.</summary>
     public string Name => Property.Name;

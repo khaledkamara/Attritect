@@ -12,6 +12,10 @@ public class AllowAllPermissionProvider(ILogger<AllowAllPermissionProvider> logg
     private int _warned;
 
     /// <inheritdoc />
+    public virtual ValueTask<bool> IsAllowedAsync(string permission, string right, CancellationToken cancellationToken) =>
+        IsAllowedAsync(permission, CrudAction.View, cancellationToken);
+
+    /// <inheritdoc />
     public virtual ValueTask<bool> IsAllowedAsync(string permission, CrudAction action, CancellationToken cancellationToken)
     {
         if (Interlocked.Exchange(ref _warned, 1) == 0)

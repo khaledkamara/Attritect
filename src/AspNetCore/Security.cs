@@ -23,6 +23,19 @@ public class ClaimsPermissionProvider(IHttpContextAccessor accessor, CrudHttpOpt
         return ValueTask.FromResult(user is not null && IsAllowed(user, permission, action));
     }
 
+    /// <summary>
+    /// Named rights (restricted fields <c>{name}:view</c>/<c>:edit</c>, all rows <c>all</c>): only the exact claim
+    /// <c>crud:{page}:{right}</c> or the host role; wildcards never grant them.
+    /// </summary>
+    public virtual ValueTask<bool> IsAllowedAsync(string permission, string right, CancellationToken cancellationToken)
+    {
+        var user = accessor.HttpContext?.User;
+        if (user?.Identity?.IsAuthenticated != true) return ValueTask.FromResult(false);
+        if (options.HostRole is { } hostRole && user.IsInRole(hostRole)) return ValueTask.FromResult(true);
+        var claim = $"crud:{permission}:{right}";
+        return ValueTask.FromResult(user.FindAll(options.PermissionClaimType).Any(c => string.Equals(c.Value, claim, StringComparison.OrdinalIgnoreCase)));
+    }
+
     /// <summary>Checks one user against one permission.</summary>
     protected virtual bool IsAllowed(ClaimsPrincipal user, string permission, CrudAction action)
     {
@@ -109,5 +122,11 @@ public class HttpCrudUser(IHttpContextAccessor accessor) : ICrudUser
     public virtual string? Id => accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user
         ? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value ?? user.Identity?.Name
         : null;
+
+    /// <inheritdoc />
+    public virtual IReadOnlyList<string> ClaimValues(string claimType) =>
+        accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user
+            ? user.FindAll(claimType).SelectMany(c => c.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToList()
+            : [];
 }
 

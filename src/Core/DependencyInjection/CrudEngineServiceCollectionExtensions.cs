@@ -51,6 +51,7 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddSingleton<ICrudPermissionProvider, AllowAllPermissionProvider>();
         services.TryAddSingleton<ICrudUser, ArchitectureEngine.Core.Security.NoCrudUser>();
         services.TryAddSingleton(options.AuditFields);
+        services.TryAddScoped<ArchitectureEngine.Core.Security.CrudAccess>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<ITenantContext, NoTenantContext>();
         services.TryAddSingleton<CrudQueryContext>();
@@ -68,6 +69,7 @@ public static class CrudEngineServiceCollectionExtensions
             RegisterPage(services, options, page, concrete);
 
         RegisterEventHandlers(services, concrete);
+        RegisterRowRules(services, concrete);
         RegisterBehaviors(services, types);
 
         return new CrudEngineBuilder(services, options, registry);
@@ -91,6 +93,16 @@ public static class CrudEngineServiceCollectionExtensions
             services.TryAddScoped(type);
             foreach (var serviceType in handled)
                 services.AddScoped(serviceType, sp => sp.GetRequiredService(type));
+        }
+    }
+
+    /// <summary>Registers every <c>ICrudRowRule&lt;T&gt;</c> found (scoped).</summary>
+    private static void RegisterRowRules(IServiceCollection services, Type[] candidates)
+    {
+        foreach (var type in candidates)
+        {
+            foreach (var serviceType in type.GetInterfaces().Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ICrudRowRule<>)))
+                services.AddScoped(serviceType, type);
         }
     }
 

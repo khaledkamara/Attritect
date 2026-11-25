@@ -1213,6 +1213,7 @@ tests proving the other methods keep their default behavior.
 | 25 | Delete mode | `[CrudPage(Delete = ...)]`, **default Auto**: soft when the entity has `IsDeleted`, hard otherwise; deleted rows hidden by the engine, free their unique values (restore refuses a duplicate), can't be deleted while referenced; restore permission, purge only for the host or an explicit `crud:{page}:purge` (§6.7) |
 | 26 | Restore key | Restoring a hard-deleted row reuses its old key when the database allows it, else a new key; soft-delete pages always keep the key (§6.7, §14.3) |
 | 27 | Audit fields | Fifth free package `Contracts` (interfaces only) plus "bring your own interface" mapping and case-insensitive names with typo warnings; `string?` or generic user key; filled by an EF save interceptor (all saves); EF named filter `"SoftDelete"`; UTC `DateTime` (§6.8) |
+| 28 | Field and row access | `[Restricted("name")]` fields (claims `{name}:view` / `:edit`, read-only keeps the stored value); row rules `[OwnRows]`, `[ScopeBy]`, `ICrudRowRule<T>`, skipped by `crud:{page}:all`; named rights only by exact claims or the host role (never wildcards); enforced in pro export, import and history too |
 
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions

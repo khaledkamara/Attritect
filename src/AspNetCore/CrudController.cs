@@ -5,6 +5,7 @@ using ArchitectureEngine.Core.Schema;
 using ArchitectureEngine.Core.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchitectureEngine.AspNetCore;
 
@@ -130,7 +131,9 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     {
         if (await AuthorizeAsync(CrudAction.View, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
         var permissions = await GetPermissionsAsync(cancellationToken).ConfigureAwait(false);
-        var schema = Context.SchemaBuilder.Build(PageMetadata, permissions);
+        var access = await HttpContext.RequestServices.GetRequiredService<ArchitectureEngine.Core.Security.CrudAccess>()
+            .FieldsAsync(PageMetadata, cancellationToken).ConfigureAwait(false);
+        var schema = Context.SchemaBuilder.Build(PageMetadata, permissions, access);
         return ToActionResult(await PreloadLookupsAsync(schema, cancellationToken).ConfigureAwait(false));
     }
 

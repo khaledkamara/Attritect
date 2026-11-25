@@ -43,10 +43,14 @@ public class PageReaderContext<TModel, TSource>(
     CrudQueryBuilder<TModel, TSource> query,
     PageMapper<TModel, TSource> mapper,
     ITenantContext tenant,
-    CrudEngineOptions options)
+    CrudEngineOptions options,
+    ArchitectureEngine.Core.Security.CrudAccess access)
     where TModel : class
     where TSource : class
 {
+    /// <summary>Field and row access of the current caller.</summary>
+    public virtual ArchitectureEngine.Core.Security.CrudAccess Access { get; } = access;
+
     /// <summary>Engine options.</summary>
     public virtual CrudEngineOptions Options { get; } = options;
 
@@ -124,8 +128,11 @@ public class PageReader<TModel, TSource>(PageReaderContext<TModel, TSource> cont
     protected virtual IQueryable<TSource> Source(bool consistent) => Source(consistent, RowState.Active);
 
     /// <summary>The tenant-scoped source, able to include soft-deleted rows when <paramref name="rows"/> asks for them.</summary>
-    protected virtual IQueryable<TSource> Source(bool consistent, RowState rows) =>
-        Context.Query.ApplyTenantScope(StoreFor(consistent).Query<TSource>(rows), Context.Tenant, forWrite: false);
+    protected virtual IQueryable<TSource> Source(bool consistent, RowState rows)
+    {
+        var source = Context.Query.ApplyTenantScope(StoreFor(consistent).Query<TSource>(rows), Context.Tenant, forWrite: false);
+        return Context.Access.RowFilter<TSource>(Context.Page) is { } rowFilter ? source.Where(rowFilter) : source;
+    }
 
     /// <summary>The read store, or the write store for consistent reads.</summary>
     protected virtual ICrudReadStore StoreFor(bool consistent) =>

@@ -92,10 +92,14 @@ public class CrudServiceContext<TModel, TEntity>(
     ValueParser parser,
     ITenantContext tenant,
     CrudText text,
-    IServiceProvider services)
+    IServiceProvider services,
+    ArchitectureEngine.Core.Security.CrudAccess access)
     where TModel : class
     where TEntity : class
 {
+    /// <summary>Field and row access of the current caller.</summary>
+    public virtual ArchitectureEngine.Core.Security.CrudAccess Access { get; } = access;
+
     /// <summary>All pages (for lookups and parents).</summary>
     public virtual PageRegistry Registry { get; } = registry ?? throw new ArgumentNullException(nameof(registry));
 
@@ -222,11 +226,17 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
-    public virtual Task ValidateAsync(TModel model, object? id = null, CancellationToken cancellationToken = default)
+    public virtual async Task ValidateAsync(TModel model, object? id = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(model);
         EnsureCanWrite();
-        return ValidateCoreAsync(model, id is null ? null : Context.Query.ParseKey(id), cancellationToken);
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
+        var key = id is null ? null : Context.Query.ParseKey(id);
+        if (key is null)
+            ClearReadOnlyFields(model);
+        else if (await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) is { } entity)
+            KeepReadOnlyFields(model, entity);
+        await ValidateCoreAsync(model, key, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -284,7 +294,10 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual async Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default)
     {
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var property = PageMetadata.Find(field ?? string.Empty);
+        if (property is not null && Context.Access.Fields(PageMetadata).Hidden.Contains(property.Name))
+            throw new CrudValidationException("field", Context.Text.Format("You can't check '{0}'.", property.JsonName));
         if (property is not { IsUnique: true })
             throw new CrudValidationException("field", $"'{field}' isn't a unique field.");
 
@@ -294,14 +307,19 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
-    public virtual Task<IReadOnlyList<LookupItem>> LookupAsync(string? search, IReadOnlyList<string>? ids, int take, CancellationToken cancellationToken = default) =>
-        Context.Reader.LookupAsync(search, ids, take, cancellationToken);
+    public virtual async Task<IReadOnlyList<LookupItem>> LookupAsync(string? search, IReadOnlyList<string>? ids, int take, CancellationToken cancellationToken = default)
+    {
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
+        return await Context.Reader.LookupAsync(search, ids, take, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
-    public virtual Task<bool> IsVisibleAsync(object id, CancellationToken cancellationToken = default)
+    public virtual async Task<bool> IsVisibleAsync(object id, CancellationToken cancellationToken = default)
     {
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var key = Context.Query.ParseKey(id);
-        return Context.Writes.AnyAsync(Context.Query.ApplyFixedFilters(ConsistentQuery()).Where(Context.Query.KeyEquals(key)), cancellationToken);
+        return await Context.Writes.AnyAsync(Context.Query.ApplyFixedFilters(ConsistentQuery()).Where(Context.Query.KeyEquals(key)), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // ================================================================ core steps
@@ -321,6 +339,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual async Task<PagedResult<TModel>> ListRowsAsync(PageQuery query, RowState rows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
+        EnsureNotProbingHiddenFields(query);
         var listing = new Listing<TModel>(PageMetadata.Id, query, Context.Services);
         await PublishBeforeAsync(listing, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(listing, cancelMeansForbidden: true);
@@ -335,6 +355,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var total = await Context.Reader.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
         var items = await Context.Reader.Store.ToListAsync(Context.Query.ApplyPaging(projected, page, size), cancellationToken)
             .ConfigureAwait(false);
+        foreach (var item in items) Redact(item);
         var result = new PagedResult<TModel>(items, total, page, size);
 
         await PublishAfterReadAsync(new Listed<TModel>(PageMetadata.Id, query, result, Context.Services), cancellationToken).ConfigureAwait(false);
@@ -344,6 +365,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>Get: <c>Viewing</c> → load → <c>Viewed</c>.</summary>
     protected virtual async Task<TModel> GetCoreAsync(object id, CancellationToken cancellationToken)
     {
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var key = Context.Query.ParseKey(id);
         var viewing = new Viewing<TModel>(PageMetadata.Id, key, Context.Services);
         await PublishBeforeAsync(viewing, cancellationToken).ConfigureAwait(false);
@@ -351,7 +373,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         var model = await LoadModelAsync(key, consistent: false, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
         await PublishAfterReadAsync(new Viewed<TModel>(PageMetadata.Id, key, model, Context.Services), cancellationToken).ConfigureAwait(false);
-        return model;
+        return Redact(model);
     }
 
     /// <summary>Create: validate (+ <c>Validating</c>) → <c>Creating</c> → map → stamp → save → <c>Created</c>.</summary>
@@ -359,6 +381,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         ArgumentNullException.ThrowIfNull(model);
         EnsureCanWrite();
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
+        ClearReadOnlyFields(model);
         await ValidateCoreAsync(model, existingKey: null, cancellationToken).ConfigureAwait(false);
 
         var creating = new Creating<TModel>(PageMetadata.Id, model, Context.Services);
@@ -368,16 +392,17 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var entity = CreateEntity();
         await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        EnsureInRowScope(entity);
         var domainEvents = TakeDomainEvents(entity);
 
-        return await CommitAsync(
+        return Redact(await CommitAsync(
             async ct =>
             {
                 await PersistAsync(entity, isNew: true, ct).ConfigureAwait(false);
                 return await MapToModelAsync(entity, ct).ConfigureAwait(false);
             },
             saved => new Created<TModel>(PageMetadata.Id, Context.Mapper.GetEntityKey(entity), saved, Context.Services),
-            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
+            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Create with a given key: key free (any row, any tenant)? → validate → <c>Creating</c> → map → stamp → set key → save → <c>Created</c>.</summary>
@@ -386,6 +411,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(id);
         EnsureCanWrite();
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
+        ClearReadOnlyFields(model);
         var key = Context.Query.ParseKey(id);
         if (PageMetadata.Key.EntityPath is not [var keyProperty] || !keyProperty.CanWrite)
             throw new CrudConflictException(Context.Text.Format("'{0}' can't create rows with a chosen key.", PageMetadata.Id));
@@ -401,16 +428,17 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
         keyProperty.SetValue(entity, key);
+        EnsureInRowScope(entity);
         var domainEvents = TakeDomainEvents(entity);
 
-        return await CommitAsync(
+        return Redact(await CommitAsync(
             async ct =>
             {
                 await PersistWithKeyAsync(entity, ct).ConfigureAwait(false);
                 return await MapToModelAsync(entity, ct).ConfigureAwait(false);
             },
             saved => new Created<TModel>(PageMetadata.Id, key, saved, Context.Services),
-            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
+            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -425,8 +453,10 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         ArgumentNullException.ThrowIfNull(model);
         EnsureCanWrite();
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
+        KeepReadOnlyFields(model, entity);
         EnsureParentUnchanged(model, entity);
         await ValidateCoreAsync(model, key, cancellationToken).ConfigureAwait(false);
 
@@ -440,22 +470,24 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         await MapToEntityAsync(model, entity, isNew: false, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: false, cancellationToken).ConfigureAwait(false);
+        EnsureInRowScope(entity);
         var domainEvents = TakeDomainEvents(entity);
 
-        return await CommitAsync(
+        return Redact(await CommitAsync(
             async ct =>
             {
                 await PersistAsync(entity, isNew: false, ct).ConfigureAwait(false);
                 return await MapToModelAsync(entity, ct).ConfigureAwait(false);
             },
             saved => new Updated<TModel>(PageMetadata.Id, key, saved, Context.Services),
-            typeof(Updated<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
+            typeof(Updated<TModel>), domainEvents, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Delete: load → <c>Deleting</c> (can veto) → remove → <c>Deleted</c>.</summary>
     protected virtual async Task DeleteCoreAsync(object id, CancellationToken cancellationToken)
     {
         EnsureCanWrite();
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
 
@@ -484,6 +516,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         EnsureSoftDelete();
         EnsureCanWrite();
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
         var model = await Context.Reader.LoadAsync(key, consistent: true, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
@@ -495,14 +528,14 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         ThrowIfStopped(restoring);
 
         MarkDeleted(entity, deleted: false);
-        return await CommitAsync(
+        return Redact(await CommitAsync(
             async ct =>
             {
                 await Context.Writes.SaveChangesAsync(ct).ConfigureAwait(false);
                 return await MapToModelAsync(entity, ct).ConfigureAwait(false);
             },
             saved => new Restored<TModel>(PageMetadata.Id, key, saved, Context.Services),
-            typeof(Restored<TModel>), [], cancellationToken).ConfigureAwait(false);
+            typeof(Restored<TModel>), [], cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -527,6 +560,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     {
         EnsureSoftDelete();
         EnsureCanWrite();
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var key = Context.Query.ParseKey(id);
         var entity = await FindForUpdateAsync(key, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
         var model = await Context.Reader.LoadAsync(key, consistent: true, RowState.Deleted, cancellationToken).ConfigureAwait(false) ?? throw NotFound(id);
@@ -642,7 +676,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// consistent: unique checks and foreign-key checks. Lists and gets use the reader (read side).
     /// </summary>
     protected virtual IQueryable<TEntity> ConsistentQuery() =>
-        Context.Query.ApplyTenantScope(Context.Writes.Query<TEntity>(), Context.Tenant, forWrite: false);
+        ApplyRowScope(Context.Query.ApplyTenantScope(Context.Writes.Query<TEntity>(), Context.Tenant, forWrite: false));
 
     /// <summary>Loads one row as a page model (no events): from the read side, or the write side when <paramref name="consistent"/>.</summary>
     protected virtual Task<TModel?> LoadModelAsync(object key, bool consistent, CancellationToken cancellationToken) =>
@@ -658,9 +692,80 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>Loads a tracked entity among active or soft-deleted rows the caller may change.</summary>
     protected virtual Task<TEntity?> FindForUpdateAsync(object key, RowState rows, CancellationToken cancellationToken)
     {
-        var scoped = Context.Query.ApplyTenantScope(Context.Writes.QueryForUpdate<TEntity>(rows), Context.Tenant, forWrite: true);
+        var scoped = ApplyRowScope(Context.Query.ApplyTenantScope(Context.Writes.QueryForUpdate<TEntity>(rows), Context.Tenant, forWrite: true));
         var query = Context.Query.ApplyFixedFilters(scoped, rows).Where(Context.Query.KeyEquals(key));
         return Context.Writes.FirstOrDefaultAsync(query, cancellationToken);
+    }
+
+    // ================================================================ field and row access
+
+    /// <summary>Works out the caller's field and row access for this page (once per request).</summary>
+    protected virtual Task PrepareAccessAsync(CancellationToken cancellationToken) => Context.Access.PrepareAsync(PageMetadata, cancellationToken);
+
+    /// <summary>Keeps only the rows the caller's row rules allow (own rows, scope by claim, custom rules).</summary>
+    protected virtual IQueryable<TEntity> ApplyRowScope(IQueryable<TEntity> query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter ? query.Where(filter) : query;
+    }
+
+    /// <summary>A new or changed row must stay inside the caller's row rules (403 otherwise).</summary>
+    protected virtual void EnsureInRowScope(TEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        if (Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter && !filter.Compile()(entity))
+            throw new CrudForbiddenException(Context.Text.Format("This {0} would be outside the rows you may change.", Context.Text.Translate(PageMetadata.ItemTitle)));
+    }
+
+    /// <summary>Removes values the caller may not see ([Restricted] without view).</summary>
+    protected virtual TModel Redact(TModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        foreach (var name in Context.Access.Fields(PageMetadata).Hidden)
+            SetDefault(model, PageMetadata.Find(name)!.Property);
+        return model;
+    }
+
+    /// <summary>A new row: values of fields the caller may not change are ignored.</summary>
+    protected virtual void ClearReadOnlyFields(TModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        foreach (var name in Context.Access.Fields(PageMetadata).ReadOnly)
+            SetDefault(model, PageMetadata.Find(name)!.Property);
+    }
+
+    /// <summary>An update: fields the caller may not change keep their stored values.</summary>
+    protected virtual void KeepReadOnlyFields(TModel model, TEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(entity);
+        foreach (var name in Context.Access.Fields(PageMetadata).ReadOnly)
+        {
+            var property = PageMetadata.Find(name)!;
+            if (property.EntityPath is not [var stored] || !property.Property.CanWrite) continue;
+            var value = stored.GetValue(entity);
+            if (value is null || property.ClrType.IsInstanceOfType(value)) property.Property.SetValue(model, value);
+        }
+    }
+
+    /// <summary>Filters and sorts can't use hidden fields (they would reveal the values).</summary>
+    protected virtual void EnsureNotProbingHiddenFields(PageQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var hidden = Context.Access.Fields(PageMetadata).Hidden;
+        if (hidden.Count == 0) return;
+        var names = hidden.Select(n => PageMetadata.Find(n)!.JsonName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in query.Filters.Keys.Where(k => names.Contains(k.Split('.')[0])))
+            throw new CrudValidationException(key, Context.Text.Format("You can't filter on '{0}'.", key.Split('.')[0]));
+        foreach (var sort in query.Sort.Where(s => names.Contains(s.Field)))
+            throw new CrudValidationException("sort", Context.Text.Format("You can't sort on '{0}'.", sort.Field));
+    }
+
+    private static void SetDefault(object target, PropertyInfo property)
+    {
+        if (!property.CanWrite) return;
+        var type = property.PropertyType;
+        property.SetValue(target, type.IsValueType && Nullable.GetUnderlyingType(type) is null ? Activator.CreateInstance(type) : null);
     }
 
     /// <summary>Restore, purge and the deleted list only exist on soft-delete pages.</summary>
@@ -871,6 +976,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual Task StampAsync(TEntity entity, bool isNew, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entity);
+        if (isNew) StampCreator(entity);
         if (!isNew || PageMetadata.TenantProperty is not { } tenantProperty)
             return Task.CompletedTask;
 
@@ -882,6 +988,21 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         tenantProperty.SetValue(entity, tenantId); // null = shared row (host only, SharedWithTenantRows)
         return Task.CompletedTask;
+    }
+
+    /// <summary>Fills created at/by on a new row when empty (the EF interceptor does too; row rules need it before the save).</summary>
+    protected virtual void StampCreator(TEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var resolver = Context.Services.GetRequiredService<AuditFieldResolver>();
+        var f = resolver.Resolve(typeof(TEntity));
+        if (f[AuditField.CreatedBy] is { } by && by.GetValue(entity) is null)
+            by.SetValue(entity, resolver.ConvertUser(Context.Services.GetService<ICrudUser>()?.Id, by.PropertyType));
+        if (f[AuditField.CreatedAt] is { } at && at.GetValue(entity) is null or DateTime { Ticks: 0 } or DateTimeOffset { Ticks: 0 })
+        {
+            var now = (Context.Services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow();
+            at.SetValue(entity, (Nullable.GetUnderlyingType(at.PropertyType) ?? at.PropertyType) == typeof(DateTimeOffset) ? (object)now : now.UtcDateTime);
+        }
     }
 
     /// <summary>Adds (when new) and saves.</summary>

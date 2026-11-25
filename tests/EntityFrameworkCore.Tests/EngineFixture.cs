@@ -15,6 +15,9 @@ public sealed class EngineFixture : IAsyncDisposable
     /// <summary>The signed-in user (change Id between calls).</summary>
     public TestUser User { get; } = new();
 
+    /// <summary>Permissions (everything allowed until a test denies a named right).</summary>
+    public TestPermissions Permissions { get; } = new();
+
     public EngineFixture(Action<CrudEngineOptions>? configure = null, Action<IServiceCollection, CrudEngineBuilder>? extra = null)
     {
         _connection.Open();
@@ -23,6 +26,7 @@ public sealed class EngineFixture : IAsyncDisposable
         services.AddLogging();
         services.AddEventLog();
         services.AddSingleton<ArchitectureEngine.Abstractions.ICrudUser>(User);
+        services.AddSingleton<ArchitectureEngine.Abstractions.ICrudPermissionProvider>(Permissions);
         services.AddDbContext<TestDb>(o => o.UseSqlite(_connection));
         services.AddCrudEngine(o =>
                 {

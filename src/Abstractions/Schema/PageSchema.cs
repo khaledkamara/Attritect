@@ -133,6 +133,9 @@ public sealed record FieldSchema(
 {
     /// <summary>Options source, for lookup and parent fields.</summary>
     public LookupSchema? Lookup { get; init; }
+
+    /// <summary>True when the caller may see but not change this field (a restricted field without edit rights).</summary>
+    public bool ReadOnly { get; init; }
 }
 
 /// <summary>A row action.</summary>

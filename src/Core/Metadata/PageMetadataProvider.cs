@@ -57,10 +57,13 @@ public class PageMetadataProvider
             SoftDeleteProperty = softDelete,
             DeletedAtProperty = deletedAt,
             DeletedByProperty = deletedBy,
+            OwnRows = modelType.IsDefined(typeof(OwnRowsAttribute), false),
+            ScopeBy = modelType.GetCustomAttributes<ScopeByAttribute>(false).Select(s => (s.Property, s.ClaimType)).ToList(),
             Warnings = options.AuditFields.Resolve(entityType).Warnings.Select(w => $"Page '{page.Id}': {w}").ToList(),
         };
 
         Validate(metadata);
+        ValidateAccess(metadata, options);
         return metadata;
     }
 
@@ -99,6 +102,38 @@ public class PageMetadataProvider
 
         return properties.FirstOrDefault(p => IsText(p) && p.Name is "Name" or "Title")
             ?? properties.FirstOrDefault(p => IsText(p) && p.Grid is not null);
+    }
+
+    /// <summary>Checks <c>[Restricted]</c>, <c>[OwnRows]</c> and <c>[ScopeBy]</c> against the entity (and read entity).</summary>
+    public virtual void ValidateAccess(PageMetadata page, CrudEngineOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(options);
+        foreach (var p in page.Properties.Where(p => p.Restriction is not null))
+        {
+            if (p == page.Key)
+                throw new InvalidOperationException($"Page '{page.Id}': the key '{p.Name}' can't be [Restricted].");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(p.Restriction!, "^[A-Za-z0-9-]+$"))
+                throw new InvalidOperationException($"Page '{page.Id}', property '{p.Name}': [Restricted(\"{p.Restriction}\")] may use letters, digits and '-' only.");
+        }
+
+        var types = new[] { page.EntityType, page.ReadType }.Distinct().ToList();
+        if (page.OwnRows)
+        {
+            var createdBy = options.AuditFields.Resolve(page.EntityType)[AuditField.CreatedBy]
+                ?? throw new InvalidOperationException(
+                    $"Page '{page.Id}': [OwnRows] needs a 'CreatedBy' on '{page.EntityType.Name}' (implement ICreationAudited, or map your own interface).");
+            if (types.Any(t => t.GetProperty(createdBy.Name) is null))
+                throw new InvalidOperationException($"Page '{page.Id}': [OwnRows] needs '{createdBy.Name}' on the read entity '{page.ReadType.Name}' too.");
+        }
+
+        foreach (var (property, claim) in page.ScopeBy)
+        {
+            if (string.IsNullOrWhiteSpace(claim))
+                throw new InvalidOperationException($"Page '{page.Id}': [ScopeBy(\"{property}\")] needs a claim type.");
+            if (types.FirstOrDefault(t => t.GetProperty(property) is null) is { } missing)
+                throw new InvalidOperationException($"Page '{page.Id}': [ScopeBy(\"{property}\", ...)] needs '{property}' on '{missing.Name}'.");
+        }
     }
 
     /// <summary>
