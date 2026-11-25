@@ -70,7 +70,7 @@ public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
     /// Creates a row with the given key instead of a generated one, e.g. to bring back a hard-deleted row under
     /// its old key. Same validation, events and stamping as a create. Throws <see cref="CrudConflictException"/>
     /// when the key is already used (by any row) or the database refuses an explicit key (e.g. SQL Server
-    /// identity columns without <c>IDENTITY_INSERT</c>: override <c>PersistWithKeyAsync</c> to allow it).
+    /// identity columns: the EF store switches <c>IDENTITY_INSERT</c> on for that save).
     /// </summary>
     Task<TModel> CreateWithKeyAsync(TModel model, object key, CancellationToken cancellationToken = default);
 
@@ -468,11 +468,11 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <summary>
-    /// Inserts a new row whose key is already set. Override for databases that need a switch to accept explicit
-    /// keys (SQL Server: <c>SET IDENTITY_INSERT table ON</c> around the save, inside a transaction).
+    /// Inserts a new row whose key is already set, through the store's <see cref="ICrudWriteStore.AddWithKeyAsync"/>
+    /// (which allows explicit identity values where the database needs a switch, e.g. SQL Server).
     /// </summary>
     protected virtual Task PersistWithKeyAsync(TEntity entity, CancellationToken cancellationToken) =>
-        PersistAsync(entity, isNew: true, cancellationToken);
+        Context.Writes.AddWithKeyAsync(entity, cancellationToken);
 
     /// <summary>Update: load → validate (+ <c>Validating</c>) → <c>Updating</c> → map → stamp → save → <c>Updated</c>.</summary>
     protected virtual async Task<TModel> UpdateCoreAsync(object id, TModel model, CancellationToken cancellationToken)

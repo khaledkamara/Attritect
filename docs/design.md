@@ -1120,10 +1120,11 @@ app.MapCrudAudit();
   "Deleted items" on pages.
 - **Hard-deleted rows come back under their old key** (`RestoreWithSameKey`, default true) through the engine's
   free `ICrudService.CreateWithKeyAsync`, so links and history continue. If the key is taken or the database
-  refuses explicit keys, the restore falls back to a new key (result `keyReused: false`). SQL Server identity
-  columns need `IDENTITY_INSERT`: override `PersistWithKeyAsync` in a service base to switch it on. Deleted
-  items list the newest delete per row and leave out rows that exist again.
-- Known gap: entries can't be purged yet (retention is future work).
+  refuses explicit keys, the restore falls back to a new key (result `keyReused: false`). On SQL Server identity
+  columns the EF store switches `IDENTITY_INSERT` on for that one save (`ICrudWriteStore.AddWithKeyAsync`, tested
+  on LocalDB). Deleted items list the newest delete per row and leave out rows that exist again.
+- Retention: `KeepFor` / `KeepVersions` with a scheduled cleanup (`AddAuditCleanup<TContext>()`); a row's newest
+  entry is always kept.
 
 ### 14.4 Import and export (implemented in phase 5c, pro)
 

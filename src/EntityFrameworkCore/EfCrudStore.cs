@@ -66,6 +66,63 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
     /// <inheritdoc />
     public virtual void DiscardChanges() => DbContext.ChangeTracker.Clear();
 
+    /// <summary>
+    /// Inserts with an explicit key. On SQL Server, when the key is an identity column, the save runs between
+    /// <c>SET IDENTITY_INSERT table ON</c> and <c>OFF</c>, inside a transaction (the caller's, or its own).
+    /// </summary>
+    public virtual async Task AddWithKeyAsync<TEntity>(TEntity entity, CancellationToken cancellationToken) where TEntity : class
+    {
+        Add(entity);
+        if (IdentityInsertTable<TEntity>() is not { } table)
+        {
+            await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        var database = DbContext.Database;
+#pragma warning disable EF1003 // The table name comes from the EF model (not from input) and is bracket-quoted; it can't be a parameter.
+        var own = database.CurrentTransaction is null ? await database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false) : null;
+        try
+        {
+            await database.ExecuteSqlRawAsync("SET IDENTITY_INSERT " + table + " ON", cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                await database.ExecuteSqlRawAsync("SET IDENTITY_INSERT " + table + " OFF", CancellationToken.None).ConfigureAwait(false);
+            }
+
+            if (own is not null) await own.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (own is not null) await own.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+#pragma warning restore EF1003
+
+    /// <summary>
+    /// The quoted table name when explicit keys need <c>IDENTITY_INSERT</c>: SQL Server and a single-column key
+    /// generated as an identity column. Null otherwise.
+    /// </summary>
+    protected virtual string? IdentityInsertTable<TEntity>() where TEntity : class
+    {
+        if (DbContext.Database.ProviderName != "Microsoft.EntityFrameworkCore.SqlServer") return null;
+        var type = DbContext.Model.FindEntityType(typeof(TEntity));
+        if (type?.FindPrimaryKey() is not { Properties: [var key] } || key.ValueGenerated != Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd)
+            return null;
+
+        // Identity unless configured otherwise (sequence, HiLo): the property's strategy, else the model's default.
+        var strategy = key.FindAnnotation("SqlServer:ValueGenerationStrategy")?.Value ?? DbContext.Model.FindAnnotation("SqlServer:ValueGenerationStrategy")?.Value;
+        if (strategy is not null && strategy.ToString() != "IdentityColumn") return null;
+        if (type.GetTableName() is not { } name) return null;
+
+        static string Quote(string identifier) => "[" + identifier.Replace("]", "]]", StringComparison.Ordinal) + "]";
+        return type.GetSchema() is { } schema ? Quote(schema) + "." + Quote(name) : Quote(name);
+    }
+
     /// <summary>Turns database save errors into engine errors (HTTP 409). Override for provider-specific messages.</summary>
     protected virtual Exception TranslateSaveException(DbUpdateException exception) => exception switch
     {

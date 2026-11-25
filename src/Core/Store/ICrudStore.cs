@@ -62,6 +62,16 @@ public interface ICrudWriteStore : ICrudReadStore
     /// </summary>
     Task<ICrudTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Inserts a new entity whose key is set by the caller, and saves. Stores whose database refuses explicit
+    /// identity values (SQL Server) allow them for this one save.
+    /// </summary>
+    async Task AddWithKeyAsync<TEntity>(TEntity entity, CancellationToken cancellationToken) where TEntity : class
+    {
+        Add(entity);
+        await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Forgets tracked changes and loaded rows (after a rollback, so nothing stale is saved or read later).</summary>
     void DiscardChanges()
     {

@@ -34,7 +34,8 @@ First preview.
 
 ### Delete and audit fields
 - `DeleteMode` Auto/Hard/Soft; soft delete hides rows everywhere, blocks deleting referenced rows, frees unique
-  values; restore (same key) and purge; `CreateWithKeyAsync`.
+  values; restore (same key) and purge; `CreateWithKeyAsync` (also on SQL Server identity columns: the EF store
+  switches `IDENTITY_INSERT` on for that save).
 - New package `Contracts`: `ISoftDelete`, `ICreationAudited`, `IModificationAudited`, `IDeletionAudited`,
   `IFullAudited`; your own interfaces via `MapAuditFields`; EF interceptor fills created/modified/deleted at and by;
   `ApplyCrudConventions` adds the `"SoftDelete"` named filter and filtered unique indexes.

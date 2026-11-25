@@ -90,5 +90,5 @@ SQL views must filter the flag themselves.
 ## Restoring hard-deleted rows
 
 With the pro Audit package, a hard-deleted row can be restored from its history; it comes back **under its old
-key** when the database allows it (`ICrudService.CreateWithKeyAsync`), else under a new one. On SQL Server identity
-columns, override `PersistWithKeyAsync` to switch `IDENTITY_INSERT` on.
+key** (`ICrudService.CreateWithKeyAsync`), or under a new one when the key is taken. SQL Server identity columns work
+too: the EF store switches `IDENTITY_INSERT` on for that one save.
