@@ -76,6 +76,10 @@ Abstractions package: mistakes like a text search on a number or a misspelled so
 **Phase 5e done (first part)**: a source generator writes a page catalog (startup reads it instead of scanning
 types) and typed names such as `CrudPages.Course.Fields.DurationWeeks` and `CrudPages.Course.Claims.View`.
 
+**Phase 5f done**: user guide in [docs/](docs/README.md), package READMEs and validation, changelog, package
+checks on every build, and a release workflow that publishes only after approval ([releasing](docs/releasing.md)).
+Nothing is published yet: the product name comes first.
+
 249 engine tests. Next in phase 5: source generator and analyzers, docs, NuGet packaging. The design and roadmap are in [docs/design.md](docs/design.md).
 
 ```csharp
@@ -97,6 +101,11 @@ builder.Services
 
 app.MapCrudEngine();   // GET/POST /api/crud/nationalities, GET/PUT/DELETE /api/crud/nationalities/{id}, .../schema, .../unique/{field}
 ```
+
+## Documentation
+
+Start with the [guide](docs/README.md): getting started, pages and attributes, the HTTP API, rules,
+security and tenancy, delete and audit fields, localization, compile-time checks and Clean Architecture.
 
 ## Building
 

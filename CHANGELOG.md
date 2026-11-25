@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
+`0.x` versions may still change public APIs.
+
+## 0.1.0-preview.1 (unreleased)
+
+First preview.
+
+### Pages and queries
+- `[CrudPage]` models with `[Grid]`, `[Field]`, `[Search]` (11 operators), `[Filter]`, `[Unique]`, `[Computed]`,
+  `[SafeText]`, flattened navigation properties, read models (`ReadEntity`).
+- Every query is translated to SQL with parameters; nothing is evaluated in memory.
+- Text case follows the database, or per field / app-wide.
+
+### Relations
+- `[Lookup]` foreign keys with a lookup endpoint and tenant-safe validation; `ICrudLookups` for server-side lists.
+- `[Parent]` master-detail pages; `[RowAction]` custom actions.
+
+### Rules
+- `CrudPageEvents<TModel>`, `ICrudEventHandler<T>` (page, cross-page, custom and domain events), after-commit or
+  in-transaction; `ICrudBehavior<TModel>` around every operation.
+- Every engine class non-sealed and every member virtual: override one step.
+
+### Security and tenancy
+- Claims permissions (`crud:{page}:{action}`), deny by default, host role; purge needs its exact claim.
+- Multi-tenancy with tenant, shared and shared-plus-tenant-rows pages, tenant switching, engine-enforced isolation.
+- Tenant databases (dedicated and shared together), read replicas.
+
+### Delete and audit fields
+- `DeleteMode` Auto/Hard/Soft; soft delete hides rows everywhere, blocks deleting referenced rows, frees unique
+  values; restore (same key) and purge; `CreateWithKeyAsync`.
+- New package `Contracts`: `ISoftDelete`, `ICreationAudited`, `IModificationAudited`, `IDeletionAudited`,
+  `IFullAudited`; your own interfaces via `MapAuditFields`; EF interceptor fills created/modified/deleted at and by;
+  `ApplyCrudConventions` adds the `"SoftDelete"` named filter and filtered unique indexes.
+
+### Localization
+- Translated titles, labels and messages through `IStringLocalizer`; schema culture, direction and calendar
+  (Hijri Umm al-Qura); UTC audit times.
+
+### Tooling
+- Analyzers CRUD001–CRUD013 and a source generator (page catalog, `CrudPages.*` names), inside `Abstractions`.

@@ -1,0 +1,117 @@
+# Pages and attributes
+
+A **page** is a class with `[CrudPage]`. Its properties decide what the list shows, what can be searched and
+sorted, and what can be written. The entity is untouched: the engine maps between the two.
+
+## `[CrudPage]`
+
+```csharp
+[CrudPage("cities", Entity = typeof(City),
+    Title = "Cities", ItemTitle = "City", Group = "Settings",
+    DefaultSort = "Name", LookupText = "Name", Permission = "cities")]
+public class CityModel { ... }
+```
+
+| Property | Meaning | Default |
+|---|---|---|
+| `id` (constructor) | Route key: `/api/crud/{id}` | required |
+| `Entity` | The EF entity it reads and writes | required |
+| `ReadEntity` | A separate read model (SQL view, read table) for lists and gets | the entity |
+| `Title` / `ItemTitle` | Plural / singular names (translated) | the id |
+| `Group` | Menu group in UIs | none |
+| `Permission` | Permission prefix: `crud:{permission}:{action}` | the id |
+| `DefaultSort` | `"Name"`, `"Name desc, Id"` | the key |
+| `LookupText` | Text shown when other pages pick a row | `Name`, else `Title`, else the first text column |
+| `Tenancy` | `Auto`, `Tenant`, `Shared`, `SharedWithTenantRows` ([tenancy](security-and-tenancy.md)) | `Auto` |
+| `Delete` | `Auto`, `Hard`, `Soft` ([delete](delete-and-audit.md)) | `Auto` |
+
+The model needs a key: `[Key]`, or a property named `Id`. It needs a public parameterless constructor.
+
+## Mapping
+
+A model property maps to the entity property with **the same name**. Names that start with a navigation are
+**flattened**: `CategoryName` reads `Category.Name`, in SQL (a join, no extra query).
+
+```csharp
+[Grid(Title = "Category", Sortable = true)]
+public string? CategoryName { get; set; }      // e.Category.Name
+```
+
+## Columns: `[Grid]`
+
+| Property | Meaning |
+|---|---|
+| `Title` | Column title (translated) |
+| `Sortable` | May be sorted on (`sort=name:desc`); only sortable columns are accepted |
+| `Order` | Position |
+| `Format` | .NET format for numbers, e.g. `"N0"` |
+
+## Form fields: `[Field]`
+
+Only `[Field]` properties are ever written, so extra JSON properties can't change other columns (over-posting).
+
+| Property | Meaning |
+|---|---|
+| `Label` | Field label (translated) |
+| `Type` | `Auto`, `Text`, `TextArea`, `Number`, `Date`, `DateTime`, ... (input hint for UIs) |
+| `Order` | Position in forms |
+| `Placeholder` | Input hint |
+
+Validation uses normal DataAnnotations (`[Required]`, `[Range]`, `[StringLength]`, ...) plus:
+
+- `[SafeText(n)]`: max length and no `<` / `>` (no HTML in text).
+- `[Unique]`: no other row has this value (per tenant by default; `[Unique(PerTenant = false)]` for all).
+  The schema marks it, and `GET {page}/unique/{field}?value=` lets forms check while typing.
+
+All errors come back together as one 400 with errors per field.
+
+## Search: `[Search]`
+
+```csharp
+[Search(Op.Contains)]            public string Name { get; set; }       // f.name=riy
+[Search(Op.Between)]             public int Population { get; set; }    // f.population.from=1000&f.population.to=5000
+[Search(Op.In)]                  public Status Status { get; set; }     // f.status=Active,Draft
+[Search(Op.IsNull)]              public int? Stock { get; set; }        // f.stock=true
+[Search(Op.Gte)]                 public DateOnly Released { get; set; } // f.released=2026-01-01
+```
+
+Operators: `Eq` (default), `NotEq`, `Contains`, `StartsWith` (text only), `Gt`, `Gte`, `Lt`, `Lte`, `Between`,
+`In`, `IsNull`. Values are parsed to the property type and sent as SQL parameters; nothing is evaluated in memory.
+
+**Text case** follows the database collation. Change it per field with `[Search(Op.Contains, Case = TextCase.Insensitive)]`
+or for the whole app with `o.CaseInsensitiveText = true`.
+
+## Fixed filters: `[Filter]`
+
+```csharp
+[Filter(Status.Active)] public Status Status { get; set; }   // the page only ever sees active rows
+```
+
+Applied to every read and write of the page, like a built-in `WHERE`.
+
+## Computed values: `[Computed]`
+
+Values computed in SQL by a mapper subclass (found automatically):
+
+```csharp
+public class CategoryMapper : PageMapper<CategoryModel, Category>
+{
+    public CategoryMapper()
+    {
+        Compute(m => m.ProductCount, e => e.Products.Count);
+        Compute(m => m.CanDelete, e => !e.Products.Any());
+    }
+}
+```
+
+## Read models (CQRS)
+
+Point `ReadEntity` at a view or read table: lists, gets and lookups read from it; creates, updates and deletes
+still go to `Entity`. Columns and search map to the read type, fields to the entity. See also read replicas in
+[Security and multi-tenancy](security-and-tenancy.md#read-replicas).
+
+## Mistakes are caught early
+
+Unmapped search or sort properties, a `Contains` on a number, an unknown `DefaultSort` field and similar mistakes
+fail the **build** ([compile-time checks](compile-time.md)) and, if they get past it, the app's **startup**, never
+a user's request.

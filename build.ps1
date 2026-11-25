@@ -44,6 +44,9 @@ if (-not $SkipTests) {
 New-Item -ItemType Directory -Force $feed | Out-Null
 Invoke-Step 'Pack' { dotnet pack $solution -c $Configuration --no-build -p:Version=$Version -o $feed }
 
+$engineNameForVerify = (dotnet msbuild (Join-Path $root 'src/Core/Core.csproj') -getProperty:EngineName).Trim()
+& (Join-Path $root 'scripts/verify-packages.ps1') -Version $Version -Feed $feed -EngineName $engineNameForVerify
+
 # Drop this version of our packages from the global cache so consumers restore the new build.
 $engineName = (dotnet msbuild (Join-Path $root 'src/Core/Core.csproj') -getProperty:EngineName).Trim()
 $cacheLine  = dotnet nuget locals global-packages --list

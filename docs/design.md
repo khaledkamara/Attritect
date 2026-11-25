@@ -1171,7 +1171,8 @@ move. Moving one from free to pro is never done: what was free stays free.
 | **5c. Import & export (pro)** ✅ done | `Pro.ImportExport` + `.AspNetCore`: own xlsx/CSV reader-writer, grid export, check-first import with lookups by text and a per-row report; free `ICrudService.ValidateAsync`; Blazor Export / Print / Import | Unit tests (formats, import rules, tenancy, permissions) and HTTP tests in the example; export, check, import (Arabic headers and digits) and print verified in the browser |
 | **5d. Analyzers** ✅ done | Startup rules as compile-time errors/warnings (CRUD001–CRUD013), shipped inside the Abstractions package | Each rule tested on an in-memory compilation; a broken example page fails the build with the same message the startup would give |
 | **5e. Source generator** ✅ done (first part) | Page catalog (no type scanning at startup) and typed names (`CrudPages.X.Id/Fields/Claims`) | Engine registrations identical with and without the catalog; a generator that drops a type fails the tests; the example uses `CrudPages.Course.Id` |
-| **5. Productize** (rest) | Generated metadata/mapping (optional), analyzer code fixes, docs site, NuGet packaging | Used in one new real project |
+| **5f. Docs and packaging** ✅ done | User guide (`docs/README.md`, 10 pages; pro guide), package READMEs and validation, changelogs, `verify-packages.ps1` on every build, `publish.ps1` (dry run by default), release workflow with approval, CI for pro and examples | A preview version packs, verifies and dry-runs; a package without a README fails verification |
+| **5. Productize** (rest) | Generated metadata/mapping (optional), analyzer code fixes, first publish (needs the final name), use in one real project | Used in one new real project |
 
 **Phase 1 definition of done:** the Nationality page works over HTTP with search, sort, paging,
 create, update, delete and the unique check, and no query is evaluated in memory. **The override

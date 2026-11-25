@@ -1,0 +1,51 @@
+name: Release
+
+# Push a tag like v0.1.0-preview.1 to build, test and verify that version. Publishing to nuget.org is a separate
+# job in the "nuget" environment: in the repository settings give that environment required reviewers and the
+# NUGET_API_KEY secret, so nothing is published without a person approving it. Package IDs are permanent.
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - id: version
+        shell: bash
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Build, test, pack, verify
+        shell: pwsh
+        run: ./build.ps1 -Version ${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            artifacts/packages/*.${{ steps.version.outputs.version }}.nupkg
+            artifacts/packages/*.${{ steps.version.outputs.version }}.snupkg
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: nuget   # requires approval (configure required reviewers on the environment)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: artifacts/packages
+      - name: Publish
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: ./scripts/publish.ps1 -Version ${{ needs.build.outputs.version }} -Push
