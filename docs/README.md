@@ -15,7 +15,7 @@ multi-tenancy, permissions and soft delete, with no controller and no per-page v
 | 6 | [Security and multi-tenancy](guide/security-and-tenancy.md) | Permissions, the host role, tenants, tenant databases, read replicas |
 | 7 | [Delete, restore and audit fields](guide/delete-and-audit.md) | Hard/soft delete, restore, purge, `IFullAudited`, the EF filter |
 | 8 | [Localization](guide/localization.md) | Arabic/English, right-to-left, Hijri dates |
-| 9 | [Compile-time checks and generated names](guide/compile-time.md) | Analyzers CRUD001–CRUD017, the page catalog, `CrudPages.*` |
+| 9 | [Compile-time checks and generated names](guide/compile-time.md) | Analyzers CRUD001–CRUD017 with quick fixes, the page catalog, `CrudPages.*` |
 | 10 | [Clean Architecture](guide/clean-architecture.md) | Which package goes in which layer |
 
 ## More

@@ -9,7 +9,7 @@ namespace ArchitectureEngine.Analyzers.Tests;
 
 public class CrudPageAnalyzerTests
 {
-    private const string Usings = """
+    internal const string Usings = """
         using System;
         using System.Collections.Generic;
         using System.ComponentModel.DataAnnotations;
@@ -17,7 +17,7 @@ public class CrudPageAnalyzerTests
         using ArchitectureEngine.Contracts;
         """;
 
-    private static readonly MetadataReference[] References =
+    internal static readonly MetadataReference[] References =
         ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
         .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
         .Append(MetadataReference.CreateFromFile(typeof(CrudPageAttribute).Assembly.Location))

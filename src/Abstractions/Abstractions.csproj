@@ -17,6 +17,10 @@
     <ProjectReference Include="..\Analyzers\Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="..\Analyzers\bin\$(Configuration)\netstandard2.0\$(EngineName).Analyzers.dll"
           Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <!-- The quick fixes (light bulb) for those checks; only the IDE loads them. -->
+    <ProjectReference Include="..\Analyzers.CodeFixes\Analyzers.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\$(EngineName).Analyzers.CodeFixes.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
 
 </Project>

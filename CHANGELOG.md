@@ -46,4 +46,4 @@ First preview.
   (Hijri Umm al-Qura); UTC audit times.
 
 ### Tooling
-- Analyzers CRUD001–CRUD017 (pages, soft delete, field and row access) and a source generator (page catalog, `CrudPages.*` names), inside `Abstractions`.
+- Analyzers CRUD001–CRUD017 (pages, soft delete, field and row access) with quick fixes for eight of them, and a source generator (page catalog, `CrudPages.*` names), inside `Abstractions`.

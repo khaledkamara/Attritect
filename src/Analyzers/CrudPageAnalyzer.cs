@@ -58,7 +58,7 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
         ids.GetOrAdd(id, _ => []).Add(pageLocation);
 
         if (!model.InstanceConstructors.Any(c => c.Parameters.Length == 0 && c.DeclaredAccessibility == Accessibility.Public))
-            report(Diagnostic.Create(Diagnostics.NoConstructor, model.Locations[0], model.Name));
+            report(Diagnostic.Create(Diagnostics.NoConstructor, model.Locations[0], null, Fix(FixKinds.AddConstructor), model.Name));
 
         if (Named(page, "Entity") is not INamedTypeSymbol entity)
         {
@@ -107,7 +107,7 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
 
             var parent = Find(attributes, "ParentAttribute");
             if (parent is not null && Find(attributes, "FieldAttribute") is null)
-                report(Diagnostic.Create(Diagnostics.ParentNotField, where, p.Name));
+                report(Diagnostic.Create(Diagnostics.ParentNotField, where, null, Fix(FixKinds.AddField), p.Name));
             foreach (var target in new[] { parent, Find(attributes, "LookupAttribute") })
             {
                 if (target?.ConstructorArguments.Length > 0 && target.ConstructorArguments[0].Value is INamedTypeSymbol targetType
@@ -163,14 +163,16 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
         if (flag is null)
         {
             if (mode == DeleteSoft)
-                report(Diagnostic.Create(Diagnostics.SoftWithoutFlag, pageLocation, id, entity.Name));
+                report(Diagnostic.Create(Diagnostics.SoftWithoutFlag, pageLocation, null,
+                    Fix(FixKinds.AddFlag, (FixKinds.Entity, MetadataName(entity))), id, entity.Name));
             foreach (var look in entityProperties.Where(p => IsBool(p.Type) && p.Name.IndexOf("delet", StringComparison.OrdinalIgnoreCase) >= 0))
-                report(Diagnostic.Create(Diagnostics.MisspelledFlag, pageLocation, entity.Name, look.Name));
+                report(Diagnostic.Create(Diagnostics.MisspelledFlag, pageLocation, null,
+                    Fix(FixKinds.RenameFlag, (FixKinds.Entity, MetadataName(entity)), (FixKinds.Property, look.Name)), entity.Name, look.Name));
             return;
         }
 
         if (properties.FirstOrDefault(p => p.Name == flag.Name) is { } asField && Find(asField.GetAttributes(), "FieldAttribute") is not null)
-            report(Diagnostic.Create(Diagnostics.FlagMisuse, asField.Locations[0], id,
+            report(Diagnostic.Create(Diagnostics.FlagMisuse, asField.Locations[0], null, Fix(FixKinds.RemoveField), id,
                 $"'{flag.Name}' is managed by the engine (soft delete) and can't be a [Field]"));
 
         if (!SymbolEqualityComparer.Default.Equals(read, entity)
@@ -188,7 +190,9 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
         {
             var creator = entity.AllInterfaces.Any(i => i.Name == "ICreationAudited" && EndsWith(i.ContainingNamespace, "Contracts"))
                           || AllProperties(entity).Any(p => string.Equals(p.Name, "CreatedBy", StringComparison.OrdinalIgnoreCase));
-            if (!creator) report(Diagnostic.Create(Diagnostics.OwnRowsWithoutCreator, pageLocation, id, entity.Name));
+            if (!creator)
+                report(Diagnostic.Create(Diagnostics.OwnRowsWithoutCreator, pageLocation, null,
+                    Fix(FixKinds.AddCreator, (FixKinds.Entity, MetadataName(entity))), id, entity.Name));
         }
 
         foreach (var scope in attributes.Where(a => a.AttributeClass?.Name == "ScopeByAttribute" && EndsWith(a.AttributeClass.ContainingNamespace, "Abstractions")))
@@ -206,12 +210,48 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
             if (restricted is null) continue;
             var name = restricted.ConstructorArguments.Length > 0 ? restricted.ConstructorArguments[0].Value as string : null;
             if (key is not null && SymbolEqualityComparer.Default.Equals(p, key))
-                report(Diagnostic.Create(Diagnostics.RestrictedMisuse, p.Locations[0], p.Name, "the key can't be [Restricted]"));
-            else if (string.IsNullOrEmpty(name) || name!.Any(ch => !(char.IsLetterOrDigit(ch) && ch < 128 || ch == '-')))
-                report(Diagnostic.Create(Diagnostics.RestrictedMisuse, p.Locations[0], p.Name, $"[Restricted(\"{name}\")] may use letters, digits and '-' only"));
+                report(Diagnostic.Create(Diagnostics.RestrictedMisuse, p.Locations[0], null, Fix(FixKinds.RemoveRestricted),
+                    p.Name, "the key can't be [Restricted]"));
+            else if (string.IsNullOrEmpty(name) || name!.Any(ch => !IsNameChar(ch)))
+                report(Diagnostic.Create(Diagnostics.RestrictedMisuse, p.Locations[0], null,
+                    SafeName(name) is { Length: > 0 } safe ? Fix(FixKinds.RenameRestriction, (FixKinds.Name, safe)) : null,
+                    p.Name, $"[Restricted(\"{name}\")] may use letters, digits and '-' only"));
             else if (p.Type.IsValueType && p.Type is not INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T })
-                report(Diagnostic.Create(Diagnostics.RestrictedNotNullable, p.Locations[0], p.Name, p.Type.ToDisplayString()));
+                report(Diagnostic.Create(Diagnostics.RestrictedNotNullable, p.Locations[0], null, Fix(FixKinds.MakeNullable),
+                    p.Name, p.Type.ToDisplayString()));
         }
+    }
+
+    // ------------------------------------------------------------ fixes
+
+    /// <summary>Tells the code-fix provider which fix applies (and its data), so it doesn't repeat the analysis.</summary>
+    private static ImmutableDictionary<string, string?> Fix(string kind, params (string Key, string Value)[] data)
+    {
+        var builder = ImmutableDictionary.CreateBuilder<string, string?>(StringComparer.Ordinal);
+        builder[FixKinds.Kind] = kind;
+        foreach (var (key, value) in data) builder[key] = value;
+        return builder.ToImmutable();
+    }
+
+    /// <summary>The name <c>Compilation.GetTypeByMetadataName</c> finds (<c>Ns.Outer+Inner</c>).</summary>
+    private static string MetadataName(INamedTypeSymbol type) =>
+        type.ContainingType is { } outer
+            ? MetadataName(outer) + "+" + type.MetadataName
+            : (type.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() + "." : "") + type.MetadataName;
+
+    private static bool IsNameChar(char ch) => char.IsLetterOrDigit(ch) && ch < 128 || ch == '-';
+
+    /// <summary>A restriction name with every run of other characters turned into one '-' ("my note" becomes "my-note").</summary>
+    internal static string SafeName(string? name)
+    {
+        var result = new System.Text.StringBuilder();
+        foreach (var ch in name ?? "")
+        {
+            if (IsNameChar(ch) && ch != '-') result.Append(ch);
+            else if (result.Length > 0 && result[result.Length - 1] != '-') result.Append('-');
+        }
+
+        return result.ToString().TrimEnd('-');
     }
 
     // ------------------------------------------------------------ helpers (mirror PageMetadataProvider)

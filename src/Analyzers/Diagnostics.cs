@@ -81,3 +81,46 @@ public static class Diagnostics
     public static readonly DiagnosticDescriptor FlagMisuse = Rule("CRUD013", "Soft-delete flag misuse",
         "Page '{0}': {1}", DiagnosticSeverity.Error);
 }
+
+/// <summary>Keys of the data a diagnostic carries for its code fix (in <see cref="Diagnostic.Properties"/>).</summary>
+public static class FixKinds
+{
+    /// <summary>Which fix: one of the constants below.</summary>
+    public const string Kind = "fix";
+
+    /// <summary>The entity to change (metadata name).</summary>
+    public const string Entity = "entity";
+
+    /// <summary>An entity property name.</summary>
+    public const string Property = "property";
+
+    /// <summary>A replacement name.</summary>
+    public const string Name = "name";
+
+    /// <summary>CRUD009: add a public parameterless constructor.</summary>
+    public const string AddConstructor = "add-constructor";
+
+    /// <summary>CRUD005: add [Field] next to [Parent].</summary>
+    public const string AddField = "add-field";
+
+    /// <summary>CRUD011: add <c>bool IsDeleted</c> to the entity.</summary>
+    public const string AddFlag = "add-flag";
+
+    /// <summary>CRUD012: rename the entity property to IsDeleted.</summary>
+    public const string RenameFlag = "rename-flag";
+
+    /// <summary>CRUD013: remove [Field] from the soft-delete flag.</summary>
+    public const string RemoveField = "remove-field";
+
+    /// <summary>CRUD014: add <c>string? CreatedBy</c> to the entity.</summary>
+    public const string AddCreator = "add-creator";
+
+    /// <summary>CRUD016: remove [Restricted] from the key.</summary>
+    public const string RemoveRestricted = "remove-restricted";
+
+    /// <summary>CRUD016: use a valid restriction name.</summary>
+    public const string RenameRestriction = "rename-restriction";
+
+    /// <summary>CRUD017: make the property type nullable.</summary>
+    public const string MakeNullable = "make-nullable";
+}

@@ -23,11 +23,30 @@ The startup rules, reported in the editor and failing the build:
 | CRUD013 | Error | soft-delete flag of the wrong type, used as a `[Field]`, or missing on the `ReadEntity` |
 | CRUD014 | Warning | `[OwnRows]` on an entity without a visible creator field (ignore it if you map your own interface) |
 | CRUD015 | Error | `[ScopeBy]` property that isn't on the entity, or an empty claim type |
-| CRUD016 | Error | `[Restricted]` on the key, or a name that isn't letters, digits, `-` or `_` |
+| CRUD016 | Error | `[Restricted]` on the key, or a name that isn't letters, digits and `-` |
 | CRUD017 | Warning | `[Restricted]` on a non-nullable value type (hidden values come back as the default, e.g. `0`) |
 
 Silence one the usual way (`#pragma warning disable CRUD012` or `.editorconfig`:
 `dotnet_diagnostic.CRUD012.severity = none`).
+
+## Quick fixes
+
+Where the fix is clear, the light bulb (Ctrl+. in Visual Studio and VS Code) offers it. Fix-all works
+for the document, project or solution.
+
+| Id | Quick fix |
+|---|---|
+| CRUD005 | Add `[Field]` next to `[Parent]` |
+| CRUD009 | Add a public parameterless constructor (or make the existing one public). Not offered for primary constructors |
+| CRUD011 | Add `public bool IsDeleted { get; set; }` to the entity, also when it's in another project (your Domain) |
+| CRUD012 | Rename the property to `IsDeleted` everywhere it's used. Add a migration afterwards: the column is renamed too |
+| CRUD013 | Remove `[Field]` from the soft-delete flag |
+| CRUD014 | Add `public string? CreatedBy { get; set; }` to the entity |
+| CRUD016 | Remove `[Restricted]` from the key, or use a valid name (`"my note"` becomes `"my-note"`) |
+| CRUD017 | Make the property nullable (`decimal` becomes `decimal?`) |
+
+Entity fixes need the entity's source in the same solution (not a package). The fixes are in a separate
+assembly next to the analyzers; only the IDE loads it, so command-line builds are unchanged.
 
 ## Generated names
 

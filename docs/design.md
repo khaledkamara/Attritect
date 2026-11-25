@@ -464,12 +464,17 @@ instead of the app failing at startup. Same rules and wording as `PageMetadataPr
 | CRUD013 | Error | soft-delete flag of the wrong type, used as a `[Field]`, or missing on the `ReadEntity` |
 | CRUD014 | Warning | `[OwnRows]` on an entity without a visible creator field (a `MapAuditFields` mapping can't be seen at compile time) |
 | CRUD015 | Error | `[ScopeBy]` property that isn't on the entity, or an empty claim type |
-| CRUD016 | Error | `[Restricted]` on the key, or a name that isn't letters, digits, `-` or `_` |
+| CRUD016 | Error | `[Restricted]` on the key, or a name that isn't letters, digits and `-` |
 | CRUD017 | Warning | `[Restricted]` on a non-nullable value type (hidden values come back as the default, e.g. `0`) |
 
 Attributes are recognized by name in a namespace ending in `.Abstractions` (`ISoftDelete` in `.Contracts`), so
 a product rename keeps working. The analyzer targets netstandard2.0 with Roslyn 4.8 so it loads in older IDEs.
-Not yet: code fixes (e.g. "implement ISoftDelete").
+**Quick fixes:** `src/Analyzers.CodeFixes` (a separate assembly, because code fixes need Roslyn's Workspaces layer,
+which analyzers must not reference) ships next to the analyzer in the Abstractions package. The analyzer puts the fix
+and its data in each diagnostic's properties (`FixKinds`), so the fix doesn't repeat the analysis. Fixes:
+CRUD005, 009, 011, 012 (solution-wide rename), 013, 014, 016, 017; entity fixes find the entity's source in any
+project of the solution. Not offered: "implement `ISoftDelete`" (the entity's project may not reference Contracts;
+adding the property is enough).
 
 **Source generator (phase 5e).** The same assembly holds an incremental generator, so every project using the
 attributes gets it:
@@ -1049,7 +1054,7 @@ committed.
   "licensee": "Example Co.",
   "edition": "Pro",                     // Pro | Enterprise
   "features": ["ui", "audit", "import-export"],
-  "maxTenants": null,                   // optional limits per edition
+  "maxTenants": null,                   // optional: passing it logs a warning (counted from page operations)
   "issued": "2026-12-01",
   "updatesUntil": "2027-12-01",         // covers every release built before this date
   "expires": null                       // null = perpetual for covered versions

@@ -39,6 +39,9 @@ foreach ($role in $roles) {
         if ($role -eq 'Abstractions' -and $names -notcontains "analyzers/dotnet/cs/$EngineName.Analyzers.dll") {
             $problems.Add("$id : the analyzers/generator aren't inside the package")
         }
+        if ($role -eq 'Abstractions' -and $names -notcontains "analyzers/dotnet/cs/$EngineName.Analyzers.CodeFixes.dll") {
+            $problems.Add("$id : the analyzer quick fixes aren't inside the package")
+        }
 
         $entry = $zip.Entries | Where-Object { $_.FullName -like '*.nuspec' } | Select-Object -First 1
         $reader = [System.IO.StreamReader]::new($entry.Open())

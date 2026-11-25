@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Abstractions/Abstractions.csproj" />
     <Project Path="src/Analyzers/Analyzers.csproj" />
+    <Project Path="src/Analyzers.CodeFixes/Analyzers.CodeFixes.csproj" />
     <Project Path="src/AspNetCore/AspNetCore.csproj" />
     <Project Path="src/Contracts/Contracts.csproj" />
     <Project Path="src/Core/Core.csproj" />
