@@ -71,7 +71,10 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
     {
         ArgumentNullException.ThrowIfNull(property);
         return new ColumnSchema(property.JsonName, T(property.Grid!.Title ?? property.Label), TypeName(property.ClrType),
-            property.Grid.Sortable, property.Grid.Format);
+            property.Grid.Sortable, property.Grid.Format)
+        {
+            Choices = BuildChoices(property),
+        };
     }
 
     /// <summary>One search input.</summary>
@@ -88,6 +91,7 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
                 TextCase.Sensitive => false,
                 _ => null,
             },
+            Choices = BuildChoices(property),
         };
     }
 
@@ -100,6 +104,7 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
             property.Field.Placeholder is null ? null : T(property.Field.Placeholder))
         {
             Lookup = BuildLookup(property),
+            Choices = BuildChoices(property),
         };
     }
 
@@ -129,6 +134,25 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
             Navigate = a.Navigate,
         }));
         return actions;
+    }
+
+    /// <summary>
+    /// For enum properties: each value as its number (how the API sends and accepts it) with a translated label
+    /// (<c>[Display(Name = ...)]</c> on the member, else its name). Null for other types.
+    /// </summary>
+    protected virtual IReadOnlyList<LookupItem>? BuildChoices(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var t = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
+        if (!t.IsEnum) return null;
+        var underlying = Enum.GetUnderlyingType(t);
+        return Enum.GetNames(t).Select(name =>
+        {
+            var member = t.GetField(name)!;
+            var label = member.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.DisplayAttribute), false)
+                .OfType<System.ComponentModel.DataAnnotations.DisplayAttribute>().FirstOrDefault()?.GetName() ?? name;
+            return new LookupItem(Convert.ChangeType(member.GetValue(null)!, underlying, System.Globalization.CultureInfo.InvariantCulture), T(label));
+        }).ToList();
     }
 
     /// <summary>The input type for a property.</summary>

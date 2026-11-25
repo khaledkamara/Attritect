@@ -24,7 +24,8 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(
         Diagnostics.MissingEntity, Diagnostics.Key, Diagnostics.Unmapped, Diagnostics.TextOnlySearch, Diagnostics.ParentNotField,
         Diagnostics.DefaultSort, Diagnostics.LookupText, Diagnostics.NotAPage, Diagnostics.NoConstructor, Diagnostics.DuplicateId,
-        Diagnostics.SoftWithoutFlag, Diagnostics.MisspelledFlag, Diagnostics.FlagMisuse);
+        Diagnostics.SoftWithoutFlag, Diagnostics.MisspelledFlag, Diagnostics.FlagMisuse,
+        Diagnostics.OwnRowsWithoutCreator, Diagnostics.ScopeByUnknown, Diagnostics.RestrictedMisuse, Diagnostics.RestrictedNotNullable);
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -137,6 +138,7 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
         }
 
         AnalyzeDelete(report, page, pageLocation, id, model, properties, entity, read);
+        AnalyzeAccess(report, model, pageLocation, id, properties, key, entity, read);
     }
 
     private static void AnalyzeDelete(
@@ -175,6 +177,41 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
             && AllProperties(read).FirstOrDefault(p => p.Name == flag.Name) is not { Type.SpecialType: SpecialType.System_Boolean })
             report(Diagnostic.Create(Diagnostics.FlagMisuse, pageLocation, id,
                 $"the read entity '{read.Name}' needs 'bool {flag.Name}' too, so deleted rows stay hidden (or set Delete = DeleteMode.Hard)"));
+    }
+
+    private static void AnalyzeAccess(
+        Action<Diagnostic> report, INamedTypeSymbol model, Location pageLocation, string id,
+        List<IPropertySymbol> properties, IPropertySymbol? key, INamedTypeSymbol entity, INamedTypeSymbol read)
+    {
+        var attributes = model.GetAttributes();
+        if (Find(attributes, "OwnRowsAttribute") is not null)
+        {
+            var creator = entity.AllInterfaces.Any(i => i.Name == "ICreationAudited" && EndsWith(i.ContainingNamespace, "Contracts"))
+                          || AllProperties(entity).Any(p => string.Equals(p.Name, "CreatedBy", StringComparison.OrdinalIgnoreCase));
+            if (!creator) report(Diagnostic.Create(Diagnostics.OwnRowsWithoutCreator, pageLocation, id, entity.Name));
+        }
+
+        foreach (var scope in attributes.Where(a => a.AttributeClass?.Name == "ScopeByAttribute" && EndsWith(a.AttributeClass.ContainingNamespace, "Abstractions")))
+        {
+            if (scope.ConstructorArguments.Length == 0 || scope.ConstructorArguments[0].Value is not string property) continue;
+            var location = scope.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? pageLocation;
+            foreach (var type in new[] { entity, read }.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default))
+                if (!AllProperties(type).Any(p => p.Name == property))
+                    report(Diagnostic.Create(Diagnostics.ScopeByUnknown, location, id, property, type.Name));
+        }
+
+        foreach (var p in properties)
+        {
+            var restricted = Find(p.GetAttributes(), "RestrictedAttribute");
+            if (restricted is null) continue;
+            var name = restricted.ConstructorArguments.Length > 0 ? restricted.ConstructorArguments[0].Value as string : null;
+            if (key is not null && SymbolEqualityComparer.Default.Equals(p, key))
+                report(Diagnostic.Create(Diagnostics.RestrictedMisuse, p.Locations[0], p.Name, "the key can't be [Restricted]"));
+            else if (string.IsNullOrEmpty(name) || name!.Any(ch => !(char.IsLetterOrDigit(ch) && ch < 128 || ch == '-')))
+                report(Diagnostic.Create(Diagnostics.RestrictedMisuse, p.Locations[0], p.Name, $"[Restricted(\"{name}\")] may use letters, digits and '-' only"));
+            else if (p.Type.IsValueType && p.Type is not INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T })
+                report(Diagnostic.Create(Diagnostics.RestrictedNotNullable, p.Locations[0], p.Name, p.Type.ToDisplayString()));
+        }
     }
 
     // ------------------------------------------------------------ helpers (mirror PageMetadataProvider)

@@ -65,6 +65,19 @@ Validation uses normal DataAnnotations (`[Required]`, `[Range]`, `[StringLength]
 
 All errors come back together as one 400 with errors per field.
 
+**Enums** are sent and accepted as numbers (names are accepted too). The schema lists their `choices`
+(on the field, the search filter and the grid column) so a UI can show a drop-down and labels:
+
+```csharp
+public enum Priority { Low = 1, Normal = 2, [Display(Name = "Very high")] High = 3 }
+```
+
+```json
+"choices": [ { "value": 1, "text": "Low" }, { "value": 2, "text": "Normal" }, { "value": 3, "text": "Very high" } ]
+```
+
+Labels are translated like any other text. Override `PageSchemaBuilder.BuildChoices` to change them.
+
 ## Search: `[Search]`
 
 ```csharp

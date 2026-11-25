@@ -21,6 +21,10 @@ The startup rules, reported in the editor and failing the build:
 | CRUD011 | Warning | `Delete = Soft` without a visible flag (ignore it if you map your own interface) |
 | CRUD012 | Warning | a bool that looks like a misspelled soft-delete flag (`IsDelete`) |
 | CRUD013 | Error | soft-delete flag of the wrong type, used as a `[Field]`, or missing on the `ReadEntity` |
+| CRUD014 | Warning | `[OwnRows]` on an entity without a visible creator field (ignore it if you map your own interface) |
+| CRUD015 | Error | `[ScopeBy]` property that isn't on the entity, or an empty claim type |
+| CRUD016 | Error | `[Restricted]` on the key, or a name that isn't letters, digits, `-` or `_` |
+| CRUD017 | Warning | `[Restricted]` on a non-nullable value type (hidden values come back as the default, e.g. `0`) |
 
 Silence one the usual way (`#pragma warning disable CRUD012` or `.editorconfig`:
 `dotnet_diagnostic.CRUD012.severity = none`).

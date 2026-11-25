@@ -158,4 +158,32 @@ public class CrudPageAnalyzerTests
             [CrudPage("c", Entity = typeof(C), Delete = DeleteMode.Hard)] public class CModel { public int Id { get; set; } }
             """));
     }
+
+    [Fact]
+    public async Task Access_rules()
+    {
+        Assert.Empty(await Ids("""
+            public class Order : ICreationAudited { public int Id { get; set; } public int BranchId { get; set; } public decimal? Total { get; set; }
+                public DateTime CreatedAt { get; set; } public string? CreatedBy { get; set; } }
+            [CrudPage("orders", Entity = typeof(Order)), OwnRows, ScopeBy("BranchId", "branch_id")]
+            public class OrderModel { public int Id { get; set; } [Field, Restricted("total")] public decimal? Total { get; set; } }
+            """));
+
+        Assert.Equal(["CRUD014", "CRUD015"], await Ids("""
+            public class Order { public int Id { get; set; } }
+            [CrudPage("orders", Entity = typeof(Order)), OwnRows, ScopeBy("BranchId", "branch_id")]
+            public class OrderModel { public int Id { get; set; } }
+            """));
+
+        Assert.Equal(["CRUD016", "CRUD016", "CRUD017"], await Ids("""
+            public class Order { public int Id { get; set; } public decimal Total { get; set; } public string? Note { get; set; } }
+            [CrudPage("orders", Entity = typeof(Order))]
+            public class OrderModel
+            {
+                [Restricted("id")] public int Id { get; set; }
+                [Field, Restricted("total")] public decimal Total { get; set; }
+                [Field, Restricted("my note")] public string? Note { get; set; }
+            }
+            """));
+    }
 }

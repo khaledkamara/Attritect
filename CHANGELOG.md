@@ -16,6 +16,8 @@ First preview.
 ### Relations
 - `[Lookup]` foreign keys with a lookup endpoint and tenant-safe validation; `ICrudLookups` for server-side lists.
 - `[Parent]` master-detail pages; `[RowAction]` custom actions.
+- Enum properties list their choices (value + label from `[Display(Name)]` or the member name, translated) on
+  form fields, search filters and grid columns of the schema.
 
 ### Rules
 - `CrudPageEvents<TModel>`, `ICrudEventHandler<T>` (page, cross-page, custom and domain events), after-commit or
@@ -44,4 +46,4 @@ First preview.
   (Hijri Umm al-Qura); UTC audit times.
 
 ### Tooling
-- Analyzers CRUD001–CRUD013 and a source generator (page catalog, `CrudPages.*` names), inside `Abstractions`.
+- Analyzers CRUD001–CRUD017 (pages, soft delete, field and row access) and a source generator (page catalog, `CrudPages.*` names), inside `Abstractions`.

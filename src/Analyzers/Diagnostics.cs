@@ -60,6 +60,23 @@ public static class Diagnostics
         "'{0}.{1}' looks like a soft-delete flag but isn't used as one; implement ISoftDelete, map it with MapAuditFields, or rename it to 'IsDeleted' (a settable bool)",
         DiagnosticSeverity.Warning);
 
+    /// <summary>CRUD014: [OwnRows] without a visible CreatedBy.</summary>
+    public static readonly DiagnosticDescriptor OwnRowsWithoutCreator = Rule("CRUD014", "Own rows without a creator",
+        "Page '{0}': [OwnRows] needs a 'CreatedBy' on '{1}'; implement ICreationAudited or add 'CreatedBy' (ignore this if you map your own interface with MapAuditFields)",
+        DiagnosticSeverity.Warning);
+
+    /// <summary>CRUD015: [ScopeBy] names a property the entity or read entity doesn't have.</summary>
+    public static readonly DiagnosticDescriptor ScopeByUnknown = Rule("CRUD015", "Scope property doesn't exist",
+        "Page '{0}': [ScopeBy(\"{1}\", ...)] needs '{1}' on '{2}'", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD016: [Restricted] misuse (key, bad name).</summary>
+    public static readonly DiagnosticDescriptor RestrictedMisuse = Rule("CRUD016", "Restricted field misuse",
+        "Property '{0}': {1}", DiagnosticSeverity.Error);
+
+    /// <summary>CRUD017: a restricted value type that can't be null, so hidden values read as 0/false.</summary>
+    public static readonly DiagnosticDescriptor RestrictedNotNullable = Rule("CRUD017", "Restricted field isn't nullable",
+        "Property '{0}': make it nullable ({1}?) so a hidden value reads as null instead of a misleading default", DiagnosticSeverity.Warning);
+
     /// <summary>CRUD013: the soft-delete flag has the wrong type, or is a form field, or is missing on the read entity.</summary>
     public static readonly DiagnosticDescriptor FlagMisuse = Rule("CRUD013", "Soft-delete flag misuse",
         "Page '{0}': {1}", DiagnosticSeverity.Error);

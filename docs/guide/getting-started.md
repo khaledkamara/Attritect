@@ -12,6 +12,9 @@
 
 Requires .NET 10. No third-party dependencies (only Microsoft's own packages).
 
+The smallest working app is the `Minimal` example in the `ArchitectureEngine.Examples` repo: one project,
+one `[CrudPage]` class over a SQLite table, under 100 lines in all.
+
 ## A first page
 
 ```csharp

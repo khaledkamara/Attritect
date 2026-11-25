@@ -103,7 +103,11 @@ public sealed record PermissionsSchema(bool View, bool Create, bool Update, bool
 /// <param name="Type">Data type name.</param>
 /// <param name="Sortable">Whether sortable.</param>
 /// <param name="Format">Display format hint.</param>
-public sealed record ColumnSchema(string Name, string Title, string Type, bool Sortable, string? Format);
+public sealed record ColumnSchema(string Name, string Title, string Type, bool Sortable, string? Format)
+{
+    /// <summary>For enum columns: the values (numbers, as the API sends them) and their labels.</summary>
+    public IReadOnlyList<LookupItem>? Choices { get; init; }
+}
 
 /// <summary>A search input.</summary>
 /// <param name="Name">camelCase field name (filter key).</param>
@@ -115,6 +119,9 @@ public sealed record SearchSchema(string Name, string Label, string Op, string I
 {
     /// <summary>True/false when the property sets its case handling explicitly; null when it uses the engine default.</summary>
     public bool? IgnoreCase { get; init; }
+
+    /// <summary>For enum filters: the values and their labels.</summary>
+    public IReadOnlyList<LookupItem>? Choices { get; init; }
 }
 
 /// <summary>A form field with its validation rules.</summary>
@@ -133,6 +140,9 @@ public sealed record FieldSchema(
 {
     /// <summary>Options source, for lookup and parent fields.</summary>
     public LookupSchema? Lookup { get; init; }
+
+    /// <summary>For enum fields: the values (numbers, as the API expects them) and their labels.</summary>
+    public IReadOnlyList<LookupItem>? Choices { get; init; }
 
     /// <summary>True when the caller may see but not change this field (a restricted field without edit rights).</summary>
     public bool ReadOnly { get; init; }
