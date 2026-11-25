@@ -894,7 +894,8 @@ field fixed in the form), server-side field errors, delete confirmation, RTL and
   for a same-app Interactive Server UI or a separate front end (`ApiBaseAddress`).
 - Its own button texts come in English and Arabic; `CrudUiOptions.Texts` adds or overrides any language.
 - Hijri pages get an own Umm al-Qura date picker (typed or picked; the value stays Gregorian ISO).
-- Known gap: the client is HTTP-only (an in-process client for cookie-auth Server apps is future work).
+- `AddCrudUiInProcess()`: Interactive Server apps that host the API call it in memory through their own pipeline
+  (captured by a startup filter), as the circuit's user; WebAssembly or a separate API use HTTP.
 
 ---
 
