@@ -893,9 +893,8 @@ field fixed in the form), server-side field errors, delete confirmation, RTL and
   tenant and language are added by `ICrudUiRequestHandler` implementations, so the UI works the same
   for a same-app Interactive Server UI or a separate front end (`ApiBaseAddress`).
 - Its own button texts come in English and Arabic; `CrudUiOptions.Texts` adds or overrides any language.
-- Known gaps: the client is HTTP-only (an in-process client for cookie-auth Server apps is future
-  work); Hijri input uses a Gregorian date picker with
-  a Hijri preview.
+- Hijri pages get an own Umm al-Qura date picker (typed or picked; the value stays Gregorian ISO).
+- Known gap: the client is HTTP-only (an in-process client for cookie-auth Server apps is future work).
 
 ---
 
