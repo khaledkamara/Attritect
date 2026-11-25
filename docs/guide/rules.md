@@ -73,6 +73,20 @@ public class TimingBehavior<TModel>(ILogger<TimingBehavior<TModel>> log) : ICrud
 A generic class covers every page; `ICrudBehavior<CityModel>` covers one. Wrap only what you need: list, get,
 create, update, delete, create-with-key, the deleted list, restore, purge. Lower `Order` wraps outermost.
 
+## Several saves as one: `CrudUnitOfWork`
+
+```csharp
+await using var unit = unitOfWork.Begin();          // CrudUnitOfWork, scoped
+var order = await orders.CreateAsync(newOrder, ct);
+await lines.CreateAsync(new LineModel { OrderId = order.Id, ... }, ct);
+await unit.CommitAsync(ct);                          // or leave without it: everything is rolled back
+```
+
+While a unit is active, every save joins one transaction (per database), in-transaction handlers run as usual,
+and **after-commit handlers wait** until `CommitAsync`. Without a commit they never run. A failing save throws as
+usual and the unit stays usable, so the caller decides whether to go on. The pro import uses it: a check is the import,
+rolled back.
+
 ## Overriding one method
 
 Every engine class is non-sealed and every public/protected member is virtual. Subclass and override **one step**;

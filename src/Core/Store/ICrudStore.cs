@@ -61,6 +61,11 @@ public interface ICrudWriteStore : ICrudReadStore
     /// transaction is already active (e.g. opened by the app), returns one that commits nothing.
     /// </summary>
     Task<ICrudTransaction> BeginTransactionAsync(CancellationToken cancellationToken);
+
+    /// <summary>Forgets tracked changes and loaded rows (after a rollback, so nothing stale is saved or read later).</summary>
+    void DiscardChanges()
+    {
+    }
 }
 
 /// <summary>A transaction started by <see cref="ICrudWriteStore.BeginTransactionAsync"/>. Disposing without commit rolls back.</summary>

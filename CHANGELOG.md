@@ -20,6 +20,9 @@ First preview.
   form fields, search filters and grid columns of the schema.
 
 ### Rules
+- `CrudUnitOfWork`: several saves in one transaction, after-commit handlers held until the commit, nothing kept
+  without it. `ICrudService.FindKeyAsync(field, value)` finds a row by a unique value. A failed save no longer
+  leaves its changes pending in EF.
 - `CrudPageEvents<TModel>`, `ICrudEventHandler<T>` (page, cross-page, custom and domain events), after-commit or
   in-transaction; `ICrudBehavior<TModel>` around every operation.
 - Every engine class non-sealed and every member virtual: override one step.

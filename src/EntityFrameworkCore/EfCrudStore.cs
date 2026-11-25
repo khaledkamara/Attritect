@@ -56,9 +56,15 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
         }
         catch (DbUpdateException ex)
         {
+            // The failed changes stay pending in EF otherwise, and the next save (e.g. the next row of an import) would retry them.
+            foreach (var entry in ex.Entries)
+                entry.State = EntityState.Detached;
             throw TranslateSaveException(ex);
         }
     }
+
+    /// <inheritdoc />
+    public virtual void DiscardChanges() => DbContext.ChangeTracker.Clear();
 
     /// <summary>Turns database save errors into engine errors (HTTP 409). Override for provider-specific messages.</summary>
     protected virtual Exception TranslateSaveException(DbUpdateException exception) => exception switch

@@ -54,6 +54,12 @@ public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
     Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The key of the row the caller can see whose <c>[Unique]</c> field has this value, or null. Imports use it to
+    /// update existing rows.
+    /// </summary>
+    Task<object?> FindKeyAsync(string field, string? value, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Validates as a create (<paramref name="id"/> null) or an update of that row would, without saving:
     /// field rules, unique values, references and <c>Validating</c> handlers. Throws
     /// <see cref="CrudValidationException"/> with every error. Used by import checks and forms.
@@ -139,6 +145,9 @@ public class CrudServiceContext<TModel, TEntity>(
 
     /// <summary>The request's service provider (validation attributes, events).</summary>
     public virtual IServiceProvider Services { get; } = services;
+
+    /// <summary>The request's unit of work; while it's active, saves join its transaction.</summary>
+    public virtual CrudUnitOfWork? UnitOfWork => Services.GetService<CrudUnitOfWork>();
 }
 
 /// <summary>
@@ -304,6 +313,23 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var typed = ParseFieldValue(property, value);
         var key = excludeId is null ? null : Context.Query.ParseKey(excludeId);
         return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public virtual async Task<object?> FindKeyAsync(string field, string? value, CancellationToken cancellationToken = default)
+    {
+        await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
+        var property = PageMetadata.Find(field ?? string.Empty);
+        if (property is not null && Context.Access.Fields(PageMetadata).Hidden.Contains(property.Name))
+            throw new CrudValidationException("field", Context.Text.Format("You can't check '{0}'.", property.JsonName));
+        if (property is not { IsUnique: true })
+            throw new CrudValidationException("field", $"'{field}' isn't a unique field.");
+        if (string.IsNullOrEmpty(value)) return null;
+
+        var typed = ParseFieldValue(property, value);
+        var query = Context.Query.ApplyFixedFilters(ConsistentQuery()).Where(Context.Query.PropertyEquals(property, typed)).Take(2);
+        var rows = await Context.Writes.ToListAsync(query, cancellationToken).ConfigureAwait(false);
+        return rows.Count == 1 ? Context.Mapper.GetEntityKey(rows[0]) : null;
     }
 
     /// <inheritdoc />
@@ -596,6 +622,24 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         ArgumentNullException.ThrowIfNull(domainEvents);
 
         var events = Context.Events;
+        if (Context.UnitOfWork is { IsActive: true } unit)
+        {
+            // Part of a unit of work: write inside its transaction; after-commit handlers wait for the unit.
+            await unit.EnlistAsync(Context.Writes, cancellationToken).ConfigureAwait(false);
+            var unitResult = await write(cancellationToken).ConfigureAwait(false);
+            var unitAfter = afterEvent(unitResult);
+            await events.PublishAsync(unitAfter, EventPhase.InTransaction, tolerateFailures: false, cancellationToken).ConfigureAwait(false);
+            foreach (var domainEvent in domainEvents)
+                await events.PublishAsync(domainEvent, EventPhase.InTransaction, tolerateFailures: false, cancellationToken).ConfigureAwait(false);
+            unit.AfterCommit(async ct =>
+            {
+                await events.PublishAsync(unitAfter, EventPhase.AfterCommit, tolerateFailures: true, ct).ConfigureAwait(false);
+                foreach (var domainEvent in domainEvents)
+                    await events.PublishAsync(domainEvent, EventPhase.AfterCommit, tolerateFailures: true, ct).ConfigureAwait(false);
+            });
+            return unitResult;
+        }
+
         var needsTransaction = events.HasHandlers(afterEventType, EventPhase.InTransaction)
                                || domainEvents.Any(d => events.HasHandlers(d.GetType(), EventPhase.InTransaction));
         TResult result;
