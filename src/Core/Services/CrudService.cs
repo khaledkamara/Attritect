@@ -415,8 +415,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await PublishBeforeAsync(creating, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(creating);
 
-        var entity = CreateEntity();
-        await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        var entity = await NewEntityAsync(model, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
         EnsureInRowScope(entity);
         var domainEvents = TakeDomainEvents(entity);
@@ -450,8 +449,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await PublishBeforeAsync(creating, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(creating);
 
-        var entity = CreateEntity();
-        await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        var entity = await NewEntityAsync(model, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
         keyProperty.SetValue(entity, key);
         EnsureInRowScope(entity);
@@ -494,7 +492,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             ThrowIfStopped(updating);
         }
 
-        await MapToEntityAsync(model, entity, isNew: false, cancellationToken).ConfigureAwait(false);
+        await ApplyChangesAsync(model, entity, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: false, cancellationToken).ConfigureAwait(false);
         EnsureInRowScope(entity);
         var domainEvents = TakeDomainEvents(entity);
@@ -526,6 +524,9 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         ThrowIfStopped(deleting);
         if (PageMetadata.IsSoftDelete)
             await EnsureNotReferencedAsync(key, cancellationToken).ConfigureAwait(false);
+        if (DomainAdapter is { } adapter)
+            await adapter.DeletingAsync(entity, cancellationToken).ConfigureAwait(false);
+        var domainEvents = TakeDomainEvents(entity);
 
         await CommitAsync(
             async ct =>
@@ -534,7 +535,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
                 return true;
             },
             _ => new Deleted<TModel>(PageMetadata.Id, key, model!, Context.Services),
-            typeof(Deleted<TModel>), [], cancellationToken).ConfigureAwait(false);
+            typeof(Deleted<TModel>), domainEvents, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Restore: load the deleted row → <c>Restoring</c> (can veto) → clear the flag → <c>Restored</c>.</summary>
@@ -1008,6 +1009,41 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
     /// <summary>Creates a new entity.</summary>
     protected virtual TEntity CreateEntity() => Context.Mapper.CreateEntity();
+
+    private ICrudDomainAdapter<TModel, TEntity>? _adapter;
+    private bool _adapterResolved;
+
+    /// <summary>The page's domain adapter (rich entities write themselves), or null to copy fields.</summary>
+    protected virtual ICrudDomainAdapter<TModel, TEntity>? DomainAdapter
+    {
+        get
+        {
+            if (!_adapterResolved)
+            {
+                _adapter = Context.Services.GetService<ICrudDomainAdapter<TModel, TEntity>>();
+                _adapterResolved = true;
+            }
+
+            return _adapter;
+        }
+    }
+
+    /// <summary>The entity for a new row: the domain adapter's factory, else a new instance with the fields copied.</summary>
+    protected virtual async Task<TEntity> NewEntityAsync(TModel model, CancellationToken cancellationToken)
+    {
+        if (DomainAdapter is { } adapter)
+            return await adapter.CreateAsync(model, cancellationToken).ConfigureAwait(false)
+                   ?? throw new InvalidOperationException($"The domain adapter of '{PageMetadata.Id}' returned no entity.");
+        var entity = CreateEntity();
+        await MapToEntityAsync(model, entity, isNew: true, cancellationToken).ConfigureAwait(false);
+        return entity;
+    }
+
+    /// <summary>Applies an edit: the domain adapter's methods, else the fields copied.</summary>
+    protected virtual Task ApplyChangesAsync(TModel model, TEntity entity, CancellationToken cancellationToken) =>
+        DomainAdapter is { } adapter
+            ? adapter.UpdateAsync(model, entity, cancellationToken)
+            : MapToEntityAsync(model, entity, isNew: false, cancellationToken);
 
     /// <summary>Copies the model's fields onto the entity. Override to call domain methods (DDD).</summary>
     protected virtual Task MapToEntityAsync(TModel model, TEntity entity, bool isNew, CancellationToken cancellationToken) =>

@@ -152,10 +152,12 @@ public static class CrudEngineServiceCollectionExtensions
         {
             var mapperBase = typeof(PageMapper<,>).MakeGenericType(m, source);
             var mapperType = FindSubclass(candidates, mapperBase, page) ?? mapperBase;
+            var writerType = options.UseGeneratedWriters && source == e ? FindWriter(candidates, m, e) : null;
             services.AddSingleton(mapperBase, sp =>
             {
                 var mapper = (PageMapper)ActivatorUtilities.CreateInstance(sp, mapperType);
                 mapper.Initialize(page);
+                if (writerType is not null) mapper.UseFieldWriter(Activator.CreateInstance(writerType, nonPublic: true)!);
                 return mapper;
             });
 
@@ -173,8 +175,22 @@ public static class CrudEngineServiceCollectionExtensions
             ?? serviceBase;
         services.AddScoped(serviceType);
         services.AddScoped(typeof(ICrudService<>).MakeGenericType(m), sp => sp.GetRequiredService(serviceType));
+        // A domain adapter (rich entities write themselves), if the app has one for this page.
+        var adapterType = typeof(ICrudDomainAdapter<,>).MakeGenericType(m, e);
+        var adapters = candidates.Where(t => t is { IsClass: true, IsAbstract: false } && adapterType.IsAssignableFrom(t)).ToList();
+        if (adapters.Count > 1)
+            throw new InvalidOperationException($"Page '{page.Id}' has several domain adapters ({string.Join(", ", adapters.Select(t => t.Name))}); keep one.");
+        if (adapters.Count == 1) services.AddScoped(adapterType, adapters[0]);
+
         // Lets other pages validate foreign keys and fetch lookup options by page id.
         services.AddKeyedScoped<ICrudLookupSource>(page.Id, (sp, _) => (ICrudLookupSource)sp.GetRequiredService(serviceType));
+    }
+
+    /// <summary>The generated field writer for a model and entity, or null.</summary>
+    internal static Type? FindWriter(Type[] candidates, Type model, Type entity)
+    {
+        var writer = typeof(ICrudFieldWriter<,>).MakeGenericType(model, entity);
+        return candidates.FirstOrDefault(t => t is { IsClass: true, IsAbstract: false } && writer.IsAssignableFrom(t));
     }
 
     /// <summary>The single concrete subclass of <paramref name="baseType"/>, null if none, or a startup error if several.</summary>

@@ -20,6 +20,11 @@ public abstract class PageMapper
         ArgumentNullException.ThrowIfNull(page);
         _page = page;
     }
+
+    /// <summary>Called by the engine with the generated field writer for this page's model and entity, if there is one.</summary>
+    public virtual void UseFieldWriter(object writer)
+    {
+    }
 }
 
 /// <summary>
@@ -95,6 +100,14 @@ public class PageMapper<TModel, TEntity> : PageMapper
         return property.PathFor(typeof(TEntity))?.Aggregate((Expression)entity, Expression.Property);
     }
 
+    /// <summary>The generated writer (direct assignments), or null: fields are then written with reflection.</summary>
+    public virtual ArchitectureEngine.Abstractions.ICrudFieldWriter<TModel, TEntity>? FieldWriter { get; protected set; }
+
+    /// <inheritdoc />
+    public override void UseFieldWriter(object writer) =>
+        FieldWriter = writer as ArchitectureEngine.Abstractions.ICrudFieldWriter<TModel, TEntity>
+                      ?? throw new ArgumentException($"{writer?.GetType().Name} doesn't write {typeof(TModel).Name} to {typeof(TEntity).Name}.", nameof(writer));
+
     /// <summary>Creates a new entity instance (non-public parameterless constructors are allowed).</summary>
     public virtual TEntity CreateEntity() =>
         (TEntity?)Activator.CreateInstance(typeof(TEntity), nonPublic: true)
@@ -111,6 +124,7 @@ public class PageMapper<TModel, TEntity> : PageMapper
 
         foreach (var property in PageMetadata.Properties.Where(IsWritable))
         {
+            if (FieldWriter?.TryWrite(property.Name, model, entity) == true) continue;   // generated: no reflection
             var target = property.EntityPath is [var single] && single.SetMethod is { IsPublic: true } ? single : null;
             if (target is null)
                 throw new InvalidOperationException(

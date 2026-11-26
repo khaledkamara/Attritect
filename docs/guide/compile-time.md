@@ -69,4 +69,15 @@ The generator also writes `[assembly: CrudPageCatalog(typeof(...), ...)]`: the t
 Startup reads it instead of scanning every type, and trimming keeps those types. `o.UseGeneratedCatalog = false`
 goes back to scanning. The engine's tests require both ways to register exactly the same services.
 
-The page metadata and the mapping are still built at startup (reflection and expression trees).
+## Field writers
+
+For every page the generator also writes a small class that saves form fields with direct assignments
+(`entity.Name = model.Name;`), so saving needs no reflection. It covers every `[Field]` that maps to a public,
+settable entity property of the same or a wider type (`int` → `int?`, `int` → `long`, same enum). Anything else
+(private setters, init-only properties, narrowing conversions, flattened paths) is left to the engine, field by
+field, exactly as before. The engine decides which fields are written (key, computed values and the tenant never
+are), so the writers change speed, not behavior. The engine's tests compare both ways on every test page.
+`o.UseGeneratedWriters = false` turns them off.
+
+Still built at startup: the page metadata (from the attributes) and the read projection, which stays an expression
+because the database runs it.

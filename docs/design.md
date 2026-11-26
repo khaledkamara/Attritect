@@ -485,8 +485,11 @@ attributes gets it:
   starts the engine both ways and requires identical service registrations.
 - **Typed names:** `CrudPages.Course.Id`, `.Permission`, `.Fields.DurationWeeks` (`"durationWeeks"`, the same
   camelCase as the API) and `.Claims.View` (`"crud:courses:view"`), generated in each page model's namespace.
-- Not generated (yet): the page metadata and the mapping/query code still use reflection and expression trees at
-  startup, so the engine isn't fully trimming/AOT-safe; EF Core itself isn't AOT-ready either.
+- **Field writers:** per page, an `ICrudFieldWriter<TModel, TEntity>` with direct assignments for every field that maps
+  to a public setter of a compatible type; the mapper uses it first and falls back to reflection field by field
+  (`UseGeneratedWriters`, default true). A test compares writers and reflection on every test page.
+- Not generated: the page metadata (attributes, read once at startup) and the read projection (an expression EF
+  translates). EF Core itself isn't AOT-ready, so full AOT isn't a goal.
 
 ---
 
@@ -547,7 +550,8 @@ everything else.
 `Validating` → `Creating` → map → stamp → save (in-transaction handlers here) → commit → `Created`.
 
 **What Strict mode can't do:** change entity-level steps (how fields are copied onto the entity, stamping,
-query internals). Those need Pragmatic inheritance, or the domain adapter (postponed).
+query internals). Those need Pragmatic inheritance; rich entities can also use a domain adapter
+(`ICrudDomainAdapter<TModel, TEntity>`, Abstractions only), which replaces field copying with the domain's methods.
 
 **As implemented:**
 - Event classes, handler interfaces, `CrudPageEvents<TModel>` and `ICrudBehavior<TModel>` live in
@@ -1228,7 +1232,8 @@ tests proving the other methods keep their default behavior.
 ### Still open
 1. **Pro boundaries:** confirm the table in §14 before phase 4. Is the database-backed permissions
    package free or pro? (Suggestion: permission *checks* stay free; the admin pages could be pro.)
-2. **Domain adapter** (optional domain object per page): postponed by decision; revisit after phase 3.
+2. **Domain adapter**: implemented as `ICrudDomainAdapter<TModel, TEntity>` (create via a factory, update via
+   behavior methods, an optional delete hook); domain events from it are dispatched as usual.
 
 ---
 

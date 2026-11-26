@@ -52,5 +52,10 @@ First preview.
 - Translated titles, labels and messages through `IStringLocalizer`; schema culture, direction and calendar
   (Hijri Umm al-Qura); UTC audit times.
 
+### Domain and performance
+- `ICrudDomainAdapter<TModel, TEntity>`: rich entities write themselves (factory on create, behavior methods on update,
+  a hook before delete); works in Strict mode; domain events dispatched, also on delete.
+- Generated field writers: saving uses direct assignments instead of reflection where the generator could write one.
+
 ### Tooling
 - Analyzers CRUD001–CRUD017 (pages, soft delete, field and row access) with quick fixes for eight of them, and a source generator (page catalog, `CrudPages.*` names), inside `Abstractions`.

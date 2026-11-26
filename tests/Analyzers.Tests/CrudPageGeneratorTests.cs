@@ -107,4 +107,62 @@ public class CrudPageGeneratorTests
         var (_, run) = Generate("namespace Empty; public class Nothing { }");
         Assert.Empty(run.GeneratedTrees);
     }
+
+    [Fact]
+    public void Field_writers_assign_directly_and_leave_the_rest_to_the_engine()
+    {
+        var (output, run) = Generate("""
+            using ArchitectureEngine.Abstractions;
+            namespace Shop;
+            public enum Level { Low, High }
+            public class Item
+            {
+                public int Id { get; set; }
+                public string Name { get; set; } = "";
+                public int? Stock { get; set; }
+                public long Weight { get; set; }
+                public Level Level { get; set; }
+                public decimal Price { get; private set; }     // private setter: the engine reports it
+                public int Count { get; set; }
+                public string Code { get; init; } = "";        // init-only
+            }
+            [CrudPage("items", Entity = typeof(Item))]
+            public class ItemModel
+            {
+                public int Id { get; set; }
+                [Field] public string Name { get; set; } = "";
+                [Field] public int Stock { get; set; }          // int -> int?: implicit
+                [Field] public int Weight { get; set; }         // int -> long: implicit numeric
+                [Field] public Level Level { get; set; }
+                [Field] public decimal Price { get; set; }
+                [Field] public int? Count { get; set; }         // int? -> int: narrowing, left to the engine
+                [Field] public string Code { get; set; } = "";
+                public string? Note { get; set; }               // not a field
+            }
+            """);
+        var writer = run.GeneratedTrees.Single(t => t.FilePath.EndsWith("_FieldWriter.g.cs", StringComparison.Ordinal)).ToString();
+        foreach (var name in new[] { "Name", "Stock", "Weight", "Level" })
+            Assert.Contains($"entity.@{name} = model.@{name};", writer, StringComparison.Ordinal);
+        foreach (var name in new[] { "Price", "Count", "Code", "Note", "Id" })
+            Assert.DoesNotContain($"entity.@{name} =", writer, StringComparison.Ordinal);
+
+        // The catalog lists the writer, and the writer does what it says.
+        var catalog = run.GeneratedTrees.Single(t => t.FilePath.EndsWith("CrudPageCatalog.g.cs", StringComparison.Ordinal)).ToString();
+        Assert.Contains("typeof(global::CrudEngineGenerated.Shop_ItemModel_FieldWriter)", catalog, StringComparison.Ordinal);
+
+        using var stream = new MemoryStream();
+        Assert.True(output.Emit(stream, cancellationToken: TestContext.Current.CancellationToken).Success);
+        var assembly = Assembly.Load(stream.ToArray());
+        var model = Activator.CreateInstance(assembly.GetType("Shop.ItemModel")!)!;
+        var entity = Activator.CreateInstance(assembly.GetType("Shop.Item")!)!;
+        model.GetType().GetProperty("Name")!.SetValue(model, "Bolt");
+        model.GetType().GetProperty("Stock")!.SetValue(model, 7);
+        var instance = Activator.CreateInstance(assembly.GetType("CrudEngineGenerated.Shop_ItemModel_FieldWriter")!, nonPublic: true)!;
+        var tryWrite = instance.GetType().GetMethod("TryWrite")!;
+        Assert.True((bool)tryWrite.Invoke(instance, ["Name", model, entity])!);
+        Assert.True((bool)tryWrite.Invoke(instance, ["Stock", model, entity])!);
+        Assert.False((bool)tryWrite.Invoke(instance, ["Price", model, entity])!);
+        Assert.Equal("Bolt", entity.GetType().GetProperty("Name")!.GetValue(entity));
+        Assert.Equal(7, entity.GetType().GetProperty("Stock")!.GetValue(entity));
+    }
 }

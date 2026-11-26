@@ -15,6 +15,12 @@ public class CrudEngineOptions
     /// </summary>
     public virtual bool UseGeneratedCatalog { get; set; } = true;
 
+    /// <summary>
+    /// Save form fields with the source generator's per-page writers (direct assignments) instead of reflection, where it
+    /// generated one. Default true; fields a writer doesn't cover still use reflection.
+    /// </summary>
+    public virtual bool UseGeneratedWriters { get; set; } = true;
+
     /// <summary>Assemblies scanned for <c>[CrudPage]</c> models and for service, mapper and query-builder subclasses.</summary>
     public virtual IReadOnlyList<Assembly> Assemblies => _assemblies;
 

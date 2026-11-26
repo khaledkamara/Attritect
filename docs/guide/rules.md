@@ -108,9 +108,41 @@ The same works for `CrudController<TModel>`, `PageMapper<,>`, `CrudQueryBuilder<
 provider and option class. App-wide bases: `o.UseServiceBase(typeof(AppCrudService<,>))`,
 `AddHttpApi(o => o.UseControllerBase(typeof(AppCrudController<>)))`.
 
+## Rich domain entities: `ICrudDomainAdapter`
+
+When an entity guards its own state (private setters, a factory method, behavior methods), the engine can't copy
+form fields onto it. Give the page an adapter and the engine calls the domain's own methods instead:
+
+```csharp
+public class CourseAdapter : ICrudDomainAdapter<CourseModel, Course>
+{
+    public Task<Course> CreateAsync(CourseModel m, CancellationToken ct) =>
+        Task.FromResult(Course.Create(m.Name, m.DurationWeeks));          // the factory checks the rules
+
+    public Task UpdateAsync(CourseModel m, Course course, CancellationToken ct)
+    {
+        course.Rename(m.Name);
+        course.ChangeDuration(m.DurationWeeks);
+        return Task.CompletedTask;
+    }
+
+    public Task DeletingAsync(Course course, CancellationToken ct)        // optional
+    {
+        course.Retire();                                                 // may throw, may raise a domain event
+        return Task.CompletedTask;
+    }
+}
+```
+
+It's found automatically (one per page) and needs only `Abstractions`, so it works in Strict mode. Validation,
+events, tenant stamping, audit and transactions stay the engine's. Domain events the entity collects in a public
+`DomainEvents` list are dispatched as usual, also on delete. A domain exception becomes an HTTP status with
+`o.MapException<TException>(status)`.
+
 ## Strict or pragmatic
 
-- **Strict**: your Application layer references only `Abstractions`, so it uses events, handlers and behaviors.
+- **Strict**: your Application layer references only `Abstractions`, so it uses events, handlers, behaviors and
+  domain adapters.
 - **Pragmatic**: it also references `Core`, so it can subclass services and mappers.
 
 Both are supported; the examples' architecture tests show how to enforce either.

@@ -102,6 +102,7 @@ public class TestDb : DbContext
     protected TestDb(DbContextOptions options) : base(options) { }
 
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Brand> Brands => Set<Brand>();
