@@ -52,6 +52,15 @@ public class PackageBoundaryTests
     }
 
     [Fact]
+    public void Permissions_package_does_not_depend_on_ASP_NET_Core()
+    {
+        var refs = EnginePackages.ReferencedAssemblyNames("Permissions");
+
+        Assert.DoesNotContain(refs, n => n.StartsWith(AspNetCore, StringComparison.Ordinal));
+        Assert.DoesNotContain(refs, n => n == $"{EnginePackages.EngineName}.AspNetCore");
+    }
+
+    [Fact]
     public void AspNetCore_package_does_not_depend_on_EF_Core()
     {
         var refs = EnginePackages.ReferencedAssemblyNames("AspNetCore");
@@ -66,6 +75,7 @@ public class PackageBoundaryTests
     [InlineData("Core")]
     [InlineData("EntityFrameworkCore")]
     [InlineData("AspNetCore")]
+    [InlineData("Permissions")]
     public void Free_package_never_depends_on_pro_packages(string role)
     {
         var proPrefix = $"{EnginePackages.EngineName}.Pro";

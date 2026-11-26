@@ -220,9 +220,58 @@ public class CrudExceptionFilter(CrudHttpOptions options) : IExceptionFilter
         };
 }
 
-/// <summary><c>GET {prefix}/pages</c>: the pages the caller may view (for menus).</summary>
-public class CrudPagesController(PageRegistry registry, ICrudPermissionProvider permissions, ArchitectureEngine.Core.Localization.CrudText text) : ControllerBase
+/// <summary>
+/// <c>GET {prefix}/pages</c>: the pages the caller may view (for menus). <c>GET {prefix}/pages/permissions</c>: every
+/// permission there is to grant, by permission prefix (for role editors; needs <c>crud:permissions:view</c>).
+/// </summary>
+public class CrudPagesController(
+    PageRegistry registry, ICrudPermissionProvider permissions, ArchitectureEngine.Core.Localization.CrudText text,
+    ArchitectureEngine.Core.Security.CrudAccess access) : ControllerBase
 {
+    /// <summary>
+    /// The permission catalog: one entry per permission prefix with its pages, the actions to grant
+    /// (restore and purge on soft-delete pages) and the named rights (<c>all</c> on pages with row rules,
+    /// <c>{restriction}:view</c> / <c>:edit</c> for restricted fields).
+    /// </summary>
+    [HttpGet("permissions")]
+    public virtual async Task<IActionResult> Permissions(CancellationToken cancellationToken)
+    {
+        if (!await permissions.IsAllowedAsync(CrudPermissions.Management, CrudAction.View, cancellationToken).ConfigureAwait(false))
+            return User.Identity?.IsAuthenticated == true ? Forbid() : Unauthorized();
+
+        var catalog = registry.Pages
+            .GroupBy(p => p.Permission, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var pages = g.ToList();
+                var actions = new List<string> { "view", "create", "update", "delete" };
+                if (pages.Any(p => p.IsSoftDelete)) actions.AddRange(["restore", "purge"]);
+                var rights = new List<string>();
+                if (pages.Any(access.HasRowRules)) rights.Add(ArchitectureEngine.Core.Security.CrudAccess.AllRows);
+                rights.AddRange(pages.SelectMany(p => p.Properties).Select(p => p.Restriction).OfType<string>()
+                    .Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(r => new[] { $"{r}:view", $"{r}:edit" }));
+                return new
+                {
+                    permission = g.Key,
+                    title = text.Translate(pages[0].Title),
+                    group = GroupOf(pages[0]) is { } group ? text.Translate(group) : null,
+                    pages = pages.Select(p => p.Id).ToList(),
+                    actions,
+                    rights,
+                };
+            })
+            .OrderBy(e => e.group ?? "", StringComparer.CurrentCulture).ThenBy(e => e.title, StringComparer.CurrentCulture)
+            .ToList();
+        return Ok(catalog);
+    }
+
+    /// <summary>A page's menu group; a child page without one takes its parent's.</summary>
+    protected virtual string? GroupOf(PageMetadata page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page.Group ?? (page.ParentProperty is { } parent ? registry.GetReferencedPage(parent).Group : null);
+    }
+
     /// <summary>Lists visible pages.</summary>
     [HttpGet("")]
     public virtual async Task<IActionResult> List(CancellationToken cancellationToken)

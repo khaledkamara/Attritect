@@ -29,6 +29,9 @@ First preview.
 
 ### Security and tenancy
 - Claims permissions (`crud:{page}:{action}`), deny by default, host role; purge needs its exact claim.
+- New package `Permissions`: roles, role permissions and user roles (per tenant or everywhere) in the app's database,
+  with pages to manage them (host-only changes under multi-tenancy) and a check that combines them with claims;
+  `GET pages/permissions` lists everything there is to grant.
 - Multi-tenancy with tenant, shared and shared-plus-tenant-rows pages, tenant switching, engine-enforced isolation.
 - Tenant databases (dedicated and shared together), read replicas.
 

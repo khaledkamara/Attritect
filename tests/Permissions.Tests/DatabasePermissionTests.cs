@@ -1,0 +1,186 @@
+using ArchitectureEngine.Abstractions;
+using ArchitectureEngine.Core.Services;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArchitectureEngine.Permissions.Tests;
+
+public class City
+{
+    public int Id { get; set; }
+    public int TenantId { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsDeleted { get; set; }
+}
+
+[CrudPage("cities", Entity = typeof(City))]
+public class CityModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field]
+    public string Name { get; set; } = "";
+}
+
+public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
+{
+    public DbSet<City> Cities => Set<City>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.AddCrudPermissions();
+        modelBuilder.ApplyCrudConventions(this);
+    }
+}
+
+public sealed class TestUser : ICrudUser
+{
+    public string? Id { get; set; } = "u1";
+    public List<string> Claims { get; } = [];
+    public IReadOnlyList<string> ClaimValues(string claimType) => claimType == "permission" ? Claims : [];
+}
+
+public sealed class TestTenant : ITenantContext
+{
+    public object? TenantId { get; set; } = 1;
+    public bool IsHost { get; set; }
+}
+
+public sealed class DatabasePermissionTests : IAsyncDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly TestUser _user = new();
+    private readonly TestTenant _tenant = new();
+    private readonly ServiceProvider _services;
+
+    public DatabasePermissionTests() : this(includeClaims: true) { }
+
+    private DatabasePermissionTests(bool includeClaims)
+    {
+        _connection.Open();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<ICrudUser>(_user);
+        services.AddSingleton<ITenantContext>(_tenant);
+        services.AddDbContext<TestDb>(o => o.UseSqlite(_connection));
+        services.AddCrudEngine(o => o.AddPagesFrom(typeof(DatabasePermissionTests).Assembly).AddPermissionPages().UseMultiTenancy<int>())
+            .UseEntityFrameworkCore<TestDb>()
+            .UseDatabasePermissions<TestDb>(o => o.IncludeClaims = includeClaims);
+        _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+        using var scope = _services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<TestDb>().Database.EnsureCreated();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _services.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
+
+    private async Task<T> Run<T>(Func<IServiceProvider, Task<T>> action)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        return await action(scope.ServiceProvider);
+    }
+
+    private Task<bool> Allowed(string permission, CrudAction action) =>
+        Run(sp => sp.GetRequiredService<ICrudPermissionProvider>().IsAllowedAsync(permission, action, Ct).AsTask());
+
+    private Task<bool> Allowed(string permission, string right) =>
+        Run(sp => sp.GetRequiredService<ICrudPermissionProvider>().IsAllowedAsync(permission, right, Ct).AsTask());
+
+    /// <summary>Creates a role with permissions and gives it to a user, through the role pages (as the host).</summary>
+    private async Task<int> Grant(string user, string? tenant, params string[] permissions)
+    {
+        var host = _tenant.IsHost;
+        _tenant.IsHost = true;
+        try
+        {
+            var role = await Run(sp => sp.GetRequiredService<ICrudService<CrudRoleModel>>().CreateAsync(new CrudRoleModel { Name = $"Role {Guid.NewGuid():N}" }, Ct));
+            foreach (var permission in permissions)
+                await Run(sp => sp.GetRequiredService<ICrudService<CrudRolePermissionModel>>()
+                    .CreateAsync(new CrudRolePermissionModel { RoleId = role.Id, Permission = permission }, Ct));
+            await Run(sp => sp.GetRequiredService<ICrudService<CrudUserRoleModel>>()
+                .CreateAsync(new CrudUserRoleModel { UserId = user, RoleId = role.Id, Tenant = tenant }, Ct));
+            return role.Id;
+        }
+        finally
+        {
+            _tenant.IsHost = host;
+        }
+    }
+
+    [Fact]
+    public async Task Roles_grant_with_the_same_rules_as_claims()
+    {
+        Assert.False(await Allowed("cities", CrudAction.View));
+
+        await Grant("u1", null, "crud:cities:*", "crud:cities:population:view");
+        Assert.True(await Allowed("cities", CrudAction.View));
+        Assert.True(await Allowed("cities", CrudAction.Delete));
+        Assert.False(await Allowed("cities", CrudAction.Purge));            // never by a wildcard
+        Assert.False(await Allowed("orders", CrudAction.View));
+        Assert.True(await Allowed("cities", "population:view"));            // a named right, exactly
+        Assert.False(await Allowed("cities", "population:edit"));
+        Assert.False(await Allowed("cities", "all"));
+
+        await Grant("u1", null, "crud:cities:purge");
+        Assert.True(await Allowed("cities", CrudAction.Purge));
+    }
+
+    [Fact]
+    public async Task Tenant_roles_apply_only_in_that_tenant()
+    {
+        await Grant("u1", "2", "crud:cities:view");
+        Assert.False(await Allowed("cities", CrudAction.View));   // active tenant is 1
+        _tenant.TenantId = 2;
+        Assert.True(await Allowed("cities", CrudAction.View));
+    }
+
+    [Fact]
+    public async Task Claims_still_count_the_host_gets_everything_and_nobody_gets_nothing()
+    {
+        _user.Claims.Add("crud:cities:view");
+        Assert.True(await Allowed("cities", CrudAction.View));
+
+        _tenant.IsHost = true;
+        Assert.True(await Allowed("anything", CrudAction.Purge));
+
+        _tenant.IsHost = false;
+        _user.Id = null;
+        Assert.False(await Allowed("cities", CrudAction.View));
+    }
+
+    [Fact]
+    public async Task Claims_can_be_turned_off()
+    {
+        await using var only = new DatabasePermissionTests(includeClaims: false);
+        only._user.Claims.Add("crud:*");
+        Assert.False(await only.Allowed("cities", CrudAction.View));
+    }
+
+    [Fact]
+    public async Task The_role_pages_need_the_management_permission_and_check_the_text()
+    {
+        // The three role pages share one permission prefix (the HTTP API enforces it).
+        Assert.False(await Allowed(CrudPermissions.Management, CrudAction.Create));
+        _user.Claims.Add("crud:permissions:*");
+        Assert.True(await Allowed(CrudPermissions.Management, CrudAction.Create));
+
+        // Roles apply across tenants, so a tenant user can't change them even with the permission; the host can.
+        await Assert.ThrowsAsync<CrudForbiddenException>(() =>
+            Run(sp => sp.GetRequiredService<ICrudService<CrudRoleModel>>().CreateAsync(new CrudRoleModel { Name = "Sneaky" }, Ct)));
+        _tenant.IsHost = true;
+
+        var role = await Run(sp => sp.GetRequiredService<ICrudService<CrudRoleModel>>().CreateAsync(new CrudRoleModel { Name = "Clerk" }, Ct));
+        var bad = await Assert.ThrowsAsync<CrudValidationException>(() => Run(sp => sp.GetRequiredService<ICrudService<CrudRolePermissionModel>>()
+            .CreateAsync(new CrudRolePermissionModel { RoleId = role.Id, Permission = "cities view" }, Ct)));
+        Assert.Contains("permission", bad.Errors.Keys);
+
+        await Run(sp => sp.GetRequiredService<ICrudService<CrudUserRoleModel>>().CreateAsync(new CrudUserRoleModel { UserId = "u9", RoleId = role.Id }, Ct));
+        var assigned = await Run(sp => sp.GetRequiredService<ICrudService<CrudUserRoleModel>>().ListAsync(new PageQuery(), Ct));
+        Assert.Equal("Clerk", Assert.Single(assigned.Items).RoleName);
+    }
+}

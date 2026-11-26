@@ -31,6 +31,7 @@ app.MapCrudEngine();   // GET/POST /api/crud/nationalities, GET/PUT/DELETE /api/
 | `ArchitectureEngine.Core` | Application (optional) | The engine, for overriding any step |
 | `ArchitectureEngine.EntityFrameworkCore` | Infrastructure | EF Core store, audit-field interceptor, soft-delete filter |
 | `ArchitectureEngine.AspNetCore` | Api | HTTP API, claims permissions, tenant from the request |
+| `ArchitectureEngine.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
 
 No third-party dependencies. MIT licensed. Pro add-ons (Blazor admin UI, audit history, import/export) are
 separate commercial packages.

@@ -22,7 +22,35 @@ With `AddHttpApi()`, permissions come from the signed-in user's claims (type `pe
 
 **The host role** (`AddHttpApi(o => o.HostRole = "admin")`) may do everything, including purge, across tenants.
 
-Your own rules: implement `ICrudPermissionProvider` (e.g. permissions stored in a database) and register it; the
+### Roles in the database (`ArchitectureEngine.Permissions`)
+
+Keep roles in your own database and manage them from screens instead of issuing claims:
+
+```csharp
+// DbContext.OnModelCreating
+modelBuilder.AddCrudPermissions();             // CrudRoles, CrudRolePermissions, CrudUserRoles (add a migration)
+
+// Program.cs
+builder.Services.AddCrudEngine(o => o.AddPagesFrom(...).AddPermissionPages())   // Roles, Role permissions, User roles
+    .UseEntityFrameworkCore<AppDbContext>()
+    .AddHttpApi(o => o.HostRole = "admin")
+    .UseDatabasePermissions<AppDbContext>();   // database roles + permission claims
+```
+
+- A role holds permission texts written exactly like the claims above (`crud:cities:*`, `crud:cities:population:view`).
+  A user role links a user id (`ICrudUser.Id`) to a role, in one tenant (`Tenant`, the id as text) or in every
+  tenant (empty).
+- The check is the same as for claims: same wildcards, purge and named rights only by their exact text, the host
+  allowed everything. Permission claims still count (`o.IncludeClaims = false` to use the database only).
+- The caller's permissions are loaded once per request, so a change applies to the next request.
+- The three role pages share the permission `crud:permissions:*` (`CrudPermissions.Management`). With
+  multi-tenancy they are **shared pages**: tenants may read them, but **only the host changes them**, because roles
+  apply across tenants. Whoever can change roles can grant anything, so give this permission to administrators only.
+- `GET {prefix}/pages/permissions` lists everything there is to grant (actions per page, restore and purge on
+  soft-delete pages, `all` on pages with row rules, `{field}:view` / `:edit` for restricted fields), for role
+  editors such as the pro permission matrix.
+
+Your own rules: implement `ICrudPermissionProvider` and register it; the
 engine never replaces your registration. Implement its second `IsAllowedAsync(permission, right)` for restricted
 fields and "all rows": the default answer is **no** (fail closed). `AllowAllPermissions = true` switches checks off (development only).
 

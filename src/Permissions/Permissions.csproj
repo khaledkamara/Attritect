@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Roles and permissions stored in the app's database: three tables, three pages to manage them (any renderer
+    shows them), and a permission check that combines database roles with permission claims.
+    RULE: no ASP.NET Core references (an Infrastructure layer can hold it).
+  -->
+  <PropertyGroup>
+    <Description>Database roles and permissions for $(EngineName): role, role-permission and user-role tables with pages to manage them, and a permission check that combines them with claims.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EntityFrameworkCore\EntityFrameworkCore.csproj" />
+  </ItemGroup>
+
+</Project>

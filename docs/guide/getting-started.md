@@ -9,6 +9,7 @@
 | `ArchitectureEngine.Core` | Application (only to override engine classes) | The engine: metadata, queries, mapping, the service pipeline |
 | `ArchitectureEngine.EntityFrameworkCore` | Infrastructure | The EF Core store |
 | `ArchitectureEngine.AspNetCore` | Api | The HTTP API, permissions from claims, tenant from the request |
+| `ArchitectureEngine.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
 
 Requires .NET 10. No third-party dependencies (only Microsoft's own packages).
 

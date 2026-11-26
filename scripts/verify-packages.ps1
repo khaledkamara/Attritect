@@ -21,7 +21,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$roles = 'Contracts', 'Abstractions', 'Core', 'EntityFrameworkCore', 'AspNetCore'
+$roles = 'Contracts', 'Abstractions', 'Core', 'EntityFrameworkCore', 'AspNetCore', 'Permissions'
 $problems = [System.Collections.Generic.List[string]]::new()
 
 foreach ($role in $roles) {
