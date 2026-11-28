@@ -164,6 +164,20 @@ public sealed class HttpApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("AB-1", created.GetProperty("code").GetString());
     }
+
+    [Fact]
+    public async Task A_body_that_does_not_fit_is_a_400_naming_the_field()
+    {
+        using var wrongType = await Client.PostAsync(new Uri("/api/crud/widgets", UriKind.Relative),
+            new StringContent("""{"name":"Typed","locked":"maybe"}""", System.Text.Encoding.UTF8, "application/json"), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, wrongType.StatusCode);
+        var problem = await wrongType.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.True(problem.GetProperty("errors").TryGetProperty("locked", out _));
+
+        using var noBody = await Client.PostAsync(new Uri("/api/crud/widgets", UriKind.Relative),
+            new StringContent("null", System.Text.Encoding.UTF8, "application/json"), Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, noBody.StatusCode);
+    }
 }
 
 public sealed class PermissionTests

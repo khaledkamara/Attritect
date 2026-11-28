@@ -76,6 +76,7 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     public virtual async Task<IActionResult> Create([FromBody] TModel model, CancellationToken cancellationToken)
     {
         if (await AuthorizeAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        EnsureValidBody(model);
         var created = await Context.Service.CreateAsync(model, cancellationToken).ConfigureAwait(false);
         return ToCreatedResult(created);
     }
@@ -85,8 +86,32 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     public virtual async Task<IActionResult> Update(string id, [FromBody] TModel model, CancellationToken cancellationToken)
     {
         if (await AuthorizeAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
+        EnsureValidBody(model);
         var updated = await Context.Service.UpdateAsync(id, model, cancellationToken).ConfigureAwait(false);
         return ToActionResult(updated);
+    }
+
+    /// <summary>
+    /// Stops a request whose JSON body doesn't fit the page model (a value of the wrong type, such as <c>""</c> or
+    /// <c>null</c> for a number or enum, or no body) with a 400 naming each field, instead of failing later.
+    /// </summary>
+    protected virtual void EnsureValidBody(TModel? model)
+    {
+        // Only JSON binding errors ("$.field"): rules such as [Required] are the engine's validation, with its messages.
+        var binding = ModelState.Where(e => e.Value is { Errors.Count: > 0 } && e.Key.StartsWith('$')).ToList();
+        if (model is not null && binding.Count == 0) return;
+        var text = HttpContext?.RequestServices.GetService(typeof(Attritect.Core.Localization.CrudText)) as Attritect.Core.Localization.CrudText;
+        var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, _) in binding)
+        {
+            if (!key.StartsWith("$.", StringComparison.Ordinal)) continue;
+            var field = key[2..];
+            errors[field] = [text?.Format("'{0}' has a value of the wrong type.", field) ?? $"'{field}' has a value of the wrong type."];
+        }
+
+        if (errors.Count == 0)
+            errors["body"] = [text?.Translate("The request needs a JSON object with the page's fields.") ?? "The request needs a JSON object with the page's fields."];
+        throw new CrudValidationException(errors);
     }
 
     /// <summary>Deletes a row (204).</summary>

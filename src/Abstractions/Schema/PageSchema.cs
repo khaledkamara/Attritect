@@ -141,6 +141,12 @@ public sealed record FieldSchema(
     /// <summary>Options source, for lookup and parent fields.</summary>
     public LookupSchema? Lookup { get; init; }
 
+    /// <summary>
+    /// The value a new row starts with: the page model's initial value (e.g. <c>Type = ProviderType.Academy</c>), or null
+    /// when it starts empty. Forms prefill it.
+    /// </summary>
+    public object? Default { get; init; }
+
     /// <summary>For enum fields: the values (numbers, as the API expects them) and their labels.</summary>
     public IReadOnlyList<LookupItem>? Choices { get; init; }
 

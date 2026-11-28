@@ -100,11 +100,12 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
     {
         ArgumentNullException.ThrowIfNull(property);
         return new FieldSchema(property.JsonName, T(property.Label), InputFor(property, property.Field!.Type), TypeName(property.ClrType),
-            property.IsRequired || property.Parent is not null, property.MaxLength, property.Pattern, property.IsUnique,
+            property.IsRequired || property.Parent is not null || CannotBeEmpty(property), property.MaxLength, property.Pattern, property.IsUnique,
             property.Field.Placeholder is null ? null : T(property.Field.Placeholder))
         {
             Lookup = BuildLookup(property),
             Choices = BuildChoices(property),
+            Default = DefaultValue(property),
         };
     }
 
@@ -135,6 +136,39 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
         }));
         return actions;
     }
+
+    /// <summary>
+    /// True for a non-nullable value type other than bool (a number, enum, date): it always has a value, so a form must
+    /// not offer "empty". A bool is a checkbox, where unticked is a value.
+    /// </summary>
+    protected virtual bool CannotBeEmpty(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var type = property.ClrType;
+        return type.IsValueType && Nullable.GetUnderlyingType(type) is null && type != typeof(bool);
+    }
+
+    /// <summary>
+    /// The page model's initial value for a field (a fresh instance, read once per page), or null when it starts empty
+    /// (null, empty text, or the type's default such as 0).
+    /// </summary>
+    protected virtual object? DefaultValue(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        var modelType = property.Property.ReflectedType ?? property.Property.DeclaringType!;   // the page model, not a base class
+        var model = _fresh.GetOrAdd(modelType, static t =>
+        {
+            try { return Activator.CreateInstance(t); }
+            catch (MissingMethodException) { return null; }
+        });
+        if (model is null) return null;
+        var value = property.Property.GetValue(model);
+        if (value is null || value is string { Length: 0 }) return null;
+        var type = value.GetType();
+        return type.IsValueType && value.Equals(Activator.CreateInstance(type)) ? null : value;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Type, object?> _fresh = new();
 
     /// <summary>
     /// For enum properties: each value as its number (how the API sends and accepts it) with a translated label
