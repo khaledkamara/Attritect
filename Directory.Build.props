@@ -35,7 +35,7 @@
     <Authors>$(EngineName) contributors</Authors>
     <Product>$(EngineName)</Product>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageTags>crud;admin;attributes;aspnetcore;efcore;multitenancy</PackageTags>
+    <PackageTags>attritect;crud;admin;attributes;attribute-driven;low-code;aspnetcore;efcore;multitenancy</PackageTags>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 

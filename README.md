@@ -1,5 +1,7 @@
 # Attritect
 
+**The architecture engine for attribute-driven .NET apps.**
+
 An attribute-driven CRUD engine for .NET 10. Describe a model with attributes, and you get a full
 API for listing, searching, sorting, paging, creating, updating and deleting it, plus a JSON page
 schema that any UI can render. You write no controller and no per-page view.
