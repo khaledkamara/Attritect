@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>
 /// Marks a class as a CRUD page model. The engine generates the HTTP API, page schema and

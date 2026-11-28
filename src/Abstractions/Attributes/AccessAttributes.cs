@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>
 /// A sensitive property (column or field), e.g. a salary. Seeing it needs the claim <c>crud:{page}:{name}:view</c>,

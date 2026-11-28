@@ -13,7 +13,7 @@
 
 **The flag**, found in this order:
 
-1. The entity implements `ISoftDelete` (or `IDeletionAudited` / `IFullAudited`) from `ArchitectureEngine.Contracts`.
+1. The entity implements `ISoftDelete` (or `IDeletionAudited` / `IFullAudited`) from `Attritect.Contracts`.
 2. It implements your own interface, mapped once:
    `o.MapAuditFields<IMyAudited>(m => m.IsDeleted(x => x.Removed).DeletedAt(x => x.RemovedOn))`.
 3. A `bool IsDeleted` property, any letter case (`o.SoftDeletePropertyName` to rename).
@@ -35,7 +35,7 @@ silent hard delete.
 ## Audit fields
 
 ```csharp
-using ArchitectureEngine.Contracts;   // the Domain may reference only this package
+using Attritect.Contracts;   // the Domain may reference only this package
 
 public class Course : IFullAudited    // or IFullAudited<Guid?> for a foreign key to users
 {

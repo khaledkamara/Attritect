@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>
 /// Written by the engine's source generator: the types of this assembly the engine registers (page models, their

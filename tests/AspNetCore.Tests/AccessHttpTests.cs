@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-namespace ArchitectureEngine.AspNetCore.Tests;
+namespace Attritect.AspNetCore.Tests;
 
 /// <summary>Restricted fields and row rules over HTTP, with real claims.</summary>
 public sealed class AccessHttpTests : IAsyncLifetime

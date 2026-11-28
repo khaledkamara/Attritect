@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-namespace ArchitectureEngine.AspNetCore.Tests;
+namespace Attritect.AspNetCore.Tests;
 
 /// <summary>Soft delete over HTTP: the deleted list, restore, purge, their permissions and tenant isolation.</summary>
 public sealed class SoftDeleteHttpTests : IAsyncLifetime

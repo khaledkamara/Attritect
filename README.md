@@ -1,4 +1,4 @@
-# ArchitectureEngine
+# Attritect
 
 An attribute-driven CRUD engine for .NET 10. Describe a model with attributes, and you get a full
 API for listing, searching, sorting, paging, creating, updating and deleting it, plus a JSON page
@@ -48,7 +48,7 @@ Both examples (code-first and database-first) show Packages → Courses.
   `IStringLocalizer` (attribute texts are resource keys with literal fallback). The schema carries the
   culture, text direction (RTL) and display calendar (Hijri Umm al-Qura).
 - **First renderer (pro):** a Blazor admin UI that serves every page at `/admin/{page}` with no per-page markup.
-  It lives in the private `ArchitectureEngine.Pro` repo.
+  It lives in the private `Attritect.Pro` repo.
 
 **Phase 5a done (pro repo)**: license keys for the pro packages: offline-signed and never blocking.
 
@@ -67,7 +67,7 @@ Hard-deleted rows restored from the audit come back under their old id when the 
 (`ICrudService.CreateWithKeyAsync`).
 
 **Audit fields**: entities implement `IFullAudited` (or your own mapped interface) from the dependency-free
-`ArchitectureEngine.Contracts` package; created/modified/deleted at and by are filled on every save, and an EF Core
+`Attritect.Contracts` package; created/modified/deleted at and by are filled on every save, and an EF Core
 named filter hides soft-deleted rows in your own queries too.
 
 **Phase 5d done**: the startup rules are also compile-time checks (CRUD001–CRUD013) that ship inside the
@@ -125,17 +125,17 @@ Requires the .NET 10 SDK (pinned in `global.json`).
 | Path | What it is |
 |---|---|
 | `docs/` | Design and architecture documents |
-| `src/` | Engine packages (`ArchitectureEngine.*`): Contracts, Abstractions (with the analyzers from `src/Analyzers`), Core, EntityFrameworkCore, AspNetCore |
+| `src/` | Engine packages (`Attritect.*`): Contracts, Abstractions (with the analyzers from `src/Analyzers`), Core, EntityFrameworkCore, AspNetCore |
 | `tests/` | Engine unit and integration tests |
 | `build.ps1` | Build, test, and pack to `artifacts/packages` (the local NuGet feed) |
 
 This repo contains **only the engine**. Example apps live in the separate
-**`ArchitectureEngine.Examples`** repo. They consume the engine as NuGet packages, and the main
+**`Attritect.Examples`** repo. They consume the engine as NuGet packages, and the main
 example uses Clean Architecture.
 
 ## Naming
 
-"ArchitectureEngine" is the working product name. It is set in one place (`EngineName` in
+"Attritect" is the working product name. It is set in one place (`EngineName` in
 `Directory.Build.props`) and used only for package IDs and namespaces. Public types, attributes,
 routes and DI methods are name-neutral (`CrudPage`, `AddCrudEngine()`, `/api/crud`), so a rename
 doesn't touch user code beyond `using` lines.

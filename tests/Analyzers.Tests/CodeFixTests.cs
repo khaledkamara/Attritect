@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
-namespace ArchitectureEngine.Analyzers.Tests;
+namespace Attritect.Analyzers.Tests;
 
 /// <summary>Each quick fix: applied the way the IDE does, then the result must compile and the diagnostic must be gone.</summary>
 public class CodeFixTests

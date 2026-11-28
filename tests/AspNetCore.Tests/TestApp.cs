@@ -1,11 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
-using ArchitectureEngine.Core;
-using ArchitectureEngine.Core.Services;
+using Attritect.Core;
+using Attritect.Core.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace ArchitectureEngine.AspNetCore.Tests;
+namespace Attritect.AspNetCore.Tests;
 
 // ----------------------------------------------------------------- domain
 
@@ -340,7 +340,7 @@ public sealed class TestApp : IAsyncDisposable
         app.UseAuthentication();
         app.MapCrudEngine();
         // App code using the lookup helper on a table directly (tenant-filtered by convention).
-        app.MapGet("/test/tag-options", (ArchitectureEngine.Core.Services.ICrudLookups lookups, CancellationToken ct) =>
+        app.MapGet("/test/tag-options", (Attritect.Core.Services.ICrudLookups lookups, CancellationToken ct) =>
             lookups.FromEntityAsync<Tag, int>(t => t.Id, t => t.Name, ct));
 
         using (var scope = app.Services.CreateScope())

@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Contracts;
+namespace Attritect.Contracts;
 
 /// <summary>
 /// The entity is soft-deleted: deleting sets <see cref="IsDeleted"/> instead of removing the row, and deleted rows

@@ -1,7 +1,7 @@
 using System.Reflection;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 
-namespace ArchitectureEngine.Core.Metadata;
+namespace Attritect.Core.Metadata;
 
 /// <summary>
 /// Reads <see cref="CrudPageAttribute"/> models into <see cref="PageMetadata"/>.

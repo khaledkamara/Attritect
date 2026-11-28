@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Architecture.Tests;
+namespace Attritect.Architecture.Tests;
 
 /// <summary>
 /// The product name must come from the single EngineName property (docs/design.md §3.1),

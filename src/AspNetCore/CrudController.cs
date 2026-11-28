@@ -1,13 +1,13 @@
 using System.Globalization;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Schema;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Core.Metadata;
+using Attritect.Core.Schema;
+using Attritect.Core.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.AspNetCore;
+namespace Attritect.AspNetCore;
 
 /// <summary>Dependencies of <see cref="CrudController{TModel}"/>, bundled so subclass constructors stay stable.</summary>
 /// <typeparam name="TModel">Page model.</typeparam>
@@ -131,7 +131,7 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     {
         if (await AuthorizeAsync(CrudAction.View, cancellationToken).ConfigureAwait(false) is { } denied) return denied;
         var permissions = await GetPermissionsAsync(cancellationToken).ConfigureAwait(false);
-        var access = await HttpContext.RequestServices.GetRequiredService<ArchitectureEngine.Core.Security.CrudAccess>()
+        var access = await HttpContext.RequestServices.GetRequiredService<Attritect.Core.Security.CrudAccess>()
             .FieldsAsync(PageMetadata, cancellationToken).ConfigureAwait(false);
         var schema = Context.SchemaBuilder.Build(PageMetadata, permissions, access);
         return ToActionResult(await PreloadLookupsAsync(schema, cancellationToken).ConfigureAwait(false));

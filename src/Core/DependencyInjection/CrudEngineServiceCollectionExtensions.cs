@@ -1,14 +1,14 @@
 using System.Reflection;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core;
-using ArchitectureEngine.Core.Events;
-using ArchitectureEngine.Core.Mapping;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Query;
-using ArchitectureEngine.Core.Schema;
-using ArchitectureEngine.Core.Security;
-using ArchitectureEngine.Core.Services;
-using ArchitectureEngine.Core.Store;
+using Attritect.Abstractions;
+using Attritect.Core;
+using Attritect.Core.Events;
+using Attritect.Core.Mapping;
+using Attritect.Core.Metadata;
+using Attritect.Core.Query;
+using Attritect.Core.Schema;
+using Attritect.Core.Security;
+using Attritect.Core.Services;
+using Attritect.Core.Store;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 // Registration extensions live in the DI namespace (standard .NET convention), so no extra using is needed.
@@ -49,9 +49,9 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddSingleton<ValueParser>();
         services.TryAddSingleton<PageSchemaBuilder>();
         services.TryAddSingleton<ICrudPermissionProvider, AllowAllPermissionProvider>();
-        services.TryAddSingleton<ICrudUser, ArchitectureEngine.Core.Security.NoCrudUser>();
+        services.TryAddSingleton<ICrudUser, Attritect.Core.Security.NoCrudUser>();
         services.TryAddSingleton(options.AuditFields);
-        services.TryAddScoped<ArchitectureEngine.Core.Security.CrudAccess>();
+        services.TryAddScoped<Attritect.Core.Security.CrudAccess>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<ITenantContext, NoTenantContext>();
         services.TryAddSingleton<CrudQueryContext>();
@@ -60,7 +60,7 @@ public static class CrudEngineServiceCollectionExtensions
         services.TryAddScoped<ICrudStoreProvider, CrudStoreProvider>();
         services.TryAddScoped<CrudUnitOfWork>();
         services.TryAddScoped<ICrudLookups, CrudLookups>();
-        services.TryAddSingleton<ArchitectureEngine.Core.Localization.CrudText>();
+        services.TryAddSingleton<Attritect.Core.Localization.CrudText>();
         services.TryAddSingleton<CrudEventCatalog>();
         services.TryAddScoped<CrudEventPublisher>();
         services.TryAddScoped<ICrudEventPublisher>(sp => sp.GetRequiredService<CrudEventPublisher>());

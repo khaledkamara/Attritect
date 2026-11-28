@@ -1,9 +1,9 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Query;
+using Attritect.Core.Metadata;
+using Attritect.Core.Query;
 
-namespace ArchitectureEngine.Core.Mapping;
+namespace Attritect.Core.Mapping;
 
 /// <summary>Non-generic base so the engine can initialize any mapper with its page.</summary>
 public abstract class PageMapper
@@ -101,11 +101,11 @@ public class PageMapper<TModel, TEntity> : PageMapper
     }
 
     /// <summary>The generated writer (direct assignments), or null: fields are then written with reflection.</summary>
-    public virtual ArchitectureEngine.Abstractions.ICrudFieldWriter<TModel, TEntity>? FieldWriter { get; protected set; }
+    public virtual Attritect.Abstractions.ICrudFieldWriter<TModel, TEntity>? FieldWriter { get; protected set; }
 
     /// <inheritdoc />
     public override void UseFieldWriter(object writer) =>
-        FieldWriter = writer as ArchitectureEngine.Abstractions.ICrudFieldWriter<TModel, TEntity>
+        FieldWriter = writer as Attritect.Abstractions.ICrudFieldWriter<TModel, TEntity>
                       ?? throw new ArgumentException($"{writer?.GetType().Name} doesn't write {typeof(TModel).Name} to {typeof(TEntity).Name}.", nameof(writer));
 
     /// <summary>Creates a new entity instance (non-public parameterless constructors are allowed).</summary>

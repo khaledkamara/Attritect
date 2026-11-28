@@ -1,7 +1,7 @@
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Core.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.Core.Store;
+namespace Attritect.Core.Store;
 
 /// <summary>
 /// The read side: no-tracking queries and their execution. May point at a read replica, which can lag

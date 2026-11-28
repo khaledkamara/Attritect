@@ -1,7 +1,7 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Abstractions;
+using Attritect.Core.Metadata;
 
-namespace ArchitectureEngine.Core.Tests;
+namespace Attritect.Core.Tests;
 
 public class DeleteMetadataTests
 {

@@ -4,7 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.Localization;
 
-namespace ArchitectureEngine.AspNetCore.Tests;
+namespace Attritect.AspNetCore.Tests;
 
 /// <summary>A dictionary-based localizer standing in for .resx files: Arabic texts for a few keys.</summary>
 public sealed class TestLocalizerFactory : IStringLocalizerFactory

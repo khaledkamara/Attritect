@@ -4,16 +4,16 @@
 
 | Package | Put it in | Contains |
 |---|---|---|
-| `ArchitectureEngine.Contracts` | Domain (optional) | `ISoftDelete`, `IFullAudited`, ... Interfaces only, no dependencies |
-| `ArchitectureEngine.Abstractions` | Application | The attributes, events, behaviors, page schema. Also brings the compile-time checks and generator |
-| `ArchitectureEngine.Core` | Application (only to override engine classes) | The engine: metadata, queries, mapping, the service pipeline |
-| `ArchitectureEngine.EntityFrameworkCore` | Infrastructure | The EF Core store |
-| `ArchitectureEngine.AspNetCore` | Api | The HTTP API, permissions from claims, tenant from the request |
-| `ArchitectureEngine.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
+| `Attritect.Contracts` | Domain (optional) | `ISoftDelete`, `IFullAudited`, ... Interfaces only, no dependencies |
+| `Attritect.Abstractions` | Application | The attributes, events, behaviors, page schema. Also brings the compile-time checks and generator |
+| `Attritect.Core` | Application (only to override engine classes) | The engine: metadata, queries, mapping, the service pipeline |
+| `Attritect.EntityFrameworkCore` | Infrastructure | The EF Core store |
+| `Attritect.AspNetCore` | Api | The HTTP API, permissions from claims, tenant from the request |
+| `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
 
 Requires .NET 10. No third-party dependencies (only Microsoft's own packages).
 
-The smallest working app is the `Minimal` example in the `ArchitectureEngine.Examples` repo: one project,
+The smallest working app is the `Minimal` example in the `Attritect.Examples` repo: one project,
 one `[CrudPage]` class over a SQLite table, under 100 lines in all.
 
 ## A first page

@@ -1,8 +1,8 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Contracts;
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Abstractions;
+using Attritect.Contracts;
+using Attritect.Core.Metadata;
 
-namespace ArchitectureEngine.Core.Tests;
+namespace Attritect.Core.Tests;
 
 public class AccessMetadataTests
 {

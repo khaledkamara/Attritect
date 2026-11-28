@@ -1,12 +1,12 @@
 using System.Globalization;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core;
-using ArchitectureEngine.Permissions;
+using Attritect.Abstractions;
+using Attritect.Core;
+using Attritect.Permissions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
-namespace ArchitectureEngine.Permissions
+namespace Attritect.Permissions
 {
     /// <summary>Settings, set in <c>UseDatabasePermissions&lt;TContext&gt;(o =&gt; ...)</c>.</summary>
     public class DatabasePermissionOptions

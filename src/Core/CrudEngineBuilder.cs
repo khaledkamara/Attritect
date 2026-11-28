@@ -1,7 +1,7 @@
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Core.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.Core;
+namespace Attritect.Core;
 
 /// <summary>Returned by <c>AddCrudEngine</c>; integration packages add their own extension methods to it.</summary>
 public class CrudEngineBuilder(IServiceCollection services, CrudEngineOptions options, PageRegistry registry)

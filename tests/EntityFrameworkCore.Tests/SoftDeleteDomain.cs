@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 // ----------------------------------------------------------------- soft delete (Auto: the entity has IsDeleted)
 

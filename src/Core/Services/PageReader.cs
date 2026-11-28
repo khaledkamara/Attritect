@@ -1,11 +1,11 @@
 using System.Linq.Expressions;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Mapping;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Query;
-using ArchitectureEngine.Core.Store;
+using Attritect.Abstractions;
+using Attritect.Core.Mapping;
+using Attritect.Core.Metadata;
+using Attritect.Core.Query;
+using Attritect.Core.Store;
 
-namespace ArchitectureEngine.Core.Services;
+namespace Attritect.Core.Services;
 
 /// <summary>
 /// The read side of a page: lists, single rows and lookup options as page models. Built over the page's
@@ -44,12 +44,12 @@ public class PageReaderContext<TModel, TSource>(
     PageMapper<TModel, TSource> mapper,
     ITenantContext tenant,
     CrudEngineOptions options,
-    ArchitectureEngine.Core.Security.CrudAccess access)
+    Attritect.Core.Security.CrudAccess access)
     where TModel : class
     where TSource : class
 {
     /// <summary>Field and row access of the current caller.</summary>
-    public virtual ArchitectureEngine.Core.Security.CrudAccess Access { get; } = access;
+    public virtual Attritect.Core.Security.CrudAccess Access { get; } = access;
 
     /// <summary>Engine options.</summary>
     public virtual CrudEngineOptions Options { get; } = options;

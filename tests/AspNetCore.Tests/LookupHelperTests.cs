@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
-namespace ArchitectureEngine.AspNetCore.Tests;
+namespace Attritect.AspNetCore.Tests;
 
 public sealed class LookupHelperTests : IAsyncLifetime
 {

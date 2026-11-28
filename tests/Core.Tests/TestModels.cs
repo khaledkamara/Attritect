@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Core.Services;
 
-namespace ArchitectureEngine.Core.Tests;
+namespace Attritect.Core.Tests;
 
 public class Category
 {

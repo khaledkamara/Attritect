@@ -1,10 +1,10 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Core.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>
 /// Read replica (design §6.6, levels 1 and 2): lists read from the replica, but everything that must be

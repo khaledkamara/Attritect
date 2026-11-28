@@ -1,7 +1,7 @@
 using System.Globalization;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 
-namespace ArchitectureEngine.Core.Query;
+namespace Attritect.Core.Query;
 
 /// <summary>
 /// Converts text from requests (filters, ids) into typed values. Uses the invariant culture, so

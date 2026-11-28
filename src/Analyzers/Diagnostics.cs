@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace ArchitectureEngine.Analyzers;
+namespace Attritect.Analyzers;
 
 /// <summary>The checks, each the compile-time twin of a startup rule (same meaning, same wording where possible).</summary>
 public static class Diagnostics

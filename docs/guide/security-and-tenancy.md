@@ -22,7 +22,7 @@ With `AddHttpApi()`, permissions come from the signed-in user's claims (type `pe
 
 **The host role** (`AddHttpApi(o => o.HostRole = "admin")`) may do everything, including purge, across tenants.
 
-### Roles in the database (`ArchitectureEngine.Permissions`)
+### Roles in the database (`Attritect.Permissions`)
 
 Keep roles in your own database and manage them from screens instead of issuing claims:
 

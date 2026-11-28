@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Mapping;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Core.Mapping;
+using Attritect.Core.Services;
 using Microsoft.EntityFrameworkCore;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 public enum Status { Draft, Active, Retired }
 

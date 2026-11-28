@@ -1,11 +1,11 @@
 using System.Collections.Immutable;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Contracts;
+using Attritect.Abstractions;
+using Attritect.Contracts;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace ArchitectureEngine.Analyzers.Tests;
+namespace Attritect.Analyzers.Tests;
 
 public class CrudPageAnalyzerTests
 {
@@ -13,8 +13,8 @@ public class CrudPageAnalyzerTests
         using System;
         using System.Collections.Generic;
         using System.ComponentModel.DataAnnotations;
-        using ArchitectureEngine.Abstractions;
-        using ArchitectureEngine.Contracts;
+        using Attritect.Abstractions;
+        using Attritect.Contracts;
         """;
 
     internal static readonly MetadataReference[] References =

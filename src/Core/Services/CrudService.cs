@@ -4,16 +4,16 @@ using System.Linq.Expressions;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Text.Json;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Events;
-using ArchitectureEngine.Core.Localization;
-using ArchitectureEngine.Core.Mapping;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Query;
-using ArchitectureEngine.Core.Store;
+using Attritect.Abstractions;
+using Attritect.Core.Events;
+using Attritect.Core.Localization;
+using Attritect.Core.Mapping;
+using Attritect.Core.Metadata;
+using Attritect.Core.Query;
+using Attritect.Core.Store;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.Core.Services;
+namespace Attritect.Core.Services;
 
 /// <summary>
 /// A page as a source of lookup options and foreign-key checks. Resolved by page id
@@ -99,12 +99,12 @@ public class CrudServiceContext<TModel, TEntity>(
     ITenantContext tenant,
     CrudText text,
     IServiceProvider services,
-    ArchitectureEngine.Core.Security.CrudAccess access)
+    Attritect.Core.Security.CrudAccess access)
     where TModel : class
     where TEntity : class
 {
     /// <summary>Field and row access of the current caller.</summary>
-    public virtual ArchitectureEngine.Core.Security.CrudAccess Access { get; } = access;
+    public virtual Attritect.Core.Security.CrudAccess Access { get; } = access;
 
     /// <summary>All pages (for lookups and parents).</summary>
     public virtual PageRegistry Registry { get; } = registry ?? throw new ArgumentNullException(nameof(registry));

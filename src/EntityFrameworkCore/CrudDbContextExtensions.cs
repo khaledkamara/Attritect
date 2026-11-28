@@ -1,4 +1,4 @@
-using ArchitectureEngine.EntityFrameworkCore;
+using Attritect.EntityFrameworkCore;
 
 // Model and DbContext extensions live in the EF Core namespace (standard convention), so no extra using is needed.
 namespace Microsoft.EntityFrameworkCore;

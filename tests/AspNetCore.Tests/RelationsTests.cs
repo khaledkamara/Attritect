@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-namespace ArchitectureEngine.AspNetCore.Tests;
+namespace Attritect.AspNetCore.Tests;
 
 /// <summary>Lookups (tenant-safe foreign keys), master-detail pages, schema relations.</summary>
 public sealed class RelationsTests : IAsyncLifetime

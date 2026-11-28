@@ -1,7 +1,7 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Query;
+using Attritect.Abstractions;
+using Attritect.Core.Query;
 
-namespace ArchitectureEngine.Core.Tests;
+namespace Attritect.Core.Tests;
 
 public class ValueParserTests
 {

@@ -1,10 +1,10 @@
 using System.Security.Claims;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core;
-using ArchitectureEngine.Core.Query;
+using Attritect.Abstractions;
+using Attritect.Core;
+using Attritect.Core.Query;
 using Microsoft.AspNetCore.Http;
 
-namespace ArchitectureEngine.AspNetCore;
+namespace Attritect.AspNetCore;
 
 /// <summary>
 /// Default permission check: the user's claims (<see cref="CrudHttpOptions.PermissionClaimType"/>) must grant

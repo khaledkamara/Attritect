@@ -6,7 +6,7 @@
     To rename the product, run: ./scripts/rename.ps1 -NewName <Name>
   -->
   <PropertyGroup>
-    <EngineName Condition="'$(EngineName)' == ''">ArchitectureEngine</EngineName>
+    <EngineName Condition="'$(EngineName)' == ''">Attritect</EngineName>
   </PropertyGroup>
 
   <PropertyGroup>

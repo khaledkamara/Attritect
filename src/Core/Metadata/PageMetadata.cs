@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Text.Json;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 
-namespace ArchitectureEngine.Core.Metadata;
+namespace Attritect.Core.Metadata;
 
 /// <summary>Everything the engine knows about one page, built once at startup.</summary>
 public sealed class PageMetadata

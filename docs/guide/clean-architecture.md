@@ -4,10 +4,10 @@ The packages are split so each layer takes only what it needs. The main example 
 `CleanArchitecture/`) follows this and enforces it with architecture tests.
 
 ```
-SampleApp.Domain          → ArchitectureEngine.Contracts (optional: ISoftDelete, IFullAudited; interfaces only)
-SampleApp.Application     → Domain + ArchitectureEngine.Abstractions   (+ .Core only to override engine classes)
-SampleApp.Infrastructure  → Application + ArchitectureEngine.EntityFrameworkCore
-SampleApp.Api             → Infrastructure + ArchitectureEngine.AspNetCore
+SampleApp.Domain          → Attritect.Contracts (optional: ISoftDelete, IFullAudited; interfaces only)
+SampleApp.Application     → Domain + Attritect.Abstractions   (+ .Core only to override engine classes)
+SampleApp.Infrastructure  → Application + Attritect.EntityFrameworkCore
+SampleApp.Api             → Infrastructure + Attritect.AspNetCore
 ```
 
 | Layer | Holds | Never references |

@@ -1,7 +1,7 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.AspNetCore;
-using ArchitectureEngine.Core;
-using ArchitectureEngine.Core.Security;
+using Attritect.Abstractions;
+using Attritect.AspNetCore;
+using Attritect.Core;
+using Attritect.Core.Security;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 
 // Registration extensions live in the DI namespace (standard .NET convention), so no extra using is needed.

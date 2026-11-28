@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Core.Store;
+namespace Attritect.Core.Store;
 
 /// <summary>
 /// Groups page operations into one unit (one per request scope). While a unit is active, every write store the

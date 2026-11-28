@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>When an after-event handler runs relative to the database transaction.</summary>
 public enum EventPhase

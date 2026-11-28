@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.AspNetCore.Tests;
+namespace Attritect.AspNetCore.Tests;
 
 /// <summary>
 /// Tenant databases (design §9.5): tenants 1 and 2 share a database, tenant 42 has its own, global pages live
@@ -117,7 +117,7 @@ public sealed class TenantWithoutDatabaseTests : IAsyncLifetime
     private TestApp _app = null!;
 
     /// <summary>A custom tenant directory: only tenant 42 has a database.</summary>
-    public sealed class OnlyTenant42 : ArchitectureEngine.Core.Store.ITenantConnectionResolver
+    public sealed class OnlyTenant42 : Attritect.Core.Store.ITenantConnectionResolver
     {
         public string? HostConnection() => Cs;
         public string? SharedConnection() => Cs;

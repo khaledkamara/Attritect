@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Query;
-using ArchitectureEngine.Core.Store;
+using Attritect.Abstractions;
+using Attritect.Core.Metadata;
+using Attritect.Core.Query;
+using Attritect.Core.Store;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.Core.Services;
+namespace Attritect.Core.Services;
 
 /// <summary>
 /// Dropdown options from app code (the successor of the earlier engine's <c>LookupManger&lt;T&gt;</c>).

@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 
-namespace ArchitectureEngine.Permissions;
+namespace Attritect.Permissions;
 
 /// <summary>A role: a named set of permissions.</summary>
 public class CrudRole

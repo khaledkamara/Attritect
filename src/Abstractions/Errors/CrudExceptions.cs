@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>Base class for engine errors that map to HTTP problem responses.</summary>
 public abstract class CrudException : Exception

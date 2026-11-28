@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>
 /// Writes one page model field onto its entity without reflection. The source generator emits one per page (direct

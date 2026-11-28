@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>Well-known permission prefixes.</summary>
 public static class CrudPermissions

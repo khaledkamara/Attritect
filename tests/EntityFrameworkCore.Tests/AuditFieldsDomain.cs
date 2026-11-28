@@ -1,8 +1,8 @@
 using System.ComponentModel.DataAnnotations;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Contracts;
+using Attritect.Abstractions;
+using Attritect.Contracts;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>The signed-in user for tests (singleton, changeable).</summary>
 public sealed class TestUser : ICrudUser

@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Architecture.Tests;
+namespace Attritect.Architecture.Tests;
 
 /// <summary>
 /// Enforces the package dependency rules from docs/design.md §3.2, so an app's Application layer can

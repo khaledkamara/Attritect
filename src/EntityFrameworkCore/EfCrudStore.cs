@@ -1,9 +1,9 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Query;
-using ArchitectureEngine.Core.Store;
+using Attritect.Abstractions;
+using Attritect.Core.Query;
+using Attritect.Core.Store;
 using Microsoft.EntityFrameworkCore;
 
-namespace ArchitectureEngine.EntityFrameworkCore;
+namespace Attritect.EntityFrameworkCore;
 
 /// <summary>
 /// EF Core implementation of <see cref="ICrudWriteStore"/> (which is also an <see cref="ICrudReadStore"/>) over the app's own <typeparamref name="TContext"/>,

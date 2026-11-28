@@ -3,7 +3,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace ArchitectureEngine.Analyzers;
+namespace Attritect.Analyzers;
 
 /// <summary>
 /// Writes two things at compile time:
@@ -20,7 +20,7 @@ namespace ArchitectureEngine.Analyzers;
 [Generator(LanguageNames.CSharp)]
 public sealed class CrudPageGenerator : IIncrementalGenerator
 {
-    private const string Abstractions = "ArchitectureEngine.Abstractions";
+    private const string Abstractions = "Attritect.Abstractions";
     private const string CrudPageAttribute = Abstractions + ".CrudPageAttribute";
     private const string CatalogAttribute = Abstractions + ".CrudPageCatalogAttribute";
     private const string FieldWriter = Abstractions + ".ICrudFieldWriter`2";
@@ -81,10 +81,10 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
         var derives = false;
         for (var b = type.BaseType; b is not null && !derives; b = b.BaseType)
             derives = b.OriginalDefinition.ToDisplayString() is var n
-                      && (n.StartsWith("ArchitectureEngine.Core.Mapping.PageMapper<", StringComparison.Ordinal)
-                          || n.StartsWith("ArchitectureEngine.Core.Query.CrudQueryBuilder<", StringComparison.Ordinal)
-                          || n.StartsWith("ArchitectureEngine.Core.Services.PageReader<", StringComparison.Ordinal)
-                          || n.StartsWith("ArchitectureEngine.Core.Services.CrudService<", StringComparison.Ordinal));
+                      && (n.StartsWith("Attritect.Core.Mapping.PageMapper<", StringComparison.Ordinal)
+                          || n.StartsWith("Attritect.Core.Query.CrudQueryBuilder<", StringComparison.Ordinal)
+                          || n.StartsWith("Attritect.Core.Services.PageReader<", StringComparison.Ordinal)
+                          || n.StartsWith("Attritect.Core.Services.CrudService<", StringComparison.Ordinal));
         var implements = type.AllInterfaces.Any(i => i.OriginalDefinition.ToDisplayString() is var n
             && (n.StartsWith(Abstractions + ".ICrudEventHandler<", StringComparison.Ordinal)
                 || n.StartsWith(Abstractions + ".ICrudBehavior<", StringComparison.Ordinal)

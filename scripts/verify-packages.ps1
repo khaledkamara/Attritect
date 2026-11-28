@@ -14,7 +14,7 @@
 param(
     [Parameter(Mandatory)] [string] $Version,
     [string] $Feed = (Join-Path $PSScriptRoot '../artifacts/packages'),
-    [string] $EngineName = 'ArchitectureEngine'
+    [string] $EngineName = 'Attritect'
 )
 
 $ErrorActionPreference = 'Stop'

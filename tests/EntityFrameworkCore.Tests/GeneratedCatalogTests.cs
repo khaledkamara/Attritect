@@ -1,8 +1,8 @@
 using System.Reflection;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>The generated catalog must make the engine register exactly what scanning every type would.</summary>
 public class GeneratedCatalogTests

@@ -1,4 +1,4 @@
-# ArchitectureEngine: Design
+# Attritect: Design
 
 Status: **Draft v0.2**, 2026-11-24
 Scope: a .NET 10 rewrite of the author's earlier attribute-driven CRUD engine (ASP.NET MVC 5 / EF 5 / AngularJS)
@@ -47,7 +47,7 @@ public class NationalityController : ViewGridBaseController<NationalityModel> { 
 // + mapper registration in both directions
 ```
 
-**ArchitectureEngine (one page is one class, nothing else):**
+**Attritect (one page is one class, nothing else):**
 
 ```csharp
 [CrudPage("nationalities", Entity = typeof(Nationality), Title = "Nationalities")]
@@ -86,15 +86,15 @@ You don't write a controller, a view or a mapping. To override anything, you opt
 
 ### 3.1 The product name is changeable
 
-"ArchitectureEngine" is the working name. It appears **only** in:
+"Attritect" is the working name. It appears **only** in:
 - package IDs and assembly names, derived from one MSBuild property in `Directory.Build.props`:
   ```xml
-  <EngineName>ArchitectureEngine</EngineName>
+  <EngineName>Attritect</EngineName>
   <AssemblyName>$(EngineName).$(MSBuildProjectName)</AssemblyName>
   <RootNamespace>$(AssemblyName)</RootNamespace>
   <PackageId>$(AssemblyName)</PackageId>
   ```
-- C# namespaces (`namespace ArchitectureEngine.Core;`)
+- C# namespaces (`namespace Attritect.Core;`)
 
 Everything a user touches is **name-neutral**: attributes (`CrudPage`, `Grid`, `Field`, …), DI and
 endpoint methods (`AddCrudEngine`, `MapCrudEngine`), interfaces (`ICrudService<T>`, `ICrudStore`),
@@ -105,7 +105,7 @@ changes `EngineName` and rewrites namespaces in one step. A rename costs users o
 
 ### 3.2 Packages
 
-| Package (`ArchitectureEngine.*`) | Depends on | Contents | License |
+| Package (`Attritect.*`) | Depends on | Contents | License |
 |---|---|---|---|
 | `Abstractions` | BCL + DataAnnotations only | Attributes, enums, `PageSchema` model, and extension interfaces: `ICrudHooks<T>`, `IQueryCustomizer<T>`, `ICrudPermissionProvider`, `ITenantResolver`. Page models need **only this package**. | MIT |
 | `Core` | Abstractions (no EF Core, no ASP.NET Core) | Metadata, query engine, mapping, tenant isolation, and the overridable base classes `CrudService<TModel,TEntity>`, `CrudQueryBuilder<,>`, `PageMapper<,>`, `PageSchemaBuilder` (§7.1). Framework-free, so an app's Application layer may reference it to subclass services (§13.2). | MIT |
@@ -419,7 +419,7 @@ a soft page's `ReadEntity` doesn't carry the flag.
 
 ### 6.8 Audit fields and the Contracts package
 
-`ArchitectureEngine.Contracts` (a fifth free package: interfaces only, no logic, no dependencies, so a Domain
+`Attritect.Contracts` (a fifth free package: interfaces only, no logic, no dependencies, so a Domain
 layer can reference it): `ISoftDelete`, `ICreationAudited`, `IModificationAudited`, `IDeletionAudited`,
 `IFullAudited`, each with a `string?` user and a generic one (`IFullAudited<Guid?>`) for a foreign key to users.
 
@@ -885,13 +885,13 @@ the fallback. The schema carries `culture`, `direction` (`ltr`/`rtl`) and `calen
 (`gregorian`/`umAlQura`, from `DisplayCalendar`), taken from the request culture
 (`UseRequestLocalization`). `CrudText` is the one virtual place that translates.
 
-**Renderers (pro).** The first renderer is **Blazor** (`ArchitectureEngine.Pro.Ui.Blazor`, in the
+**Renderers (pro).** The first renderer is **Blazor** (`Attritect.Pro.Ui.Blazor`, in the
 private pro repo). It serves every page at `{BasePath}/{page}` (default `/admin/{page}`) with zero
 per-page markup: navigation by group, grid with sort and paging, search form, add/edit dialog by
 field type, lookups as selects, master-detail through child row actions (`?f.parentId=1`, the parent
 field fixed in the form), server-side field errors, delete confirmation, RTL and Hijri display.
 **Built with its own components, no third-party UI library**, themed with CSS variables
-(`architecture-engine.css`).
+(`attritect.css`).
 
 - It talks to the engine's HTTP API through `CrudUiClient` (every method virtual). Auth headers,
   tenant and language are added by `ICrudUiRequestHandler` implementations, so the UI works the same
@@ -923,12 +923,12 @@ so the engine can never quietly depend on app code:
 
 | Repo | Contains |
 |---|---|
-| **`ArchitectureEngine`** (this repo) | Engine packages, engine tests, design docs. **No example or domain code.** Engine tests use their own tiny test models. |
-| **`ArchitectureEngine.Examples`** | Every example app. **The main example is Clean Architecture.** More are added as needed. |
+| **`Attritect`** (this repo) | Engine packages, engine tests, design docs. **No example or domain code.** Engine tests use their own tiny test models. |
+| **`Attritect.Examples`** | Every example app. **The main example is Clean Architecture.** More are added as needed. |
 
 - **Examples consume the engine only as NuGet packages**, never project references. During
   development, `build.ps1` in this repo packs the engine into `artifacts/packages`, and the examples
-  repo's `nuget.config` points at that folder. Package source mapping routes `ArchitectureEngine.*` to
+  repo's `nuget.config` points at that folder. Package source mapping routes `Attritect.*` to
   that feed only. Later the feed becomes a private or public NuGet server. If something works in an
   example, it works for a real buyer.
 - Each example pins an engine version, so the examples also act as compatibility tests across releases.
@@ -988,9 +988,9 @@ examples and their layouts.
 ### 13.3 Engine repository layout
 
 ```
-ArchitectureEngine/
+Attritect/
   docs/design.md
-  ArchitectureEngine.slnx
+  Attritect.slnx
   Directory.Build.props              # EngineName, net10.0, nullable, warnings as errors
   Directory.Packages.props           # central package versions
   build.ps1                          # restore → build → test → pack to artifacts/packages
@@ -1034,7 +1034,7 @@ are needed:
 
 | | Free | Pro |
 |---|---|---|
-| Packages | `ArchitectureEngine.Abstractions`, `.Core`, `.EntityFrameworkCore`, `.AspNetCore`, `.Analyzers` | `ArchitectureEngine.Pro.Licensing` (key validation, shared), `.Pro.Ui`, `.Pro.Audit`, `.Pro.ImportExport`, `.Pro.TenantPerDatabase`, and the meta-package `ArchitectureEngine.Pro` (references all of them) |
+| Packages | `Attritect.Abstractions`, `.Core`, `.EntityFrameworkCore`, `.AspNetCore`, `.Analyzers` | `Attritect.Pro.Licensing` (key validation, shared), `.Pro.Ui`, `.Pro.Audit`, `.Pro.ImportExport`, `.Pro.TenantPerDatabase`, and the meta-package `Attritect.Pro` (references all of them) |
 | License | MIT, source on public repo | Commercial EULA, closed source, separate private repo |
 | Key | never needed | one key unlocks every pro package and tier the customer bought |
 | Distribution | nuget.org | nuget.org (trial-friendly). A private feed is possible later. |
@@ -1065,7 +1065,7 @@ committed.
 }
 ```
 
-**Supplying the key:** configuration (`ArchitectureEngine:LicenseKey`), environment variable, or a
+**Supplying the key:** configuration (`Attritect:LicenseKey`), environment variable, or a
 `license.key` file next to the app:
 
 ```csharp
@@ -1073,7 +1073,7 @@ builder.Services.AddProLicense(o => o.LicenseKey = "...");   // optional: every 
 ```
 
 The key is looked up in this order: `ProLicenseOptions.LicenseKey`, configuration
-`ArchitectureEngine:LicenseKey` (so also the environment variable `ArchitectureEngine__LicenseKey`), then a
+`Attritect:LicenseKey` (so also the environment variable `Attritect__LicenseKey`), then a
 `license.key` file in the app folder. Each pro package registers its feature (`AddProFeature("ui", assembly)`);
 `ProLicenseReporter` (a hosted service) logs each feature's state at startup and, while any is unlicensed,
 once a day. `ProLicense.IsLicensed(feature)` is available to pro code, but no pro feature blocks on it.
@@ -1200,13 +1200,13 @@ tests proving the other methods keep their default behavior.
 
 | # | Question | Decision (2026-11-24) |
 |---|---|---|
-| 1 | Product name | **ArchitectureEngine**, changeable via `EngineName` (§3.1) |
+| 1 | Product name | **Attritect**, changeable via `EngineName` (§3.1) |
 | 2 | First UI | **API + schema for v1**; the first renderer is **Blazor** (phase 4, pro, §11) |
 | 3 | UI component library | **Own components, no third-party library** |
 | 4 | Database approach | **Both code-first and database-first**, first-class |
 | 5 | Licensing | **Open core (MIT) + paid pro packages** (§14). Pro features ship as **separate closed-source packages**, activated by **one offline-verified signed license key**. A missing or expired key warns but never blocks production. Licensing is by version. No phone-home. (§14.1–14.2) |
 | 6 | Multi-tenancy | **Yes, in v1**: shared database + tenant column (§9) |
-| 7 | Engine vs. examples | **Separate repos**: `ArchitectureEngine` (engine only) and `ArchitectureEngine.Examples`; examples consume NuGet packages only (§13.1) |
+| 7 | Engine vs. examples | **Separate repos**: `Attritect` (engine only) and `Attritect.Examples`; examples consume NuGet packages only (§13.1) |
 | 8 | Main example | **Clean Architecture** (Domain / Application / Infrastructure / Api); Application depends only on framework-free engine packages, `Abstractions` and `Core` (§13.2). More examples are welcome. |
 | 9 | Extensibility | **Override anything, one method at a time**: every extension class is non-sealed and every public/protected method is virtual. No controller or service by default; page-specific and app-wide subclasses are picked up automatically (§7.1). Enforced by an architecture test. |
 | 10 | DDD | **DDD-compatible, not DDD-imposing**: no DDD base classes in the engine; private setters are never written; aggregates customize writes by calling domain methods in a mapper or service override (§6.5). |
@@ -1220,7 +1220,7 @@ tests proving the other methods keep their default behavior.
 | 18 | Read/write (CQRS) | Free, three optional levels: read/write store split (replicas), built-in consistency rules (own-write reloads and unique checks hit the write side), and a separate `ReadEntity` per page (§6.6) |
 | 19 | Tenant databases | **Shared and dedicated together**: any tenant can have its own database while others share one, set per tenant; shared pages use a host database; the tenant filter stays on everywhere. Routing is free; provisioning and migration tooling is pro (§9.5) |
 | 20 | Localization | **Free**, through `IStringLocalizer`; attribute texts are resource keys with literal fallback; schema carries culture, direction and calendar (§11) |
-| 21 | Pro repo | `ArchitectureEngine.Pro` is a separate private repo with its own build and local feed; pro packages reference only free packages; examples consume them by package (§14) |
+| 21 | Pro repo | `Attritect.Pro` is a separate private repo with its own build and local feed; pro packages reference only free packages; examples consume them by package (§14) |
 | 22 | License signature | **ECDSA P-256** instead of Ed25519: built into .NET, no third-party library; same offline model (§14.2) |
 | 23 | Audit storage | **In the app's own database**, same transaction by default, through the page's write store (tenant databases included); history is tenant-private; restore goes through the normal service (§14.3) |
 | 24 | Import/export | Own .xlsx and CSV code (no library); import is check-first and creates only when the whole file is valid; PDF through the browser's print (Arabic-safe), server PDF deferred (§14.4) |
@@ -1237,9 +1237,9 @@ tests proving the other methods keep their default behavior.
 
 ---
 
-## Appendix A: Earlier engine → ArchitectureEngine
+## Appendix A: Earlier engine → Attritect
 
-| Earlier engine | ArchitectureEngine |
+| Earlier engine | Attritect |
 |---|---|
 | `GenericModel` base class + `SetPublicSettings(...)` | `[CrudPage(...)]` on a plain class (no base class) |
 | `ViewGridBaseController<T>` (empty subclass per page), all actions virtual | Automatic `CrudController<T>`; subclass only to override; all actions still virtual (§7.1) |

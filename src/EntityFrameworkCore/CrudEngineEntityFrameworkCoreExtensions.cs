@@ -1,6 +1,6 @@
-using ArchitectureEngine.Core;
-using ArchitectureEngine.Core.Store;
-using ArchitectureEngine.EntityFrameworkCore;
+using Attritect.Core;
+using Attritect.Core.Store;
+using Attritect.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -54,7 +54,7 @@ public static class CrudEngineEntityFrameworkCoreExtensions
         var options = new TenantDatabaseOptions();
         configure(options);
         if (options.ResolverType is null && options.Shared is null
-            && builder.Registry.Pages.Any(p => p.Tenancy == ArchitectureEngine.Core.Metadata.PageTenancy.SharedWithTenantRows))
+            && builder.Registry.Pages.Any(p => p.Tenancy == Attritect.Core.Metadata.PageTenancy.SharedWithTenantRows))
             throw new InvalidOperationException("Pages with shared + tenant rows live in the shared tenant database: set Shared.");
 
         var services = builder.Services;

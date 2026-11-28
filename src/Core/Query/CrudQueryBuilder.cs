@@ -1,10 +1,10 @@
 using System.Collections;
 using System.Linq.Expressions;
 using System.Reflection;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Abstractions;
+using Attritect.Core.Metadata;
 
-namespace ArchitectureEngine.Core.Query;
+namespace Attritect.Core.Query;
 
 /// <summary>Dependencies of <see cref="CrudQueryBuilder{TModel, TEntity}"/>, bundled so subclass constructors stay stable.</summary>
 public class CrudQueryContext(PageRegistry registry, ValueParser parser, CrudEngineOptions options)

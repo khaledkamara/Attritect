@@ -1,9 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Contracts;
+using Attritect.Abstractions;
+using Attritect.Contracts;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 // ----------------------------------------------------------------- field and row access
 

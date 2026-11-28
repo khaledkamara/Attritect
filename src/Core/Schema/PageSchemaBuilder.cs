@@ -1,9 +1,9 @@
 using System.Text.Json;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Localization;
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Abstractions;
+using Attritect.Core.Localization;
+using Attritect.Core.Metadata;
 
-namespace ArchitectureEngine.Core.Schema;
+namespace Attritect.Core.Schema;
 
 /// <summary>Builds the renderer-neutral <see cref="PageSchema"/> from page metadata. Override any step.</summary>
 public class PageSchemaBuilder(PageRegistry registry, CrudText text)
@@ -24,9 +24,9 @@ public class PageSchemaBuilder(PageRegistry registry, CrudText text)
     /// The schema for a caller: hidden restricted fields are left out (columns, search, form) and read-only ones are
     /// marked <c>ReadOnly</c>.
     /// </summary>
-    public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions, ArchitectureEngine.Core.Security.PageFieldAccess? access)
+    public virtual PageSchema Build(PageMetadata page, PermissionsSchema permissions, Attritect.Core.Security.PageFieldAccess? access)
     {
-        access ??= ArchitectureEngine.Core.Security.PageFieldAccess.None;
+        access ??= Attritect.Core.Security.PageFieldAccess.None;
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(permissions);
 

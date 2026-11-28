@@ -20,7 +20,7 @@ param(
     [Parameter(Mandatory)] [string] $Version,
     [string] $Source = 'https://api.nuget.org/v3/index.json',
     [string] $Feed = (Join-Path $PSScriptRoot '../artifacts/packages'),
-    [string] $EngineName = 'ArchitectureEngine',
+    [string] $EngineName = 'Attritect',
     [switch] $Push
 )
 

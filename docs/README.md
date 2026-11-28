@@ -1,4 +1,4 @@
-# ArchitectureEngine documentation
+# Attritect documentation
 
 Describe a model with attributes; get a full CRUD API, a page schema for UIs, validation, search, paging,
 multi-tenancy, permissions and soft delete, with no controller and no per-page view.
@@ -22,6 +22,6 @@ multi-tenancy, permissions and soft delete, with no controller and no per-page v
 
 - [Design](design.md): the full design, decisions and roadmap.
 - [Releasing](releasing.md): versions, package checks and publishing.
-- Examples: the separate `ArchitectureEngine.Examples` repository (Clean Architecture, database-first).
+- Examples: the separate `Attritect.Examples` repository (Clean Architecture, database-first).
 - Pro packages (Blazor admin UI, audit history, import/export, licensing): documented in the
-  `ArchitectureEngine.Pro` repository.
+  `Attritect.Pro` repository.

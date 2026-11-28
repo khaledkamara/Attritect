@@ -1,9 +1,9 @@
-using ArchitectureEngine.Core;
+using Attritect.Core;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>A fresh in-memory SQLite database with seed data, plus the engine wired through DI.</summary>
 public sealed class EngineFixture : IAsyncDisposable
@@ -25,8 +25,8 @@ public sealed class EngineFixture : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddEventLog();
-        services.AddSingleton<ArchitectureEngine.Abstractions.ICrudUser>(User);
-        services.AddSingleton<ArchitectureEngine.Abstractions.ICrudPermissionProvider>(Permissions);
+        services.AddSingleton<Attritect.Abstractions.ICrudUser>(User);
+        services.AddSingleton<Attritect.Abstractions.ICrudPermissionProvider>(Permissions);
         services.AddDbContext<TestDb>(o => o.UseSqlite(_connection));
         services.AddCrudEngine(o =>
                 {

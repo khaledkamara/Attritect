@@ -1,11 +1,11 @@
 using System.Globalization;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Store;
+using Attritect.Abstractions;
+using Attritect.Core.Metadata;
+using Attritect.Core.Store;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore;
+namespace Attritect.EntityFrameworkCore;
 
 /// <summary>
 /// Tenant database configuration: a host database, a shared tenant database, and any number of tenants

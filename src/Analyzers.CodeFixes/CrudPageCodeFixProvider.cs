@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.FindSymbols;
 using Microsoft.CodeAnalysis.Formatting;
 using Microsoft.CodeAnalysis.Rename;
 
-namespace ArchitectureEngine.Analyzers;
+namespace Attritect.Analyzers;
 
 /// <summary>
 /// Light-bulb fixes for the page checks. The analyzer puts the fix to apply (and its data) in each diagnostic's

@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 
-namespace ArchitectureEngine.Architecture.Tests;
+namespace Attritect.Architecture.Tests;
 
 /// <summary>
 /// docs/design.md §7.1 "Override anything, one method at a time": every extension class is public and

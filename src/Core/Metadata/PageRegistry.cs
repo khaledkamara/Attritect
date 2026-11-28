@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 
-namespace ArchitectureEngine.Core.Metadata;
+namespace Attritect.Core.Metadata;
 
 /// <summary>A child page and the foreign key that links it to its parent.</summary>
 /// <param name="Page">The child page.</param>

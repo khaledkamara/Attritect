@@ -1,11 +1,11 @@
 using System.Reflection;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Contracts;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Contracts;
+using Attritect.Core.Services;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace ArchitectureEngine.Analyzers.Tests;
+namespace Attritect.Analyzers.Tests;
 
 public class CrudPageGeneratorTests
 {
@@ -20,8 +20,8 @@ public class CrudPageGeneratorTests
     private const string Source = """
         using System.Threading;
         using System.Threading.Tasks;
-        using ArchitectureEngine.Abstractions;
-        using ArchitectureEngine.Core.Mapping;
+        using Attritect.Abstractions;
+        using Attritect.Core.Mapping;
 
         namespace Shop;
 
@@ -112,7 +112,7 @@ public class CrudPageGeneratorTests
     public void Field_writers_assign_directly_and_leave_the_rest_to_the_engine()
     {
         var (output, run) = Generate("""
-            using ArchitectureEngine.Abstractions;
+            using Attritect.Abstractions;
             namespace Shop;
             public enum Level { Low, High }
             public class Item

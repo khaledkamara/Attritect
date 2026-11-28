@@ -1,10 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Localization;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Schema;
+using Attritect.Abstractions;
+using Attritect.Core.Localization;
+using Attritect.Core.Metadata;
+using Attritect.Core.Schema;
 
-namespace ArchitectureEngine.Core.Tests;
+namespace Attritect.Core.Tests;
 
 public class EnumChoicesTests
 {

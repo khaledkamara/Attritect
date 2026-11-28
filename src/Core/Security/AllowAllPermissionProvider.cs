@@ -1,7 +1,7 @@
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 using Microsoft.Extensions.Logging;
 
-namespace ArchitectureEngine.Core.Security;
+namespace Attritect.Core.Security;
 
 /// <summary>
 /// Development default: allows every action and logs a warning once. Register your own

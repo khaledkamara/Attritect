@@ -1,6 +1,6 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core;
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Abstractions;
+using Attritect.Core;
+using Attritect.Core.Metadata;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
-namespace ArchitectureEngine.AspNetCore;
+namespace Attritect.AspNetCore;
 
 /// <summary>HTTP options, set in <c>AddHttpApi(o =&gt; ...)</c>.</summary>
 public class CrudHttpOptions
@@ -225,8 +225,8 @@ public class CrudExceptionFilter(CrudHttpOptions options) : IExceptionFilter
 /// permission there is to grant, by permission prefix (for role editors; needs <c>crud:permissions:view</c>).
 /// </summary>
 public class CrudPagesController(
-    PageRegistry registry, ICrudPermissionProvider permissions, ArchitectureEngine.Core.Localization.CrudText text,
-    ArchitectureEngine.Core.Security.CrudAccess access) : ControllerBase
+    PageRegistry registry, ICrudPermissionProvider permissions, Attritect.Core.Localization.CrudText text,
+    Attritect.Core.Security.CrudAccess access) : ControllerBase
 {
     /// <summary>
     /// The permission catalog: one entry per permission prefix with its pages, the actions to grant
@@ -247,7 +247,7 @@ public class CrudPagesController(
                 var actions = new List<string> { "view", "create", "update", "delete" };
                 if (pages.Any(p => p.IsSoftDelete)) actions.AddRange(["restore", "purge"]);
                 var rights = new List<string>();
-                if (pages.Any(access.HasRowRules)) rights.Add(ArchitectureEngine.Core.Security.CrudAccess.AllRows);
+                if (pages.Any(access.HasRowRules)) rights.Add(Attritect.Core.Security.CrudAccess.AllRows);
                 rights.AddRange(pages.SelectMany(p => p.Properties).Select(p => p.Restriction).OfType<string>()
                     .Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(r => new[] { $"{r}:view", $"{r}:edit" }));
                 return new

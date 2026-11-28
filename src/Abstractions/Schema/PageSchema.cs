@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>Renderer-neutral description of a page (the UI contract).</summary>
 public sealed record PageSchema

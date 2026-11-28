@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
-namespace ArchitectureEngine.Analyzers;
+namespace Attritect.Analyzers;
 
 /// <summary>
 /// Checks every <c>[CrudPage]</c> model at compile time with the same rules the engine applies at startup

@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Mapping;
+using Attritect.Abstractions;
+using Attritect.Core.Mapping;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>Records what handlers and behaviors did, in order. Singleton in the fixture.</summary>
 public sealed class EventLog

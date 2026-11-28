@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace ArchitectureEngine.Core.Events;
+namespace Attritect.Core.Events;
 
 /// <summary>
 /// Knows, per event type, which handler service types are registered, and caches a fast invoker for each.

@@ -1,10 +1,10 @@
-using ArchitectureEngine.Core.Mapping;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Query;
-using ArchitectureEngine.Core.Services;
+using Attritect.Core.Mapping;
+using Attritect.Core.Metadata;
+using Attritect.Core.Query;
+using Attritect.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.Core.Tests;
+namespace Attritect.Core.Tests;
 
 /// <summary>§7.1: the most specific class wins — page-specific subclass, then app-wide base, then engine default.</summary>
 public class DiscoveryTests

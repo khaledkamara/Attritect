@@ -1,4 +1,4 @@
-# ArchitectureEngine
+# Attritect
 
 An attribute-driven CRUD engine for .NET 10. Describe a model with attributes; get a full API (list, search,
 sort, paging, create, update, delete), a JSON page schema for any UI, validation, lookups, master-detail,
@@ -26,12 +26,12 @@ app.MapCrudEngine();   // GET/POST /api/crud/nationalities, GET/PUT/DELETE /api/
 
 | Package | Layer | Contains |
 |---|---|---|
-| `ArchitectureEngine.Contracts` | Domain | `ISoftDelete`, `IFullAudited`, ... (interfaces only) |
-| `ArchitectureEngine.Abstractions` | Application | Attributes, events, behaviors, page schema; compile-time checks and generator |
-| `ArchitectureEngine.Core` | Application (optional) | The engine, for overriding any step |
-| `ArchitectureEngine.EntityFrameworkCore` | Infrastructure | EF Core store, audit-field interceptor, soft-delete filter |
-| `ArchitectureEngine.AspNetCore` | Api | HTTP API, claims permissions, tenant from the request |
-| `ArchitectureEngine.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
+| `Attritect.Contracts` | Domain | `ISoftDelete`, `IFullAudited`, ... (interfaces only) |
+| `Attritect.Abstractions` | Application | Attributes, events, behaviors, page schema; compile-time checks and generator |
+| `Attritect.Core` | Application (optional) | The engine, for overriding any step |
+| `Attritect.EntityFrameworkCore` | Infrastructure | EF Core store, audit-field interceptor, soft-delete filter |
+| `Attritect.AspNetCore` | Api | HTTP API, claims permissions, tenant from the request |
+| `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
 
 No third-party dependencies. MIT licensed. Pro add-ons (Blazor admin UI, audit history, import/export) are
 separate commercial packages.

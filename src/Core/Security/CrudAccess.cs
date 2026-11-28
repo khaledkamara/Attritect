@@ -1,10 +1,10 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Abstractions;
+using Attritect.Core.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.Core.Security;
+namespace Attritect.Core.Security;
 
 /// <summary>What the current caller may do with a page's restricted fields.</summary>
 public sealed class PageFieldAccess

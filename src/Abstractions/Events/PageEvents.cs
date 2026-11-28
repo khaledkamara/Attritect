@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>Marker for any event the engine can dispatch, including custom app events.</summary>
 public interface ICrudEvent;

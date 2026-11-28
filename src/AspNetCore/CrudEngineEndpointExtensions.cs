@@ -20,10 +20,10 @@ public static class CrudEngineEndpointExtensions
     /// <summary>Logs the pages' startup warnings once (e.g. a property that looks like a misspelled soft-delete flag).</summary>
     private static void LogStartupWarnings(IServiceProvider services)
     {
-        var registry = services.GetService(typeof(ArchitectureEngine.Core.Metadata.PageRegistry)) as ArchitectureEngine.Core.Metadata.PageRegistry;
+        var registry = services.GetService(typeof(Attritect.Core.Metadata.PageRegistry)) as Attritect.Core.Metadata.PageRegistry;
         var factory = services.GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) as Microsoft.Extensions.Logging.ILoggerFactory;
         if (registry is null || factory is null) return;
-        var logger = factory.CreateLogger("ArchitectureEngine");
+        var logger = factory.CreateLogger("Attritect");
         foreach (var warning in registry.Warnings)
             Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(logger, "{Warning}", warning);
     }

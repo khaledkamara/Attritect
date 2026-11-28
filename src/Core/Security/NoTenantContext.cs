@@ -1,6 +1,6 @@
-using ArchitectureEngine.Abstractions;
+using Attritect.Abstractions;
 
-namespace ArchitectureEngine.Core.Security;
+namespace Attritect.Core.Security;
 
 /// <summary>
 /// Default tenant context outside a host integration: no tenant, not host. The ASP.NET Core package

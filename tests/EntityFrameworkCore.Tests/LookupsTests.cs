@@ -1,8 +1,8 @@
-using ArchitectureEngine.Core.Services;
+using Attritect.Core.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>ICrudLookups: the dropdown helper for app code (successor of LookupManger&lt;T&gt;).</summary>
 public sealed class LookupsTests : IAsyncLifetime

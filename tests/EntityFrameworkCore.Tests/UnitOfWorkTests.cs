@@ -1,10 +1,10 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Services;
-using ArchitectureEngine.Core.Store;
+using Attritect.Abstractions;
+using Attritect.Core.Services;
+using Attritect.Core.Store;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 public sealed class UnitOfWorkTests : IAsyncDisposable
 {

@@ -1,10 +1,10 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Core.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>Runs on SQL Server LocalDB (a throwaway database); skipped where LocalDB isn't installed.</summary>
 public sealed class SqlServerTests : IAsyncDisposable

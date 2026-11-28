@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
-using ArchitectureEngine.Contracts;
+using Attritect.Contracts;
 
-namespace ArchitectureEngine.Core.Metadata;
+namespace Attritect.Core.Metadata;
 
 /// <summary>The engine-managed fields an entity can have.</summary>
 public enum AuditField
@@ -90,7 +90,7 @@ public sealed class AuditFieldMap<TInterface>
 }
 
 /// <summary>
-/// Finds an entity's engine-managed fields, in this order: the <c>ArchitectureEngine.Contracts</c> interfaces
+/// Finds an entity's engine-managed fields, in this order: the <c>Attritect.Contracts</c> interfaces
 /// (<see cref="ISoftDelete"/>, <c>IFullAudited</c>, ...), the app's own mapped interfaces
 /// (<c>o.MapAuditFields&lt;T&gt;()</c>), then property names (case-insensitive, configurable). Properties that look
 /// like a soft-delete flag but aren't recognized produce a warning. Cached per type; every method is virtual.

@@ -1,10 +1,10 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Core.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.Permissions.Tests;
+namespace Attritect.Permissions.Tests;
 
 public class City
 {

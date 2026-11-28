@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace ArchitectureEngine.Architecture.Tests;
+namespace Attritect.Architecture.Tests;
 
 /// <summary>Loads the engine's assemblies by role, using the product name baked in at build time.</summary>
 internal static class EnginePackages

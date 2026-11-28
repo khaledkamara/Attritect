@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>A list request: paging, sorting and search filters.</summary>
 public sealed record PageQuery

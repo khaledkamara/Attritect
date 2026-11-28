@@ -1,10 +1,10 @@
-using ArchitectureEngine.Abstractions;
-using ArchitectureEngine.Core.Query;
-using ArchitectureEngine.Core.Services;
+using Attritect.Abstractions;
+using Attritect.Core.Query;
+using Attritect.Core.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>
 /// Every search operator runs in SQL (EF Core throws on client evaluation in Where/OrderBy),

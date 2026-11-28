@@ -1,9 +1,9 @@
 using System.Reflection;
-using ArchitectureEngine.Core.Mapping;
-using ArchitectureEngine.Core.Metadata;
+using Attritect.Core.Mapping;
+using Attritect.Core.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArchitectureEngine.EntityFrameworkCore.Tests;
+namespace Attritect.EntityFrameworkCore.Tests;
 
 /// <summary>The generated field writers write exactly what reflection writes, on every page of this assembly.</summary>
 public sealed class GeneratedWriterTests : IAsyncDisposable

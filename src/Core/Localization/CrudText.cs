@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
 
-namespace ArchitectureEngine.Core.Localization;
+namespace Attritect.Core.Localization;
 
 /// <summary>Which calendar renderers should use to display and enter dates.</summary>
 public enum DisplayCalendar

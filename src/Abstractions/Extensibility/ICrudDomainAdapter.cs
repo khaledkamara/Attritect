@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>
 /// Lets a rich domain entity (private setters, factory and behavior methods) handle its own writes. With an adapter

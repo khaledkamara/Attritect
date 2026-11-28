@@ -1,4 +1,4 @@
-namespace ArchitectureEngine.Abstractions;
+namespace Attritect.Abstractions;
 
 /// <summary>The current caller's tenant. Resolved per request by the host integration.</summary>
 public interface ITenantContext

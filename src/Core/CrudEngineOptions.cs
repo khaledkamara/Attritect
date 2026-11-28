@@ -1,8 +1,8 @@
 using System.Reflection;
-using ArchitectureEngine.Core.Metadata;
-using ArchitectureEngine.Core.Services;
+using Attritect.Core.Metadata;
+using Attritect.Core.Services;
 
-namespace ArchitectureEngine.Core;
+namespace Attritect.Core;
 
 /// <summary>Engine configuration, set in <c>AddCrudEngine(o =&gt; ...)</c>.</summary>
 public class CrudEngineOptions
@@ -75,7 +75,7 @@ public class CrudEngineOptions
     /// Delete behavior for pages left on <c>DeleteMode.Auto</c>. Default Auto: soft when the entity has
     /// <see cref="SoftDeletePropertyName"/>, hard otherwise. Set Hard or Soft to force one app-wide.
     /// </summary>
-    public virtual ArchitectureEngine.Abstractions.DeleteMode DefaultDeleteMode { get; set; } = ArchitectureEngine.Abstractions.DeleteMode.Auto;
+    public virtual Attritect.Abstractions.DeleteMode DefaultDeleteMode { get; set; } = Attritect.Abstractions.DeleteMode.Auto;
 
     /// <summary>The entity's soft-delete flag (a <c>bool</c>). Default <c>IsDeleted</c>.</summary>
     public virtual string SoftDeletePropertyName { get; set; } = "IsDeleted";
