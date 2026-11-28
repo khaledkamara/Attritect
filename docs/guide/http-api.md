@@ -42,7 +42,7 @@ RFC 9457 problem details, always:
 
 | Status | When |
 |---|---|
-| 400 | Validation: `errors` has messages per field (`{ "errors": { "name": ["Name is required."] } }`) |
+| 400 | Validation: `errors` has messages per field (`{ "errors": { "name": ["Name is required."] } }`). Also a body that doesn't fit the page model: a value of the wrong type (`"type": ""` for an enum) names that field; no body at all is reported under `body` |
 | 401 | Not signed in |
 | 403 | Signed in, but not allowed (or no active tenant where one is needed) |
 | 404 | The row doesn't exist **or the caller may not see it** (another tenant's rows are never revealed) |

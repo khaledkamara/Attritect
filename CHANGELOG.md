@@ -18,6 +18,8 @@ First preview.
 - `[Parent]` master-detail pages; `[RowAction]` custom actions.
 - Enum properties list their choices (value + label from `[Display(Name)]` or the member name, translated) on
   form fields, search filters and grid columns of the schema.
+- Non-nullable numbers, enums and dates are `required` in the schema; a page model's initial values are the
+  fields' `default`.
 
 ### Rules
 - `CrudUnitOfWork`: several saves in one transaction, after-commit handlers held until the commit, nothing kept
@@ -26,6 +28,9 @@ First preview.
 - `CrudPageEvents<TModel>`, `ICrudEventHandler<T>` (page, cross-page, custom and domain events), after-commit or
   in-transaction; `ICrudBehavior<TModel>` around every operation.
 - Every engine class non-sealed and every member virtual: override one step.
+
+### HTTP API
+- A create or update body with a value of the wrong type (or no body) is a 400 naming the field, not a 500.
 
 ### Security and tenancy
 - Claims permissions (`crud:{page}:{action}`), deny by default, host role; purge needs its exact claim.

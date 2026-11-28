@@ -65,6 +65,18 @@ Validation uses normal DataAnnotations (`[Required]`, `[Range]`, `[StringLength]
 
 All errors come back together as one 400 with errors per field.
 
+**Required and initial values.** A field is `required` in the schema when it has `[Required]`, or when its type
+can't be empty: a non-nullable number, enum or date (a `bool` is a checkbox, so it isn't). Make it nullable
+(`int?`, `Priority?`) to allow "empty". A value the page model starts with becomes the field's `default`, and forms
+prefill it on new rows:
+
+```csharp
+[Field] public Priority Priority { get; set; } = Priority.Normal;   // "required": true, "default": 2
+```
+
+Null, empty text and the type's own default (`0`, or the enum member whose value is `0`) count as no initial value. Override
+`PageSchemaBuilder.CannotBeEmpty` or `DefaultValue` to change either rule.
+
 **Enums** are sent and accepted as numbers (names are accepted too). The schema lists their `choices`
 (on the field, the search filter and the grid column) so a UI can show a drop-down and labels:
 
