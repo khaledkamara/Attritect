@@ -3,7 +3,7 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
-## 0.1.0-preview.1 (unreleased)
+## 0.1.0-preview.1 (2026-12-01)
 
 First preview.
 

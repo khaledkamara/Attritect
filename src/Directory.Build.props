@@ -13,7 +13,10 @@
     <EnablePackageValidation>true</EnablePackageValidation>
   </PropertyGroup>
 
-  <!-- Set EngineRepositoryUrl once the repository is public (here or with -p:EngineRepositoryUrl=...); the package links follow. -->
+  <!-- The public repository; the package links follow it. Override with -p:EngineRepositoryUrl=... (e.g. after a move). -->
+  <PropertyGroup>
+    <EngineRepositoryUrl Condition="'$(EngineRepositoryUrl)' == ''">https://github.com/khaledkamara/Attritect</EngineRepositoryUrl>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(EngineRepositoryUrl)' != ''">
     <PackageProjectUrl>$(EngineRepositoryUrl)</PackageProjectUrl>
     <RepositoryUrl>$(EngineRepositoryUrl)</RepositoryUrl>

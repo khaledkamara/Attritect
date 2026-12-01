@@ -33,6 +33,7 @@
   <PropertyGroup>
     <PackageId>$(AssemblyName)</PackageId>
     <Authors>$(EngineName) contributors</Authors>
+    <Copyright>Copyright (c) 2026 Khaled Kamara</Copyright>
     <Product>$(EngineName)</Product>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>attritect;crud;admin;attributes;attribute-driven;low-code;aspnetcore;efcore;multitenancy</PackageTags>
