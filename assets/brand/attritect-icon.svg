@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Attritect">
+  <title>Attritect</title>
+  <rect width="128" height="128" rx="28" fill="#0E1E46"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- attribute brackets [ ] -->
+    <path d="M40 28 H28 V100 H40" stroke="#2EC4B6" stroke-width="9"/>
+    <path d="M88 28 H100 V100 H88" stroke="#2EC4B6" stroke-width="9"/>
+    <!-- architect's compass forming an A -->
+    <path d="M64 34 L47 96 M64 34 L81 96" stroke="#FFFFFF" stroke-width="9"/>
+    <path d="M53 76 H75" stroke="#F5B53D" stroke-width="8"/>
+  </g>
+  <circle cx="64" cy="31" r="7" fill="#FFFFFF"/>
+</svg>
