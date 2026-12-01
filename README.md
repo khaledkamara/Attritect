@@ -97,6 +97,12 @@ The [guide](docs/README.md), in reading order:
 The full design and roadmap are in [docs/design.md](docs/design.md); changes are in the [changelog](CHANGELOG.md).
 Example apps (Clean Architecture, database-first, minimal) are in the **Attritect.Examples** repository.
 
+## AI-ready
+
+[`ai/`](ai/README.md) holds rules, skills and an "add a CRUD feature" workflow for Claude Code, Cursor, GitHub Copilot,
+Windsurf, Codex and Gemini. Copy `ai/kit/` into your project and your AI assistant writes Attritect pages the right
+way. Mistakes it does make are caught by the compile-time checks at build time.
+
 ## Attritect Pro
 
 Commercial packages built on the free engine's public extension points:
