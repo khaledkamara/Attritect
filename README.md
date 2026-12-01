@@ -94,6 +94,7 @@ The [guide](docs/README.md), in reading order:
 9. [Compile-time checks and generated names](docs/guide/compile-time.md)
 10. [Clean Architecture](docs/guide/clean-architecture.md)
 
+New here? [Why Attritect](docs/why-attritect.md) and [which packages you need](docs/guide/packages.md).
 The full design and roadmap are in [docs/design.md](docs/design.md); changes are in the [changelog](CHANGELOG.md).
 Example apps (Clean Architecture, database-first, minimal) are in the **Attritect.Examples** repository.
 

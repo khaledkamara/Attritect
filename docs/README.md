@@ -3,6 +3,9 @@
 Describe a model with attributes; get a full CRUD API, a page schema for UIs, validation, search, paging,
 multi-tenancy, permissions and soft delete, with no controller and no per-page view.
 
+**Start here:** [Why Attritect](why-attritect.md) (how much code and time it saves) and
+[Which packages do I need?](guide/packages.md) (what each package does, required vs optional, per layer).
+
 ## Guide
 
 | | Page | What it covers |
@@ -17,6 +20,7 @@ multi-tenancy, permissions and soft delete, with no controller and no per-page v
 | 8 | [Localization](guide/localization.md) | Arabic/English, right-to-left, Hijri dates |
 | 9 | [Compile-time checks and generated names](guide/compile-time.md) | Analyzers CRUD001–CRUD017 with quick fixes, the page catalog, `CrudPages.*` |
 | 10 | [Clean Architecture](guide/clean-architecture.md) | Which package goes in which layer |
+| 11 | [Packages](guide/packages.md) | What each package does, required vs optional, what to install per layer |
 
 ## More
 
