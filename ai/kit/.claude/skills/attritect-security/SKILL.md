@@ -5,7 +5,9 @@ description: Permissions, roles, the host role, multi-tenancy (Tenant / Shared /
 
 # Security and multi-tenancy
 
-The engine checks everything below on every operation. **Never** re-implement these checks in page code.
+The engine checks everything below on every **engine operation** (the HTTP API and the Pro UI through it). Don't
+re-implement these checks in page models or page events. **Custom code is not covered**; see "Custom code" below.
+Behaviour marked *default* holds with the engine's default providers; check `AGENTS.md` ("This project") for replacements.
 
 ## Permissions
 
@@ -20,7 +22,10 @@ Each page has claims `crud:{page}:{action}`; the page id is the permission name 
 | `crud:pools:*` | every action except purge |
 | `crud:*` | every page, every action except purge |
 
-- The **host role** (`AddHttpApi(o => o.HostRole = "...")`) may do everything, across tenants.
+- The **host role** (`AddHttpApi(o => o.HostRole = "...")`) may do everything, across tenants: read every tenant's rows,
+  write Shared pages **including the role pages** (so it can grant itself roles in any tenant), see restricted fields,
+  and (with Pro) read every tenant's audit history. If platform admins must not see or change tenant data, don't give
+  them the host role for that work, and narrow it as the project defines (`AGENTS.md`).
 - **Roles in the database** (package `Attritect.Permissions`): roles hold the same texts as above; admins manage them
   on the Roles, Role permissions and User roles pages. Granting `crud:permissions:*` lets someone grant anything:
   administrators only.
@@ -36,7 +41,9 @@ Each page has claims `crud:{page}:{action}`; the page id is the permission name 
 
 - The entity of a `Tenant` page needs the tenant column (the name in `AGENTS.md`, default `TenantId`) with no `[Field]`.
 - New rows get the active tenant automatically; another tenant's row is a 404; a row can't move between tenants.
-- The active tenant comes from the user's tenant claims (and the `X-Tenant` header when they have several).
+- *Default:* the active tenant comes from the user's `tenant_id` claims, and the `X-Tenant` header picks one when they
+  have several. Projects that replace the tenant provider (for Blazor circuits, background jobs, an acting role) decide
+  this themselves: follow `AGENTS.md`.
 
 ## Restricted fields
 
@@ -57,9 +64,30 @@ Without `crud:{page}:salary:view` the value, column and field disappear. With `:
 
 For anything else implement `ICrudRowRule<TEntity>` (return a filter expression). `crud:{page}:all` skips row rules.
 
+## Custom code
+
+| Code path | Tenant filtered | Permission checked |
+|---|---|---|
+| HTTP API, Pro UI | yes | yes |
+| `ICrudService<T>` / `ICrudLookups` from your code | yes | **no** |
+| Your own EF queries, `ExecuteUpdate` / `ExecuteDelete`, raw SQL | **no** (the engine adds only a soft-delete filter) | **no** |
+
+Before calling `ICrudService<T>` from your own code, check the permission (or use the project's command/operation
+mechanism):
+
+```csharp
+if (!await permissions.IsAllowedAsync("pools", CrudAction.Update, ct))   // ICrudPermissionProvider
+    throw new UnauthorizedAccessException();
+await pools.UpdateAsync(id, model, ct);                                  // ICrudService<PoolModel>
+```
+
+In your own EF queries, filter by the tenant column explicitly, using the tenant from the project's tenant context,
+never from the request body. Add a test that another tenant's row stays invisible to that code.
+
 ## Checklist for a new page
 
 1. `Tenancy` set on purpose (most academy/customer data: `Tenant`).
 2. Who needs which action? Add the permission texts to the right roles (or seed data), not to code.
 3. Sensitive columns: `[Restricted("name")]` with a nullable type.
 4. Add a test that a user of tenant A can't see tenant B's row (404) and that a user without the claim gets 403.
+5. Any custom code for the feature (services, jobs, reports): explicit tenant filter and permission check, with tests.

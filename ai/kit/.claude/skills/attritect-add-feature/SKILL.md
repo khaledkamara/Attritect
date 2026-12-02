@@ -40,11 +40,14 @@ Plain class. Domain references nothing except `Attritect.Contracts`.
 
 ## 2. EF configuration and DbSet (Infrastructure project)
 
+First check `AGENTS.md` ("Schema changes"): if one person or agent owns the schema, write the entity and configuration
+as asked but don't add the migration; report what's needed instead.
+
 - Add `DbSet<SessionType>` to the DbContext.
 - Add an `IEntityTypeConfiguration<SessionType>`: table name, max lengths matching `[SafeText(n)]`, required columns,
   relationships, and a unique index for each `[Unique]` property (include the tenant column for per-tenant uniqueness).
 
-## 3. Migration
+## 3. Migration (unless "Schema changes" in `AGENTS.md` says otherwise)
 
 ```bash
 dotnet ef migrations add Add<Entity> --project <Infrastructure project> --startup-project <Web project>
@@ -61,10 +64,12 @@ Follow `.claude/skills/attritect-crud-page/SKILL.md`. Relations: `.claude/skills
 
 Follow `.claude/skills/attritect-rules/SKILL.md`: a `CrudPageEvents<TModel>` class next to the page.
 
-## 6. Permissions
+## 6. Permissions and custom code
 
 Follow `.claude/skills/attritect-security/SKILL.md`. Give the agreed roles their `crud:{page}:{action}` permissions
-where this project defines roles (seed data or role setup), never by checking in code.
+where this project defines roles (seed data or role setup). Page models and events need no checks of their own. Any
+**custom** code for the feature (a service, job or report that calls `ICrudService` or EF directly) is not protected by
+the engine: filter by tenant and check the permission explicitly, as the security skill shows.
 
 ## 7. Translations
 
@@ -79,7 +84,8 @@ Add tests next to the existing page tests, in the same style:
 - a required field missing → 400 naming the field;
 - a duplicate `[Unique]` value → 400;
 - for `Tenant` pages: another tenant's row → 404;
-- each page-event rule (one test per rule).
+- each page-event rule (one test per rule);
+- custom code, if any: another tenant's data stays invisible, and a user without the permission is refused.
 
 ## 9. Prove it
 

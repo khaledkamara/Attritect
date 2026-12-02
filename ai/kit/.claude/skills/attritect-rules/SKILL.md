@@ -12,7 +12,7 @@ Pick the smallest tool that fits. All are found automatically; nothing to regist
 | A rule for one page (validate, block a delete, set a value) | `CrudPageEvents<TModel>` |
 | The same reaction on many pages (log, notify) | `ICrudEventHandler<T>` |
 | Wrap whole operations (timing, retries) | `ICrudBehavior<TModel>` |
-| Several saves that succeed or fail together | `CrudUnitOfWork` |
+| Several saves that succeed or fail together | `CrudUnitOfWork` (or the project's own operation mechanism, see `AGENTS.md`) |
 | Change one step of the engine (mapping, query, controller) | subclass and override that one method |
 
 ## Page events (most rules go here)
@@ -75,6 +75,16 @@ var order = await orders.CreateAsync(newOrder, ct);  // ICrudService<OrderModel>
 await lines.CreateAsync(new LineModel { OrderId = order.Id }, ct);
 await unit.CommitAsync(ct);                          // no commit = everything rolled back
 ```
+
+What `CrudUnitOfWork` does **not** do:
+
+- **No retries.** A deadlock or concurrency conflict fails the unit; retry the whole unit yourself if needed. EF's
+  `EnableRetryOnFailure` can't be used with the engine's transactional saves yet.
+- **It only sees engine saves made through it.** A transaction your own code opens (`Database.BeginTransaction`) isn't
+  detected: after-commit events of engine saves inside it then run **before** your commit, even if you roll back.
+  Use `CrudUnitOfWork` for engine saves, or the project's own operation mechanism if it has one.
+- **No after-commit hook for your own work** (e-mails, messages): put that in an after-event (`OnCreatedAsync`...) or
+  in the project's mechanism.
 
 ## Override one engine step
 
