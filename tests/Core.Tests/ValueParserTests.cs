@@ -42,4 +42,22 @@ public class ValueParserTests
         Assert.Throws<CrudValidationException>(() => _parser.Parse("Blue", typeof(Color), "c"));
         Assert.Throws<CrudValidationException>(() => _parser.Parse("5", typeof(Color), "c"));
     }
+
+    [Fact]
+    public void Numbers_dates_and_ids_accept_arabic_and_persian_digits()
+    {
+        Assert.Equal(42, _parser.Parse("٤٢", typeof(int), "n"));                    // ٤٢
+        Assert.Equal(1250, _parser.Parse("۱۲۵۰", typeof(int), "n"));    // ۱۲۵۰ (Persian)
+        Assert.Equal(12.5m, _parser.Parse("١٢٫٥", typeof(decimal), "n")); // ١٢٫٥
+        Assert.Equal(1000000, _parser.Parse("١٬٠٠٠٬٠٠٠", typeof(int), "n")); // ١٬٠٠٠٬٠٠٠
+        Assert.Equal(new DateOnly(2026, 12, 1), _parser.Parse("٢٠٢٦-١٢-٠١", typeof(DateOnly), "d"));
+        Assert.Equal(Color.Green, _parser.Parse("١", typeof(Color), "c"));                // enum by number
+    }
+
+    [Fact]
+    public void Text_keeps_its_digits_as_typed()
+    {
+        Assert.Equal("شارع ٥", _parser.Parse("شارع ٥", typeof(string), "s"));   // شارع ٥
+    }
 }
+

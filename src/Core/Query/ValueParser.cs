@@ -9,6 +9,21 @@ namespace Attritect.Core.Query;
 /// </summary>
 public class ValueParser
 {
+    private readonly Localization.CrudText? _text;
+
+    /// <summary>A parser with English messages.</summary>
+    public ValueParser() { }
+
+    /// <summary>A parser whose messages follow the request's language.</summary>
+    public ValueParser(Localization.CrudText text) => _text = text;
+
+    /// <summary>Translates and formats a message (English without a <see cref="Localization.CrudText"/>).</summary>
+    protected virtual string Message(string template, params object?[] args) =>
+        _text?.Format(template, args) ?? string.Format(CultureInfo.CurrentCulture, template, args);
+
+    /// <summary>Translates a word of a message.</summary>
+    protected virtual string Word(string word) => _text?.Translate(word) ?? word;
+
     /// <summary>Parses <paramref name="text"/> to <paramref name="targetType"/>, or throws a field validation error.</summary>
     /// <param name="text">The raw text.</param>
     /// <param name="targetType">The type to produce (nullable types allowed).</param>
@@ -22,13 +37,17 @@ public class ValueParser
         {
             if (targetType == typeof(string)) return text;
             if (underlying is not null || !targetType.IsValueType) return null;
-            throw new CrudValidationException(field, $"A value is required for '{field}'.");
+            throw new CrudValidationException(field, Message("A value is required for '{0}'.", field));
         }
+
+        // Numbers, dates and ids may be typed with Arabic-Indic or Persian digits; text is kept as typed.
+        if ((underlying ?? targetType) != typeof(string))
+            text = Attritect.Core.Localization.NativeDigits.ToLatin(text)!;
 
         if (TryParse(text, underlying ?? targetType, out var value))
             return value;
 
-        throw new CrudValidationException(field, $"'{text}' isn't a valid {Describe(underlying ?? targetType)} for '{field}'.");
+        throw new CrudValidationException(field, Message("'{0}' isn't a valid {1} for '{2}'.", text, Describe(underlying ?? targetType), field));
     }
 
     /// <summary>Converts a value from an attribute (e.g. <c>[Filter(1)]</c>) to the target type.</summary>
@@ -87,12 +106,12 @@ public class ValueParser
     protected virtual string Describe(Type type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return type.IsEnum ? $"value ({string.Join(", ", Enum.GetNames(type))})" : type.Name switch
+        return type.IsEnum ? $"{Word("value")} ({string.Join(", ", Enum.GetNames(type))})" : type.Name switch
         {
-            "Int32" or "Int64" or "Int16" or "Byte" => "whole number",
-            "Decimal" or "Double" or "Single" => "number",
-            "Boolean" => "true/false value",
-            "DateTime" or "DateTimeOffset" or "DateOnly" => "date",
+            "Int32" or "Int64" or "Int16" or "Byte" => Word("whole number"),
+            "Decimal" or "Double" or "Single" => Word("number"),
+            "Boolean" => Word("true/false value"),
+            "DateTime" or "DateTimeOffset" or "DateOnly" => Word("date"),
             _ => type.Name,
         };
     }

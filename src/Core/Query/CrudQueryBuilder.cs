@@ -213,7 +213,7 @@ public class CrudQueryBuilder<TModel, TEntity>
 
         return op switch
         {
-            Op.In => BuildIn(property, text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            Op.In => BuildIn(property, text.Split([',', '،'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)   // , or the Arabic comma ،
                 .Select(v => Context.Parser.Parse(v, type, name)).ToList()),
             Op.IsNull => BuildIsNull(property, (bool)Context.Parser.Parse(text, typeof(bool), name)!),
             Op.Contains or Op.StartsWith => BuildComparison(property, op, text),

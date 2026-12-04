@@ -109,5 +109,18 @@ public sealed class LocalizationTests : IAsyncLifetime
         var errors = (await missing.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors");
         Assert.Equal("Name is required.", errors.GetProperty("name")[0].GetString());
     }
+
+    [Fact]
+    public async Task Bad_values_in_the_url_are_explained_in_the_request_language()
+    {
+        using var arabic = await Client("ar-SA").GetAsync("/api/crud/widgets/abc", Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, arabic.StatusCode);
+        var message = (await arabic.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").GetProperty("id")[0].GetString();
+        Assert.Equal("القيمة 'abc' غير صالحة في 'id': المطلوب عدد صحيح.", message);
+
+        using var english = await Client("en").GetAsync("/api/crud/widgets/abc", Ct);
+        var englishMessage = (await english.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").GetProperty("id")[0].GetString();
+        Assert.Equal("'abc' isn't a valid whole number for 'id'.", englishMessage);
+    }
 }
 

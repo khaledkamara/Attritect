@@ -39,5 +39,12 @@
   "User": "المستخدم",
   "Tenant": "المستأجر",
   "Name": "الاسم",
-  "Description": "الوصف"
+  "Description": "الوصف",
+  "A value is required for '{0}'.": "قيمة '{0}' مطلوبة.",
+  "'{0}' isn't a valid {1} for '{2}'.": "القيمة '{0}' غير صالحة في '{2}': المطلوب {1}.",
+  "whole number": "عدد صحيح",
+  "number": "رقم",
+  "true/false value": "قيمة صح أو خطأ",
+  "date": "تاريخ",
+  "value": "قيمة"
 }
