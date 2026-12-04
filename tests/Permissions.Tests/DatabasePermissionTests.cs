@@ -219,4 +219,40 @@ public sealed class DatabasePermissionTests : IAsyncDisposable
         var role = await scope.ServiceProvider.GetRequiredService<ICrudService<CrudRoleModel>>().CreateAsync(new CrudRoleModel { Name = "Seeded" }, Ct);
         Assert.True(role.Id > 0);   // seed data and services write; only HTTP is read-only
     }
+
+    [Fact]
+    public async Task A_long_lived_provider_sees_role_changes()
+    {
+        // One provider instance, as in a Blazor circuit that stays open: rights granted later must show up.
+        await using var circuit = _services.CreateAsyncScope();
+        var provider = circuit.ServiceProvider.GetRequiredService<ICrudPermissionProvider>();
+        Assert.False(await provider.IsAllowedAsync("cities", CrudAction.Create, Ct));
+
+        await Grant(_user.Id!, tenant: null, "crud:cities:create");
+
+        Assert.True(await provider.IsAllowedAsync("cities", CrudAction.Create, Ct));
+    }
+
+    [Fact]
+    public async Task Roles_written_by_code_show_up_after_Notify()
+    {
+        await using var circuit = _services.CreateAsyncScope();
+        var provider = circuit.ServiceProvider.GetRequiredService<ICrudPermissionProvider>();
+        Assert.False(await provider.IsAllowedAsync("cities", CrudAction.Delete, Ct));
+
+        await Run(async sp =>   // straight into the tables, not through the role pages: no event
+        {
+            var db = sp.GetRequiredService<TestDb>();
+            var role = new CrudRole { Name = "Direct" };
+            db.Add(role);
+            await db.SaveChangesAsync(Ct);
+            db.Add(new CrudRolePermission { RoleId = role.Id, Permission = "crud:cities:delete" });
+            db.Add(new CrudUserRole { UserId = _user.Id!, RoleId = role.Id });
+            return await db.SaveChangesAsync(Ct);
+        });
+
+        CrudPermissionChanges.Notify();
+        Assert.True(await provider.IsAllowedAsync("cities", CrudAction.Delete, Ct));
+    }
 }
+

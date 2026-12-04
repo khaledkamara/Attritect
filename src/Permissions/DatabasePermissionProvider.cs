@@ -17,8 +17,63 @@ namespace Attritect.Permissions
         /// <summary>The claim type of permission claims. Default <c>permission</c> (like the HTTP API).</summary>
         public virtual string PermissionClaimType { get; set; } = "permission";
 
+        /// <summary>
+        /// The longest a provider keeps a caller's loaded permissions before reading them again, even without a change
+        /// signal: covers roles changed directly in the database or on another server. Default 1 minute.
+        /// </summary>
+        public virtual TimeSpan MaxCacheAge { get; set; } = TimeSpan.FromMinutes(1);
+
         /// <summary>Purge (permanent delete) needs <c>crud:{page}:purge</c> exactly, never a wildcard. Default true.</summary>
         public virtual bool PurgeNeedsExplicitPermission { get; set; } = true;
+    }
+
+    /// <summary>
+    /// Signals that roles or role assignments changed, so every permission provider reads them again on its next
+    /// check (a Blazor circuit keeps one provider for hours). Saves through the role pages signal it automatically;
+    /// call <see cref="Notify"/> after changing the role tables from your own code. Other servers catch up within
+    /// <see cref="DatabasePermissionOptions.MaxCacheAge"/>.
+    /// </summary>
+    public static class CrudPermissionChanges
+    {
+        private static long _version;
+
+        /// <summary>Changes so far in this process.</summary>
+        public static long Version => Interlocked.Read(ref _version);
+
+        /// <summary>Roles or assignments changed: cached permissions are stale.</summary>
+        public static void Notify() => Interlocked.Increment(ref _version);
+    }
+
+    /// <summary>Signals <see cref="CrudPermissionChanges"/> after any change on the role pages (found automatically).</summary>
+    public class CrudPermissionPagesChangedHandler :
+        ICrudEventHandler<ICreated>, ICrudEventHandler<IUpdated>, ICrudEventHandler<IDeleted>, ICrudEventHandler<IRestored>, ICrudEventHandler<IPurged>
+    {
+        /// <summary>The role pages.</summary>
+        protected virtual bool IsRolePage(string page) =>
+            page is CrudPermissions.RolesPage or CrudPermissions.RolePermissionsPage or CrudPermissions.UserRolesPage;
+
+        /// <summary>Signals a change when the event is on a role page.</summary>
+        protected virtual Task OnChangedAsync(IPageEvent e)
+        {
+            ArgumentNullException.ThrowIfNull(e);
+            if (IsRolePage(e.Page)) CrudPermissionChanges.Notify();
+            return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
+        public virtual Task HandleAsync(ICreated e, CancellationToken cancellationToken) => OnChangedAsync(e);
+
+        /// <inheritdoc />
+        public virtual Task HandleAsync(IUpdated e, CancellationToken cancellationToken) => OnChangedAsync(e);
+
+        /// <inheritdoc />
+        public virtual Task HandleAsync(IDeleted e, CancellationToken cancellationToken) => OnChangedAsync(e);
+
+        /// <inheritdoc />
+        public virtual Task HandleAsync(IRestored e, CancellationToken cancellationToken) => OnChangedAsync(e);
+
+        /// <inheritdoc />
+        public virtual Task HandleAsync(IPurged e, CancellationToken cancellationToken) => OnChangedAsync(e);
     }
 
     /// <summary>
@@ -26,13 +81,24 @@ namespace Attritect.Permissions
     /// active tenant or every tenant) give permission texts, plus the caller's permission claims. The same rules as
     /// claims: <c>crud:{page}:{action}</c>, <c>crud:{page}:*</c>, <c>crud:*</c>; purge and named rights (restricted
     /// fields, all rows) only by their exact text; the host is allowed everything; nobody signed in, nothing.
-    /// Loaded once per request (scope), so changes apply to the next request. Every method is virtual.
+    /// Loaded once and kept until <see cref="CrudPermissionChanges"/> signals a change or
+    /// <see cref="DatabasePermissionOptions.MaxCacheAge"/> passes, so long-lived scopes (Blazor circuits) stay current.
+    /// Every method is virtual.
     /// </summary>
     /// <typeparam name="TContext">The DbContext holding the role tables.</typeparam>
     public class DatabasePermissionProvider<TContext>(TContext db, ICrudUser user, ITenantContext tenant, DatabasePermissionOptions options)
         : ICrudPermissionProvider where TContext : DbContext
     {
         private HashSet<string>? _granted;
+        private long _grantedVersion;
+        private DateTimeOffset _grantedAt;
+
+        /// <summary>The current time (for <see cref="DatabasePermissionOptions.MaxCacheAge"/>).</summary>
+        protected virtual DateTimeOffset Now => TimeProvider.System.GetUtcNow();
+
+        /// <summary>True while the loaded permissions can still be used.</summary>
+        protected virtual bool IsFresh() =>
+            _granted is not null && _grantedVersion == CrudPermissionChanges.Version && Now - _grantedAt < options.MaxCacheAge;
 
         /// <inheritdoc />
         public virtual async ValueTask<bool> IsAllowedAsync(string permission, CrudAction action, CancellationToken cancellationToken)
@@ -61,13 +127,16 @@ namespace Attritect.Permissions
             yield return "crud:*";
         }
 
-        /// <summary>Everything the caller holds: database roles and (optionally) claims. Once per request.</summary>
+        /// <summary>Everything the caller holds: database roles and (optionally) claims. Kept while <see cref="IsFresh"/>.</summary>
         protected virtual async Task<HashSet<string>> GrantedAsync(CancellationToken cancellationToken)
         {
-            if (_granted is not null) return _granted;
+            if (IsFresh()) return _granted!;
+            var version = CrudPermissionChanges.Version;   // read first: a change during the load triggers a reload
             var granted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (options.IncludeClaims) granted.UnionWith(user.ClaimValues(options.PermissionClaimType));
             granted.UnionWith(await LoadAsync(cancellationToken).ConfigureAwait(false));
+            _grantedVersion = version;
+            _grantedAt = Now;
             return _granted = granted;
         }
 
