@@ -6,7 +6,7 @@
     RULE: no ASP.NET Core references.
   -->
   <PropertyGroup>
-    <Description>Entity Framework Core 10 store for $(EngineName): queries, persistence, unique checks, soft delete and tenant query filters.</Description>
+    <Description>Entity Framework Core 10 store for $(EngineName): queries, persistence, unique checks, the soft-delete filter, audit fields, transactions and retries.</Description>
   </PropertyGroup>
 
   <ItemGroup>

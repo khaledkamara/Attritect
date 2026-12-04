@@ -33,7 +33,7 @@ foreach ($role in $roles) {
     $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $path))
     try {
         $names = $zip.Entries | ForEach-Object FullName
-        foreach ($required in "lib/net10.0/$id.dll", "lib/net10.0/$id.xml", 'README.md') {
+        foreach ($required in "lib/net10.0/$id.dll", "lib/net10.0/$id.xml", 'README.md', 'icon.png') {
             if ($names -notcontains $required) { $problems.Add("$id : missing $required") }
         }
         if ($role -eq 'Abstractions' -and $names -notcontains "analyzers/dotnet/cs/$EngineName.Analyzers.dll") {

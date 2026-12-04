@@ -35,7 +35,19 @@ app.MapCrudEngine();   // GET/POST /api/crud/nationalities, GET/PUT/DELETE /api/
 | `Attritect.AspNetCore` | Api | HTTP API, claims permissions, tenant from the request |
 | `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
 
-No third-party dependencies. MIT licensed. Pro add-ons (Blazor admin UI, audit history, import/export) are
-separate commercial packages.
+Also built in: Arabic and multi-language support (translations, right to left, Hijri dates, Arabic-aware search),
+compile-time checks, and an AI kit so coding assistants follow Attritect's rules.
 
-Documentation: the guide in the repository's `docs/` folder.
+## Get started
+
+```powershell
+dotnet new install Attritect.Templates
+dotnet new attritect-cleanarch -n MyApp      # or attritect-minimal, attritect-ntier, attritect-ddd
+```
+
+- [Documentation](https://github.com/khaledkamara/Attritect/tree/main/docs): getting started, pages, security, localization
+- [Which packages do I need?](https://github.com/khaledkamara/Attritect/blob/main/docs/guide/packages.md)
+- [Examples](https://github.com/khaledkamara/Attritect.Examples) and [changelog](https://github.com/khaledkamara/Attritect/blob/main/CHANGELOG.md)
+
+No third-party dependencies. MIT licensed. Attritect Pro (Blazor admin UI, audit history, Excel import/export) is
+coming as separate commercial packages.
