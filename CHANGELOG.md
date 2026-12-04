@@ -27,6 +27,15 @@ Fixes and options from the first real app built on Attritect.
 - `ApplyCrudConventions` no longer breaks ASP.NET Identity (schema version 2: "IdentityPasskeyData requires a primary
   key"): it changes only what it needs, without promoting types EF found by convention.
 
+### Languages
+- Built-in translations of the engine's own texts (`BuiltInTexts`), Arabic first; the app's resources still win.
+- Validation messages come from the engine's translatable templates with the field's translated label. English
+  wording changes: "The Name field is required." is now "Name is required.".
+- Arabic-aware search: `[Search(Normalization = TextNormalization.Arabic)]` or `o.TextNormalization` (alef forms,
+  ة/ه, ى/ي, diacritics and tatweel), in SQL, for searches and lookups.
+- Arabic-Indic and Persian digits, the Arabic decimal and thousands signs, and the Arabic comma in filters and ids.
+- The value parser's messages are translated.
+
 ### Docs
 - Translation key format, pages the API only reads, the host role's reach, code that calls the service, which classes
   read which options, your own transactions, retries, and what behaviors wrap.

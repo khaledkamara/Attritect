@@ -104,6 +104,9 @@ Labels are translated like any other text. Override `PageSchemaBuilder.BuildChoi
 Operators: `Eq` (default), `NotEq`, `Contains`, `StartsWith` (text only), `Gt`, `Gte`, `Lt`, `Lte`, `Between`,
 `In`, `IsNull`. Values are parsed to the property type and sent as SQL parameters; nothing is evaluated in memory.
 
+**Arabic text** can match across spellings (أحمد / احمد, ة / ه, diacritics): `[Search(Op.Contains, Normalization = TextNormalization.Arabic)]`
+([localization](localization.md#arabic-aware-search)).
+
 **Text case** follows the database collation. Change it per field with `[Search(Op.Contains, Case = TextCase.Insensitive)]`
 or for the whole app with `o.CaseInsensitiveText = true`.
 
