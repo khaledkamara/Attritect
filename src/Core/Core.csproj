@@ -23,4 +23,9 @@
     <InternalsVisibleTo Include="$(EngineName).Core.Tests" />
   </ItemGroup>
 
+  <!-- Built-in translations of the engine's own texts (BuiltInTexts): one JSON file per language. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\Texts\*.json" LogicalName="Localization.Texts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

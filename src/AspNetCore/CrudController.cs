@@ -224,7 +224,13 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
 
     /// <summary>The 403 response for a write on a page the HTTP API only reads.</summary>
     protected virtual IActionResult ToReadOnlyResult() =>
-        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden", detail: $"'{PageMetadata.Id}' is read-only over the API.");
+        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden", detail: Text("'{0}' is read-only over the API.", PageMetadata.Id));
+
+    /// <summary>Translates (and formats) a message for the request's language.</summary>
+    protected virtual string Text(string template, params object?[] args) =>
+        HttpContext?.RequestServices.GetService(typeof(Attritect.Core.Localization.CrudText)) is Attritect.Core.Localization.CrudText text
+            ? text.Format(template, args)
+            : string.Format(System.Globalization.CultureInfo.CurrentCulture, template, args);
 
     /// <summary>401 for anonymous callers (they should sign in), 403 for signed-in callers without the permission.</summary>
     protected virtual IActionResult ToDeniedResult() =>
@@ -232,7 +238,7 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
 
     /// <summary>The 401 response.</summary>
     protected virtual IActionResult ToUnauthorizedResult() =>
-        Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized", detail: "Sign in to use this page.");
+        Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized", detail: Text("Sign in to use this page."));
 
     /// <summary>Asks the permission provider.</summary>
     protected virtual ValueTask<bool> IsAllowedAsync(CrudAction action, CancellationToken cancellationToken) =>

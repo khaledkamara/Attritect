@@ -24,11 +24,15 @@ public class CrudText(CrudEngineOptions options, IStringLocalizerFactory? locali
     private readonly IStringLocalizer? _localizer =
         options?.LocalizationResource is { } resource && localizerFactory is not null ? localizerFactory.Create(resource) : null;
 
-    /// <summary>Translates a key for the current UI culture, or returns it unchanged.</summary>
+    /// <summary>
+    /// Translates a key for the current UI culture: the app's resources first, then the engine's built-in translations
+    /// (<see cref="BuiltInTexts"/>), else the text unchanged.
+    /// </summary>
     public virtual string Translate(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return _localizer?[text] is { ResourceNotFound: false } found ? found.Value : text;
+        if (_localizer?[text] is { ResourceNotFound: false } found) return found.Value;
+        return BuiltInTexts.Find(text, CultureInfo.CurrentUICulture) ?? text;
     }
 
     /// <summary>Translates a message template, then formats it with the current culture.</summary>

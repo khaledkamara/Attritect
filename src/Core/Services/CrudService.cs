@@ -178,7 +178,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         if (!Context.Services.GetRequiredService<CrudEngineOptions>().EnforcePermissionsInService) return;
         var permissions = Context.Services.GetService<ICrudPermissionProvider>();
         if (permissions is null || !await permissions.IsAllowedAsync(PageMetadata.Permission, action, cancellationToken).ConfigureAwait(false))
-            throw new CrudForbiddenException(Context.Text.Format("You may not {0} '{1}'.", action.ToString().ToLowerInvariant(), PageMetadata.Id));
+            throw new CrudForbiddenException(Context.Text.Format("You don't have permission for this action on '{0}'.", PageMetadata.Id));
     }
 
     /// <summary>Runs an operation after <see cref="EnsurePermittedAsync"/>.</summary>
@@ -943,14 +943,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             list.Add(message);
         }
 
-        var results = new List<ValidationResult>();
-        Validator.TryValidateObject(model, new ValidationContext(model, Context.Services, items: null), results, validateAllProperties: true);
-        foreach (var result in results)
-        {
-            var members = result.MemberNames.Any() ? result.MemberNames : [string.Empty];
-            foreach (var member in members)
-                Add(JsonNamingPolicy.CamelCase.ConvertName(member), result.ErrorMessage ?? "Invalid value.");
-        }
+        foreach (var (field, message) in ValidateAttributes(model))
+            Add(field, message);
 
         foreach (var property in PageMetadata.Properties.Where(p => p.IsUnique && !errors.ContainsKey(p.JsonName)))
         {
@@ -976,6 +970,79 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         if (errors.Count > 0)
             throw new CrudValidationException(errors.ToDictionary(e => e.Key, e => e.Value.ToArray()));
         ThrowIfStopped(validating);
+    }
+
+    /// <summary>
+    /// DataAnnotations rules of the model: every property's <see cref="ValidationAttribute"/>s, then (when those pass)
+    /// class-level attributes and <see cref="IValidatableObject"/>. Messages come from <see cref="ValidationMessage"/>, so
+    /// they're translatable and name the field by its translated label.
+    /// </summary>
+    protected virtual IEnumerable<(string Field, string Message)> ValidateAttributes(TModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var errors = new List<(string, string)>();
+        foreach (var property in typeof(TModel).GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            var rules = property.GetCustomAttributes<ValidationAttribute>(inherit: true).ToList();
+            if (rules.Count == 0) continue;
+            var label = Context.Text.Translate(PageMetadata.Find(property.Name)?.Label ?? property.Name);
+            var context = new ValidationContext(model, Context.Services, items: null) { MemberName = property.Name, DisplayName = label };
+            var value = property.GetValue(model);
+            foreach (var rule in rules.OrderBy(r => r is RequiredAttribute ? 0 : 1))
+            {
+                if (rule.GetValidationResult(value, context) is not { } failed || failed == ValidationResult.Success) continue;
+                errors.Add((JsonNamingPolicy.CamelCase.ConvertName(property.Name), ValidationMessage(rule, label, failed)));
+                if (rule is RequiredAttribute) break;   // one "required" says it all
+            }
+        }
+
+        if (errors.Count > 0) return errors;
+        var whole = new ValidationContext(model, Context.Services, items: null);
+        var results = new List<ValidationResult>();
+        foreach (var rule in typeof(TModel).GetCustomAttributes<ValidationAttribute>(inherit: true))
+            if (rule.GetValidationResult(model, whole) is { } failed && failed != ValidationResult.Success) results.Add(failed);
+        if (model is IValidatableObject validatable) results.AddRange(validatable.Validate(whole));
+        foreach (var result in results)
+            foreach (var member in result.MemberNames.DefaultIfEmpty(string.Empty))
+                errors.Add((JsonNamingPolicy.CamelCase.ConvertName(member), Context.Text.Translate(result.ErrorMessage ?? "Invalid value.")));
+        return errors;
+    }
+
+    /// <summary>
+    /// The message for a broken rule. A message the app set on the attribute (<c>ErrorMessage</c>) is translated and
+    /// formatted with the label and the rule's values; otherwise the engine's own translatable template is used.
+    /// </summary>
+    protected virtual string ValidationMessage(ValidationAttribute rule, string label, ValidationResult result)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        ArgumentNullException.ThrowIfNull(result);
+        object?[] args = rule switch
+        {
+            SafeTextAttribute safe => [label, safe.MaxLength],
+            StringLengthAttribute length => [label, length.MaximumLength, length.MinimumLength],
+            MaxLengthAttribute max => [label, max.Length],
+            MinLengthAttribute min => [label, min.Length],
+            RangeAttribute range => [label, range.Minimum, range.Maximum],
+            _ => [label],
+        };
+        if (rule is not SafeTextAttribute && rule.ErrorMessage is { } custom)
+            return Context.Text.Format(custom, args);
+
+        var template = rule switch
+        {
+            RequiredAttribute => "{0} is required.",
+            SafeTextAttribute => "{0} must be at most {1} characters and must not contain angle brackets.",
+            StringLengthAttribute { MinimumLength: > 0 } => "{0} must be between {2} and {1} characters.",
+            StringLengthAttribute or MaxLengthAttribute => "{0} must be at most {1} characters.",
+            MinLengthAttribute => "{0} must be at least {1} characters.",
+            RangeAttribute => "{0} must be between {1} and {2}.",
+            RegularExpressionAttribute => "{0} has the wrong format.",
+            EmailAddressAttribute => "{0} isn't a valid email address.",
+            PhoneAttribute => "{0} isn't a valid phone number.",
+            UrlAttribute => "{0} isn't a valid URL.",
+            _ => null,
+        };
+        return template is null ? result.ErrorMessage ?? Context.Text.Translate("Invalid value.") : Context.Text.Format(template, args);
     }
 
     /// <summary>

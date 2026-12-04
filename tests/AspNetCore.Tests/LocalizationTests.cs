@@ -89,4 +89,25 @@ public sealed class LocalizationTests : IAsyncLifetime
         var pages = await Client("ar-SA").GetFromJsonAsync<JsonElement>("/api/crud/pages", Ct);
         Assert.Contains(pages.EnumerateArray(), p => p.GetProperty("title").GetString() == "العناصر");
     }
+
+    [Fact]
+    public async Task Validation_messages_are_built_in_arabic_with_the_translated_label()
+    {
+        using var missing = await Client("ar-SA").PostAsJsonAsync("/api/crud/widgets", new { name = "" }, Ct);
+        var errors = (await missing.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors");
+        Assert.Equal("الاسم مطلوب.", errors.GetProperty("name")[0].GetString());           // app label + built-in template
+
+        using var tooLong = await Client("ar-SA").PostAsJsonAsync("/api/crud/widgets", new { name = new string('x', 41) }, Ct);
+        var length = (await tooLong.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").GetProperty("name")[0].GetString();
+        Assert.Equal("يجب ألا يزيد الاسم عن 40 حرفًا وألا يحتوي على الرمزين < و >.", length);
+    }
+
+    [Fact]
+    public async Task Validation_messages_in_english_name_the_field_by_its_label()
+    {
+        using var missing = await Client("en").PostAsJsonAsync("/api/crud/widgets", new { name = "" }, Ct);
+        var errors = (await missing.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors");
+        Assert.Equal("Name is required.", errors.GetProperty("name")[0].GetString());
+    }
 }
+
