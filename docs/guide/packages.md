@@ -19,6 +19,30 @@ Attritect.Permissions
 
 When you install a package, NuGet brings the ones above it automatically.
 
+## Why six packages for four layers?
+
+Packages aren't layers. They are split by **what each layer may depend on**, which is the core rule of Clean
+Architecture. Four of them match the four layers; the other two have different jobs.
+
+| Layer | Package | Why it's separate |
+|---|---|---|
+| Domain | `Attritect.Contracts` | The Domain must depend on almost nothing: two interfaces, no logic, no dependencies |
+| Application | `Attritect.Abstractions` | Pages are described here with attributes, without depending on EF Core or ASP.NET Core |
+| Infrastructure | `Attritect.EntityFrameworkCore` | All database code stays in this layer |
+| Web/API | `Attritect.AspNetCore` | All HTTP code stays at the outer edge |
+
+The other two:
+
+- **`Attritect.Core` is the engine**, not a layer: queries, mapping, validation and the save pipeline. It comes in
+  automatically with EntityFrameworkCore or AspNetCore. It isn't merged into Abstractions so that the inner layers stay
+  light; reference it directly only to override an engine step.
+- **`Attritect.Permissions` is an optional feature**, not a layer: roles stored in the database, with their admin
+  pages. Apps that take permissions from their sign-in system's claims don't need it, its tables or its pages.
+
+One big package would make the Domain and Application layers reference EF Core and ASP.NET Core, breaking Clean
+Architecture from the start. The CleanArchitecture example has architecture tests that fail the build when a layer
+references the wrong package. See also [Clean Architecture](clean-architecture.md).
+
 ## The free packages (MIT)
 
 | Package | What it does | Needed? | Goes in |
