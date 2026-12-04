@@ -3,7 +3,9 @@ using Attritect.Abstractions;
 using Attritect.Core.Query;
 using Attritect.Core.Store;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Attritect.EntityFrameworkCore;
 
@@ -161,6 +163,19 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
 
     /// <inheritdoc />
     public virtual Task<bool> AnyAsync<T>(IQueryable<T> query, CancellationToken cancellationToken) => query.AnyAsync(cancellationToken);
+
+    /// <inheritdoc />
+    public virtual bool DeferUntilOuterCommit(Func<CancellationToken, Task> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        // By the time the engine publishes, its own transactions are committed; one still open is the app's.
+        if (DbContext.Database.CurrentTransaction is not { } outer) return false;
+        var interceptor = DbContext.GetService<IDbContextOptions>().FindExtension<Microsoft.EntityFrameworkCore.Infrastructure.CoreOptionsExtension>()
+            ?.Interceptors?.OfType<CrudTransactionInterceptor>().FirstOrDefault();
+        if (interceptor is null) return false;   // a context built without UseEntityFrameworkCore: run now, as before
+        interceptor.Defer(outer.GetDbTransaction(), work);
+        return true;
+    }
 
     /// <inheritdoc />
     public virtual async Task<ICrudTransaction> BeginTransactionAsync(CancellationToken cancellationToken)

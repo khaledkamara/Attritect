@@ -696,9 +696,16 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             after = afterEvent(result);
         }
 
-        await events.PublishAsync(after, EventPhase.AfterCommit, tolerateFailures: true, cancellationToken).ConfigureAwait(false);
-        foreach (var domainEvent in domainEvents)
-            await events.PublishAsync(domainEvent, EventPhase.AfterCommit, tolerateFailures: true, cancellationToken).ConfigureAwait(false);
+        async Task PublishAfterCommitAsync(CancellationToken ct)
+        {
+            await events.PublishAsync(after, EventPhase.AfterCommit, tolerateFailures: true, ct).ConfigureAwait(false);
+            foreach (var domainEvent in domainEvents)
+                await events.PublishAsync(domainEvent, EventPhase.AfterCommit, tolerateFailures: true, ct).ConfigureAwait(false);
+        }
+
+        // Inside the app's own transaction: wait for its commit (nothing on rollback). Otherwise: now.
+        if (!Context.Writes.DeferUntilOuterCommit(PublishAfterCommitAsync))
+            await PublishAfterCommitAsync(cancellationToken).ConfigureAwait(false);
         return result;
     }
 

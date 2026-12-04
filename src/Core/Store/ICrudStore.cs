@@ -50,6 +50,13 @@ public interface ICrudWriteStore : ICrudReadStore
     /// </summary>
     IQueryable<TEntity> QueryPastAppFilters<TEntity>(Query.RowState rows) where TEntity : class => Query<TEntity>(rows);
 
+    /// <summary>
+    /// When the store's writes are inside a transaction the engine didn't open (the app's own), holds
+    /// <paramref name="work"/> (after-commit handlers) until that transaction commits, drops it on rollback, and returns
+    /// true. Returns false when there's no such transaction: the caller runs the work now. Default: false.
+    /// </summary>
+    bool DeferUntilOuterCommit(Func<CancellationToken, Task> work) => false;
+
     /// <summary>Marks a new entity for insertion.</summary>
     void Add<TEntity>(TEntity entity) where TEntity : class;
 

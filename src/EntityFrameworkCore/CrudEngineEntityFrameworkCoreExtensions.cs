@@ -30,6 +30,10 @@ public static class CrudEngineEntityFrameworkCoreExtensions
         // Audit fields and soft delete on every save of the context (engine writes and the app's own).
         builder.Services.TryAddSingleton<CrudSaveChangesInterceptor>();
         builder.Services.ConfigureDbContext<TContext>((sp, o) => AddInterceptorOnce(o, sp.GetRequiredService<CrudSaveChangesInterceptor>()));
+
+        // After-commit handlers of engine saves inside the app's own transaction wait for that transaction's commit.
+        builder.Services.TryAddSingleton<CrudTransactionInterceptor>();
+        builder.Services.ConfigureDbContext<TContext>((sp, o) => AddInterceptorOnce(o, sp.GetRequiredService<CrudTransactionInterceptor>()));
         return builder;
     }
 
@@ -100,7 +104,7 @@ public static class CrudEngineEntityFrameworkCoreExtensions
     }
 
     /// <summary>Adds the interceptor unless the options already have it.</summary>
-    private static void AddInterceptorOnce(DbContextOptionsBuilder options, CrudSaveChangesInterceptor interceptor)
+    private static void AddInterceptorOnce(DbContextOptionsBuilder options, Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor interceptor)
     {
         var existing = options.Options.FindExtension<Microsoft.EntityFrameworkCore.Infrastructure.CoreOptionsExtension>()?.Interceptors;
         if (existing?.Contains(interceptor) != true) options.AddInterceptors(interceptor);

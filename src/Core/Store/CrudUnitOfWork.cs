@@ -44,15 +44,27 @@ public class CrudUnitOfWork
         _afterCommit.Add(action);
     }
 
-    /// <summary>Commits every transaction, ends the unit, then runs the held work.</summary>
+    /// <summary>
+    /// Commits every transaction, ends the unit, then runs the held work; when the unit joined a transaction the app
+    /// opened itself, the work waits for that transaction's commit instead.
+    /// </summary>
     protected internal virtual async Task CommitAsync(CancellationToken cancellationToken)
     {
         foreach (var (_, transaction) in _transactions)
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         var held = _afterCommit.ToList();
+        var stores = _transactions.Select(t => t.Store).ToList();
         await EndAsync(committed: true).ConfigureAwait(false);
-        foreach (var action in held)
-            await action(cancellationToken).ConfigureAwait(false);
+        if (held.Count == 0) return;
+
+        async Task RunHeldAsync(CancellationToken ct)
+        {
+            foreach (var action in held)
+                await action(ct).ConfigureAwait(false);
+        }
+
+        if (!stores.Any(s => s.DeferUntilOuterCommit(RunHeldAsync)))
+            await RunHeldAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Ends the unit: disposes the transactions (rolling back what wasn't committed) and forgets the held work.</summary>
