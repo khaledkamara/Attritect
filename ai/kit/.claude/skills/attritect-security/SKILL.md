@@ -26,6 +26,9 @@ Each page has claims `crud:{page}:{action}`; the page id is the permission name 
   write Shared pages **including the role pages** (so it can grant itself roles in any tenant), see restricted fields,
   and (with Pro) read every tenant's audit history. If platform admins must not see or change tenant data, don't give
   them the host role for that work, and narrow it as the project defines (`AGENTS.md`).
+- **Pages the API only reads:** `[CrudPage(ApiReadOnly = true)]` (or `o.MakeApiReadOnly(id)`): HTTP writes answer 403
+  for everyone including the host; code still writes. `o.AddPermissionPages(apiReadOnly: true)` locks the role pages
+  so nobody assigns themselves a role over the API.
 - **Roles in the database** (package `Attritect.Permissions`): roles hold the same texts as above; admins manage them
   on the Roles, Role permissions and User roles pages. Granting `crud:permissions:*` lets someone grant anything:
   administrators only.
@@ -73,7 +76,7 @@ For anything else implement `ICrudRowRule<TEntity>` (return a filter expression)
 | Your own EF queries, `ExecuteUpdate` / `ExecuteDelete`, raw SQL | **no** (the engine adds only a soft-delete filter) | **no** |
 
 Before calling `ICrudService<T>` from your own code, check the permission (or use the project's command/operation
-mechanism):
+mechanism, or turn on `o.EnforcePermissionsInService` so the service checks itself):
 
 ```csharp
 if (!await permissions.IsAllowedAsync("pools", CrudAction.Update, ct))   // ICrudPermissionProvider

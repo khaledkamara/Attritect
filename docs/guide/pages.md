@@ -24,6 +24,7 @@ public class CityModel { ... }
 | `LookupText` | Text shown when other pages pick a row | `Name`, else `Title`, else the first text column |
 | `Tenancy` | `Auto`, `Tenant`, `Shared`, `SharedWithTenantRows` ([tenancy](security-and-tenancy.md)) | `Auto` |
 | `Delete` | `Auto`, `Hard`, `Soft` ([delete](delete-and-audit.md)) | `Auto` |
+| `ApiReadOnly` | The HTTP API only reads the page; code still writes it ([security](security-and-tenancy.md#pages-the-api-only-reads)) | `false` |
 
 The model needs a key: `[Key]`, or a property named `Id`. It needs a public parameterless constructor.
 

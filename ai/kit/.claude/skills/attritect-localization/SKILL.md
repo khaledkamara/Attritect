@@ -26,6 +26,9 @@ For each new English text, add an entry **whose name is exactly the English text
 ```
 
 - The name must match character for character (spaces, punctuation, case).
+- Without a label, the key is the **property name as written** (`LengthMeters`); an enum value without
+  `[Display(Name)]` is the **member name as written** (`LowerIsBetter`). Prefer giving the friendly English text in
+  the attribute and using that as the key.
 - Don't use `name=` values made up as codes: the English text **is** the key.
 - Messages with values use placeholders: `"{0} is required."`.
 - Keep the XML valid: escape `&` as `&amp;` and `<` as `&lt;`.

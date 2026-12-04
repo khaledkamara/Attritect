@@ -3,6 +3,41 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
+## Unreleased (0.1.0-preview.2)
+
+Fixes and options from the first real app built on Attritect.
+
+### Security
+- `[CrudPage(ApiReadOnly = true)]`, `o.MakeApiReadOnly(ids)`: the HTTP API only reads a page, for everyone including
+  the host role (403, and the schema reports no writes); code still writes it.
+- `o.AddPermissionPages(apiReadOnly: true)`: nobody can assign themselves a role through the API.
+- `o.EnforcePermissionsInService` (default off): `ICrudService` checks page permissions for code that calls it.
+- Database permissions stay current in long-lived scopes (Blazor circuits): reloaded after role-page changes
+  (`CrudPermissionChanges.Notify()` for code that writes the role tables) and at most every `MaxCacheAge` (1 minute).
+
+### Transactions
+- After-commit handlers of engine saves inside the app's own EF Core transaction wait for its commit, and never run
+  on rollback (also for a `CrudUnitOfWork` inside it). Handlers can save through the context.
+- EF Core's retrying execution strategy (`EnableRetryOnFailure`) works: single operations run through it and are
+  repeated whole after a transient failure, without duplicates.
+
+### Fixes
+- Global unique checks (`[Unique(PerTenant = false)]`) see rows the app's own query filters hide; soft-deleted rows
+  still free their values.
+- `ApplyCrudConventions` no longer breaks ASP.NET Identity (schema version 2: "IdentityPasskeyData requires a primary
+  key"): it changes only what it needs, without promoting types EF found by convention.
+
+### Docs
+- Translation key format, pages the API only reads, the host role's reach, code that calls the service, which classes
+  read which options, your own transactions, retries, and what behaviors wrap.
+
+### New public members
+- `CrudPermissions.RolesPage`, `RolePermissionsPage`, `UserRolesPage`; `PageMetadata.ApiReadOnly`;
+  `CrudEngineOptions.ApiReadOnlyPages`, `MakeApiReadOnly`, `EnforcePermissionsInService`;
+  `ICrudWriteStore.QueryPastAppFilters`, `DeferUntilOuterCommit`, `ExecuteResilientAsync` (with defaults, so other stores
+  keep compiling); `CrudTransactionInterceptor`; `CrudPermissionChanges`, `CrudPermissionPagesChangedHandler`,
+  `DatabasePermissionOptions.MaxCacheAge`.
+
 ## 0.1.0-preview.1 (2026-12-01)
 
 First preview.

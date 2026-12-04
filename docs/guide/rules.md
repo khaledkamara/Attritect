@@ -87,6 +87,29 @@ and **after-commit handlers wait** until `CommitAsync`. Without a commit they ne
 usual and the unit stays usable, so the caller decides whether to go on. The pro import uses it: a check is the import,
 rolled back.
 
+**Your own transaction.** When your code opens an EF Core transaction (`db.Database.BeginTransactionAsync()`) and
+engine saves run inside it, with or without a unit, their after-commit handlers wait for **your** commit and never run
+if you roll back.
+
+**Retries (`EnableRetryOnFailure`).** Single operations (create, update, delete, restore, purge) run through the
+context's execution strategy: after a transient failure the whole operation runs again (load, validate, apply, save),
+with the failed attempt's changes discarded. A unit of work or your own transaction isn't retried by the engine: run
+it inside the strategy yourself:
+
+```csharp
+var strategy = db.Database.CreateExecutionStrategy();
+await strategy.ExecuteAsync(async ct =>
+{
+    await using var unit = unitOfWork.Begin();
+    ...                                   // engine saves
+    await unit.CommitAsync(ct);
+}, cancellationToken);
+```
+
+**What behaviors wrap.** `ICrudBehavior<TModel>` wraps list, get, create, update, delete, create-with-key, the deleted
+list, restore and purge. It doesn't wrap lookups, unique checks (`IsUniqueAsync`), `FindKeyAsync` or `IsVisibleAsync`:
+put rules for those in an override of the service, or rely on the tenant filter and row rules, which cover every call.
+
 ## Overriding one method
 
 Every engine class is non-sealed and every public/protected member is virtual. Subclass and override **one step**;

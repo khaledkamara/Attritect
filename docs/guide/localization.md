@@ -19,3 +19,22 @@ app.UseRequestLocalization(o => o.SetDefaultCulture("en").AddSupportedCultures("
 - **Times**: audit times are UTC (`...Z`); UIs show them in the reader's time zone.
 
 The engine never builds HTML, so nothing it translates can inject markup.
+
+## Which text is the key
+
+Every key is the **English text exactly as the engine shows it**, so the `.resx` entry's name must match it character
+for character:
+
+| Text | Key |
+|---|---|
+| Page title, item title, group | `[CrudPage(Title = ..., ItemTitle = ..., Group = ...)]` as written; without `Title`, the page id |
+| Field and column label | the first of `[Field(Label = ...)]`, `[Display(Name = ...)]`, `[Grid(Title = ...)]`, else the **property name as written** (`LengthMeters`, not "Length meters") |
+| Search label | `[Search(Label = ...)]`, else the field label above |
+| Enum value | `[Display(Name = ...)]` on the member, else the **member name as written** (`LowerIsBetter`) |
+| Placeholder, row-action label | as written in the attribute |
+| Messages from page events | the text passed to `e.AddError(...)` or `e.Cancel(...)` |
+| Engine messages | the English message with `{0}` placeholders, e.g. `{0} is required.` |
+
+To show friendlier English and a translation, give the text once in the attribute (`[Field(Label = "Length (m)")]`,
+`[Display(Name = "Lower is better")]`) and use that as the key.
+

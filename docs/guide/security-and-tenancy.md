@@ -54,6 +54,55 @@ Your own rules: implement `ICrudPermissionProvider` and register it; the
 engine never replaces your registration. Implement its second `IsAllowedAsync(permission, right)` for restricted
 fields and "all rows": the default answer is **no** (fail closed). `AllowAllPermissions = true` switches checks off (development only).
 
+### Pages the API only reads
+
+```csharp
+[CrudPage("audit-notes", Entity = typeof(AuditNote), ApiReadOnly = true)]   // a page you own
+o.MakeApiReadOnly("some-page");                                             // a page you don't
+o.AddPermissionPages(apiReadOnly: true);                                    // the three role pages
+```
+
+Create, update, delete, restore and purge over HTTP (and the Pro import) answer **403 for everyone, the host role
+included**; the schema reports them as not allowed, so UIs hide the buttons. Your own code (services, seed data,
+jobs) still writes the page. Lock the role pages when the host must not reach tenant data: otherwise the host, who is
+allowed everything, could assign itself a role in any tenant through the API.
+
+### What the host role can do
+
+The host is allowed every permission, across tenants: it reads every tenant's rows, writes shared pages (the role
+pages too), sees restricted fields and, with Pro, every tenant's audit history. If your platform admins must not see
+or change tenant data, don't give them the host role for that work, lock the role pages, and narrow the rest by
+replacing the permission provider.
+
+### Code that calls the service
+
+The HTTP API checks permissions before it calls `ICrudService<T>`; **the service itself doesn't, by default**, so a
+job or use case that calls it on behalf of a user must check first:
+
+```csharp
+if (!await permissions.IsAllowedAsync("orders", CrudAction.Update, ct))   // ICrudPermissionProvider
+    throw new CrudForbiddenException("You may not change orders.");
+await orders.UpdateAsync(id, model, ct);
+```
+
+Or turn on `o.EnforcePermissionsInService = true` in `AddCrudEngine`: the service then checks list, get, create,
+update, delete, restore, purge and lookups itself. Code that runs without a user (seeding, background jobs) then needs a
+permission provider that allows it. Your own EF queries are never checked or tenant-filtered by the engine: filter
+and check them yourself.
+
+### Permissions stay current
+
+The database permission provider keeps a caller's grants until the role pages change (saves through them signal
+it) or `MaxCacheAge` passes (default 1 minute), so a Blazor circuit open for hours sees new and removed roles. When
+your own code writes the role tables, call `CrudPermissionChanges.Notify()`.
+
+### Options belong to the classes that read them
+
+`AddHttpApi(o => ...)` options are read by the default HTTP classes: `HostRole` and `PermissionClaimType` by
+`ClaimsPermissionProvider` and `HttpTenantContext`, `TenantClaimType` and `TenantHeader` by `HttpTenantContext`.
+Replace one of those classes and its options no longer apply: your replacement decides (the database permission
+provider, for example, takes the host from the tenant context).
+
 ## Restricted fields
 
 ```csharp

@@ -78,11 +78,10 @@ await unit.CommitAsync(ct);                          // no commit = everything r
 
 What `CrudUnitOfWork` does **not** do:
 
-- **No retries.** A deadlock or concurrency conflict fails the unit; retry the whole unit yourself if needed. EF's
-  `EnableRetryOnFailure` can't be used with the engine's transactional saves yet.
-- **It only sees engine saves made through it.** A transaction your own code opens (`Database.BeginTransaction`) isn't
-  detected: after-commit events of engine saves inside it then run **before** your commit, even if you roll back.
-  Use `CrudUnitOfWork` for engine saves, or the project's own operation mechanism if it has one.
+- **No retries of its own.** With `EnableRetryOnFailure`, single engine operations are retried, but a unit isn't:
+  run it inside `db.Database.CreateExecutionStrategy().ExecuteAsync(...)` (see the rules guide).
+- A transaction your own code opens is respected: after-commit handlers of engine saves inside it wait for your
+  commit and never run on rollback. Prefer `CrudUnitOfWork` for engine-only work, or the project's own mechanism.
 - **No after-commit hook for your own work** (e-mails, messages): put that in an after-event (`OnCreatedAsync`...) or
   in the project's mechanism.
 
