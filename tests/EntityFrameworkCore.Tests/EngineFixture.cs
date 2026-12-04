@@ -18,7 +18,9 @@ public sealed class EngineFixture : IAsyncDisposable
     /// <summary>Permissions (everything allowed until a test denies a named right).</summary>
     public TestPermissions Permissions { get; } = new();
 
-    public EngineFixture(Action<CrudEngineOptions>? configure = null, Action<IServiceCollection, CrudEngineBuilder>? extra = null)
+    public EngineFixture(Action<CrudEngineOptions>? configure = null, Action<IServiceCollection, CrudEngineBuilder>? extra = null,
+        Action<DbContextOptionsBuilder>? dbOptions = null,
+        Action<Microsoft.EntityFrameworkCore.Infrastructure.SqliteDbContextOptionsBuilder>? sqlite = null)
     {
         _connection.Open();
 
@@ -27,7 +29,11 @@ public sealed class EngineFixture : IAsyncDisposable
         services.AddEventLog();
         services.AddSingleton<Attritect.Abstractions.ICrudUser>(User);
         services.AddSingleton<Attritect.Abstractions.ICrudPermissionProvider>(Permissions);
-        services.AddDbContext<TestDb>(o => o.UseSqlite(_connection));
+        services.AddDbContext<TestDb>(o =>
+        {
+            o.UseSqlite(_connection, sqlite);
+            dbOptions?.Invoke(o);
+        });
         services.AddCrudEngine(o =>
                 {
                     o.AddPagesFrom(typeof(EngineFixture).Assembly);

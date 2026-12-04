@@ -57,6 +57,13 @@ public interface ICrudWriteStore : ICrudReadStore
     /// </summary>
     bool DeferUntilOuterCommit(Func<CancellationToken, Task> work) => false;
 
+    /// <summary>
+    /// Runs a whole write operation (load, validate, apply, save) so the database's retry policy can repeat it after a
+    /// transient failure (EF Core's <c>EnableRetryOnFailure</c>). Default: runs it once.
+    /// </summary>
+    Task<T> ExecuteResilientAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken) =>
+        operation(cancellationToken);
+
     /// <summary>Marks a new entity for insertion.</summary>
     void Add<TEntity>(TEntity entity) where TEntity : class;
 

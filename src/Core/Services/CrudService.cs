@@ -228,7 +228,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual Task<TModel> CreateAsync(TModel model, CancellationToken cancellationToken = default)
     {
-        Func<TModel, CancellationToken, Task<TModel>> next = CreateCoreAsync;
+        Func<TModel, CancellationToken, Task<TModel>> next = (m, ct) => Context.Writes.ExecuteResilientAsync(c => CreateCoreAsync(m, c), ct);
         foreach (var behavior in Context.Behaviors.Reverse())
         {
             var inner = next;
@@ -241,7 +241,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual Task<TModel> UpdateAsync(object id, TModel model, CancellationToken cancellationToken = default)
     {
-        Func<object, TModel, CancellationToken, Task<TModel>> next = UpdateCoreAsync;
+        Func<object, TModel, CancellationToken, Task<TModel>> next = (i, m, ct) => Context.Writes.ExecuteResilientAsync(c => UpdateCoreAsync(i, m, c), ct);
         foreach (var behavior in Context.Behaviors.Reverse())
         {
             var inner = next;
@@ -254,7 +254,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual Task DeleteAsync(object id, CancellationToken cancellationToken = default)
     {
-        Func<object, CancellationToken, Task> next = DeleteCoreAsync;
+        Func<object, CancellationToken, Task> next = (i, ct) => Context.Writes.ExecuteResilientAsync(async c => { await DeleteCoreAsync(i, c).ConfigureAwait(false); return true; }, ct);
         foreach (var behavior in Context.Behaviors.Reverse())
         {
             var inner = next;
@@ -281,7 +281,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual Task<TModel> CreateWithKeyAsync(TModel model, object key, CancellationToken cancellationToken = default)
     {
-        Func<TModel, object, CancellationToken, Task<TModel>> next = CreateWithKeyCoreAsync;
+        Func<TModel, object, CancellationToken, Task<TModel>> next = (m, k, ct) => Context.Writes.ExecuteResilientAsync(c => CreateWithKeyCoreAsync(m, k, c), ct);
         foreach (var behavior in Context.Behaviors.Reverse())
         {
             var inner = next;
@@ -307,7 +307,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual Task<TModel> RestoreAsync(object id, CancellationToken cancellationToken = default)
     {
-        Func<object, CancellationToken, Task<TModel>> next = RestoreCoreAsync;
+        Func<object, CancellationToken, Task<TModel>> next = (i, ct) => Context.Writes.ExecuteResilientAsync(c => RestoreCoreAsync(i, c), ct);
         foreach (var behavior in Context.Behaviors.Reverse())
         {
             var inner = next;
@@ -320,7 +320,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual Task PurgeAsync(object id, CancellationToken cancellationToken = default)
     {
-        Func<object, CancellationToken, Task> next = PurgeCoreAsync;
+        Func<object, CancellationToken, Task> next = (i, ct) => Context.Writes.ExecuteResilientAsync(async c => { await PurgeCoreAsync(i, c).ConfigureAwait(false); return true; }, ct);
         foreach (var behavior in Context.Behaviors.Reverse())
         {
             var inner = next;

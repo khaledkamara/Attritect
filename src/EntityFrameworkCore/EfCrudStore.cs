@@ -165,6 +165,24 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
     public virtual Task<bool> AnyAsync<T>(IQueryable<T> query, CancellationToken cancellationToken) => query.AnyAsync(cancellationToken);
 
     /// <inheritdoc />
+    public virtual Task<T> ExecuteResilientAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        var database = DbContext.Database;
+        var strategy = database.CreateExecutionStrategy();
+        // No retries configured, or inside the app's transaction or a unit of work: whoever owns that transaction decides.
+        if (!strategy.RetriesOnFailure || database.CurrentTransaction is not null)
+            return operation(cancellationToken);
+
+        var attempt = 0;
+        return strategy.ExecuteAsync(async ct =>
+        {
+            if (attempt++ > 0) DiscardChanges();   // the failed attempt's changes; the operation loads and applies again
+            return await operation(ct).ConfigureAwait(false);
+        }, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public virtual bool DeferUntilOuterCommit(Func<CancellationToken, Task> work)
     {
         ArgumentNullException.ThrowIfNull(work);
