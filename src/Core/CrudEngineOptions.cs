@@ -72,6 +72,12 @@ public class CrudEngineOptions
     public virtual bool EnforcePermissionsInService { get; set; }
 
     /// <summary>
+    /// How text searches (and lookup searches) normalize text by default, e.g. <c>TextNormalization.Arabic</c>.
+    /// A property's <c>[Search(Normalization = ...)]</c> wins. Default: none.
+    /// </summary>
+    public virtual Attritect.Abstractions.TextNormalization TextNormalization { get; set; } = Attritect.Abstractions.TextNormalization.None;
+
+    /// <summary>
     /// When an after-commit event handler fails, return the error to the caller instead of logging it.
     /// Default false: the data is already saved, so the caller gets success and the failure is logged.
     /// </summary>

@@ -54,6 +54,20 @@ public enum TextCase
     Insensitive,
 }
 
+/// <summary>How text is normalized before it's compared in a search, so different spellings of a word match.</summary>
+public enum TextNormalization
+{
+    /// <summary>Use the engine-wide setting (<c>TextNormalization</c> option; none unless set).</summary>
+    Default,
+    /// <summary>Compare text as stored.</summary>
+    None,
+    /// <summary>
+    /// Arabic: the alef forms (أ إ آ ٱ) match ا, ة matches ه, ى matches ي, and diacritics (tashkeel) and tatweel are ignored.
+    /// Runs in SQL on the column (prevents index use for that comparison).
+    /// </summary>
+    Arabic,
+}
+
 /// <summary>Form input types.</summary>
 public enum FieldType
 {

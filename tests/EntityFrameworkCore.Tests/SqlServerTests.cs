@@ -75,4 +75,33 @@ public sealed class SqlServerTests : IAsyncDisposable
             await scope.ServiceProvider.GetRequiredService<TestDb>().Database.EnsureDeletedAsync();
         await _services.DisposeAsync();
     }
+
+    [Fact]
+    public async Task Arabic_search_normalizes_on_SQL_Server()
+    {
+        var sp = await Start();
+        await using (var scope = sp.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TestDb>();
+            foreach (var name in new[] { "أحمد", "مدرسة النور", "مُحَمَّد", "مصطفى", "إسلام", "الـقاهرة", "سعيد" })
+                db.Regions.Add(new Region { Code = name });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        async Task<string[]> Find(string text)
+        {
+            await using var scope = sp.CreateAsyncScope();
+            var result = await scope.ServiceProvider.GetRequiredService<ICrudService<RegionNameModel>>()
+                .ListAsync(new PageQuery { Filters = new Dictionary<string, string> { ["code"] = text } }, Ct);
+            return [.. result.Items.Select(i => i.Code)];
+        }
+
+        Assert.Equal(["أحمد"], await Find("احمد"));
+        Assert.Equal(["مدرسة النور"], await Find("مدرسه"));
+        Assert.Equal(["مُحَمَّد"], await Find("محمد"));      // diacritics removed, nothing else matched by accident
+        Assert.Equal(["مصطفى"], await Find("مصطفي"));
+        Assert.Equal(["إسلام"], await Find("اسلام"));
+        Assert.Equal(["الـقاهرة"], await Find("القاهرة"));
+        Assert.Equal(["سعيد"], await Find("سعيد"));
+    }
 }

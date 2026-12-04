@@ -335,6 +335,12 @@ public class CrudQueryBuilder<TModel, TEntity>
             value = (value as string)?.ToLowerInvariant();
         }
 
+        if (member.Type == typeof(string) && Normalization(property) == TextNormalization.Arabic && op is Op.Eq or Op.NotEq or Op.Contains or Op.StartsWith)
+        {
+            member = Attritect.Core.Localization.ArabicText.NormalizeExpression(member);
+            value = Attritect.Core.Localization.ArabicText.Normalize(value as string);
+        }
+
         var constant = Parameterize(value, member.Type);
 
         Expression body = op switch
@@ -353,6 +359,16 @@ public class CrudQueryBuilder<TModel, TEntity>
         };
 
         return Expression.Lambda<Func<TEntity, bool>>(body, parameter);
+    }
+
+    /// <summary>
+    /// How text comparisons on this property normalize text: the property's <c>[Search(Normalization = ...)]</c> wins;
+    /// otherwise the engine-wide <c>TextNormalization</c> option.
+    /// </summary>
+    protected virtual TextNormalization Normalization(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.Search?.Normalization is { } n and not TextNormalization.Default ? n : Context.Options.TextNormalization;
     }
 
     /// <summary>

@@ -60,6 +60,12 @@ public sealed class SearchAttribute(Op op = Op.Eq) : Attribute
     /// engine-wide setting (<c>CaseInsensitiveText</c>), which by default follows the database collation.
     /// </summary>
     public TextCase Case { get; set; } = TextCase.Default;
+
+    /// <summary>
+    /// How text is normalized before comparing (e.g. <see cref="TextNormalization.Arabic"/>: "احمد" finds "أحمد").
+    /// <see cref="TextNormalization.Default"/> uses the engine-wide <c>TextNormalization</c> option.
+    /// </summary>
+    public TextNormalization Normalization { get; set; } = TextNormalization.Default;
 }
 
 /// <summary>
