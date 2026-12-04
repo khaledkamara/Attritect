@@ -8,6 +8,7 @@ namespace Attritect.Core;
 public class CrudEngineOptions
 {
     private readonly List<Assembly> _assemblies = [];
+    private readonly HashSet<string> _apiReadOnlyPages = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Read the source generator's <c>[assembly: CrudPageCatalog(...)]</c> list instead of scanning every type of an
@@ -23,6 +24,24 @@ public class CrudEngineOptions
 
     /// <summary>Assemblies scanned for <c>[CrudPage]</c> models and for service, mapper and query-builder subclasses.</summary>
     public virtual IReadOnlyList<Assembly> Assemblies => _assemblies;
+
+    /// <summary>Page ids the HTTP API only reads, besides those marked <c>[CrudPage(ApiReadOnly = true)]</c>.</summary>
+    public virtual IReadOnlyCollection<string> ApiReadOnlyPages => _apiReadOnlyPages;
+
+    /// <summary>
+    /// Makes pages read-only over the HTTP API (for everyone, the host role included); code still writes them. For
+    /// pages you don't own, such as the role pages of a package.
+    /// </summary>
+    public virtual CrudEngineOptions MakeApiReadOnly(params string[] pageIds)
+    {
+        ArgumentNullException.ThrowIfNull(pageIds);
+        foreach (var id in pageIds)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(id);
+            _apiReadOnlyPages.Add(id);
+        }
+        return this;
+    }
 
     /// <summary>Default page size for lists. Default 20.</summary>
     public virtual int DefaultPageSize { get; set; } = 20;

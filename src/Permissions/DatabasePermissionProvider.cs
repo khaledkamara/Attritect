@@ -93,6 +93,17 @@ namespace Attritect.Permissions
             ArgumentNullException.ThrowIfNull(options);
             return options.AddPagesFrom(typeof(CrudRole).Assembly);
         }
+
+        /// <summary>
+        /// Adds the role pages. With <paramref name="apiReadOnly"/> the HTTP API only reads them, for everyone including
+        /// the host role: roles are then assigned by your own code (seed data, an invitation flow), and nobody can grant
+        /// themselves a role through the API. Recommended when the host must not reach tenant data.
+        /// </summary>
+        public static CrudEngineOptions AddPermissionPages(this CrudEngineOptions options, bool apiReadOnly)
+        {
+            AddPermissionPages(options);
+            return apiReadOnly ? options.MakeApiReadOnly(CrudPermissions.RolesPage, CrudPermissions.RolePermissionsPage, CrudPermissions.UserRolesPage) : options;
+        }
     }
 }
 

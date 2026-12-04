@@ -60,7 +60,7 @@ public class CrudUserRole
 /// Roles. Read with <c>crud:permissions:view</c>; with multi-tenancy only the host changes them (roles apply across
 /// tenants), otherwise whoever has <c>crud:permissions:*</c>.
 /// </summary>
-[CrudPage("crud-roles", Entity = typeof(CrudRole), Title = "Roles", ItemTitle = "Role", Group = "Security", DefaultSort = "Name",
+[CrudPage(CrudPermissions.RolesPage, Entity = typeof(CrudRole), Title = "Roles", ItemTitle = "Role", Group = "Security", DefaultSort = "Name",
     LookupText = "Name", Permission = CrudPermissions.Management, Tenancy = TenantScope.Shared)]
 [RowAction("permissions", Label = "Permissions", Navigate = "/admin/permissions/{id}")]
 public class CrudRoleModel
@@ -78,7 +78,7 @@ public class CrudRoleModel
 }
 
 /// <summary>A role's permissions (child page of roles).</summary>
-[CrudPage("crud-role-permissions", Entity = typeof(CrudRolePermission), Title = "Role permissions", ItemTitle = "Permission",
+[CrudPage(CrudPermissions.RolePermissionsPage, Entity = typeof(CrudRolePermission), Title = "Role permissions", ItemTitle = "Permission",
     DefaultSort = "Permission", Permission = CrudPermissions.Management, Tenancy = TenantScope.Shared)]
 public class CrudRolePermissionModel
 {
@@ -96,7 +96,7 @@ public class CrudRolePermissionModel
 }
 
 /// <summary>Who has which role (in which tenant).</summary>
-[CrudPage("crud-user-roles", Entity = typeof(CrudUserRole), Title = "User roles", ItemTitle = "User role", Group = "Security",
+[CrudPage(CrudPermissions.UserRolesPage, Entity = typeof(CrudUserRole), Title = "User roles", ItemTitle = "User role", Group = "Security",
     DefaultSort = "UserId", Permission = CrudPermissions.Management, Tenancy = TenantScope.Shared)]
 public class CrudUserRoleModel
 {

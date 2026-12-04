@@ -213,8 +213,18 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     // ---------------------------------------------------------------- steps
 
     /// <summary>Returns null when allowed, otherwise the result to send.</summary>
-    protected virtual async Task<IActionResult?> AuthorizeAsync(CrudAction action, CancellationToken cancellationToken) =>
-        await IsAllowedAsync(action, cancellationToken).ConfigureAwait(false) ? null : ToDeniedResult();
+    protected virtual async Task<IActionResult?> AuthorizeAsync(CrudAction action, CancellationToken cancellationToken)
+    {
+        if (IsReadOnlyOverApi(action)) return ToReadOnlyResult();   // before any permission check: the host included
+        return await IsAllowedAsync(action, cancellationToken).ConfigureAwait(false) ? null : ToDeniedResult();
+    }
+
+    /// <summary>True for a write on a page the HTTP API only reads (<see cref="PageMetadata.ApiReadOnly"/>).</summary>
+    protected virtual bool IsReadOnlyOverApi(CrudAction action) => PageMetadata.ApiReadOnly && action != CrudAction.View;
+
+    /// <summary>The 403 response for a write on a page the HTTP API only reads.</summary>
+    protected virtual IActionResult ToReadOnlyResult() =>
+        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden", detail: $"'{PageMetadata.Id}' is read-only over the API.");
 
     /// <summary>401 for anonymous callers (they should sign in), 403 for signed-in callers without the permission.</summary>
     protected virtual IActionResult ToDeniedResult() =>
@@ -231,12 +241,12 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
     /// <summary>The caller's permissions for this page (for the schema).</summary>
     protected virtual async Task<PermissionsSchema> GetPermissionsAsync(CancellationToken cancellationToken) => new(
         await IsAllowedAsync(CrudAction.View, cancellationToken).ConfigureAwait(false),
-        await IsAllowedAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false),
-        await IsAllowedAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false),
-        await IsAllowedAsync(CrudAction.Delete, cancellationToken).ConfigureAwait(false))
+        !IsReadOnlyOverApi(CrudAction.Create) && await IsAllowedAsync(CrudAction.Create, cancellationToken).ConfigureAwait(false),
+        !IsReadOnlyOverApi(CrudAction.Update) && await IsAllowedAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false),
+        !IsReadOnlyOverApi(CrudAction.Delete) && await IsAllowedAsync(CrudAction.Delete, cancellationToken).ConfigureAwait(false))
     {
-        Restore = PageMetadata.IsSoftDelete && await IsAllowedAsync(CrudAction.Restore, cancellationToken).ConfigureAwait(false),
-        Purge = PageMetadata.IsSoftDelete && await IsAllowedAsync(CrudAction.Purge, cancellationToken).ConfigureAwait(false),
+        Restore = PageMetadata.IsSoftDelete && !IsReadOnlyOverApi(CrudAction.Restore) && await IsAllowedAsync(CrudAction.Restore, cancellationToken).ConfigureAwait(false),
+        Purge = PageMetadata.IsSoftDelete && !IsReadOnlyOverApi(CrudAction.Purge) && await IsAllowedAsync(CrudAction.Purge, cancellationToken).ConfigureAwait(false),
     };
 
     /// <summary>Reads paging, sorting (<c>sort=name:asc,id:desc</c>) and <c>f.*</c> filters from the query string.</summary>

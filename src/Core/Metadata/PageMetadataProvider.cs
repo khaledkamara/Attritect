@@ -57,6 +57,7 @@ public class PageMetadataProvider
             SoftDeleteProperty = softDelete,
             DeletedAtProperty = deletedAt,
             DeletedByProperty = deletedBy,
+            ApiReadOnly = page.ApiReadOnly || options.ApiReadOnlyPages.Contains(page.Id),
             OwnRows = modelType.IsDefined(typeof(OwnRowsAttribute), false),
             ScopeBy = modelType.GetCustomAttributes<ScopeByAttribute>(false).Select(s => (s.Property, s.ClaimType)).ToList(),
             Warnings = options.AuditFields.Resolve(entityType).Warnings.Select(w => $"Page '{page.Id}': {w}").ToList(),

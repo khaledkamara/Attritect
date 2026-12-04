@@ -1,4 +1,6 @@
 using Attritect.Abstractions;
+using Attritect.Core;
+using Attritect.Core.Metadata;
 using Attritect.Core.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -182,5 +184,39 @@ public sealed class DatabasePermissionTests : IAsyncDisposable
         await Run(sp => sp.GetRequiredService<ICrudService<CrudUserRoleModel>>().CreateAsync(new CrudUserRoleModel { UserId = "u9", RoleId = role.Id }, Ct));
         var assigned = await Run(sp => sp.GetRequiredService<ICrudService<CrudUserRoleModel>>().ListAsync(new PageQuery(), Ct));
         Assert.Equal("Clerk", Assert.Single(assigned.Items).RoleName);
+    }
+
+    [Fact]
+    public void Role_pages_can_be_read_only_over_the_API()
+    {
+        var plain = new CrudEngineOptions().AddPermissionPages();
+        Assert.Empty(plain.ApiReadOnlyPages);
+
+        var locked = new CrudEngineOptions().AddPermissionPages(apiReadOnly: true);
+        Assert.Equal(
+            new[] { CrudPermissions.RolesPage, CrudPermissions.RolePermissionsPage, CrudPermissions.UserRolesPage }.Order(),
+            locked.ApiReadOnlyPages.Order());
+    }
+
+    [Fact]
+    public async Task Read_only_role_pages_still_take_writes_from_code()
+    {
+        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await connection.OpenAsync(Ct);
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<ICrudUser>(new TestUser { Id = "seed" });
+        services.AddSingleton<ITenantContext>(new TestTenant { IsHost = true });
+        services.AddDbContext<TestDb>(o => o.UseSqlite(connection));
+        services.AddCrudEngine(o => o.AddPagesFrom(typeof(DatabasePermissionTests).Assembly).AddPermissionPages(apiReadOnly: true).UseMultiTenancy<int>())
+            .UseEntityFrameworkCore<TestDb>()
+            .UseDatabasePermissions<TestDb>();
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<TestDb>().Database.EnsureCreatedAsync(Ct);
+
+        Assert.True(scope.ServiceProvider.GetRequiredService<PageRegistry>().FindById(CrudPermissions.RolesPage)!.ApiReadOnly);
+        var role = await scope.ServiceProvider.GetRequiredService<ICrudService<CrudRoleModel>>().CreateAsync(new CrudRoleModel { Name = "Seeded" }, Ct);
+        Assert.True(role.Id > 0);   // seed data and services write; only HTTP is read-only
     }
 }

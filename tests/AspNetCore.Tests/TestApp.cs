@@ -46,6 +46,16 @@ public class WidgetModel
     public bool Locked { get; set; }
 }
 
+/// <summary>The same table as widgets, but the HTTP API only reads it (code still writes).</summary>
+[CrudPage("widget-archive", Entity = typeof(Widget), ApiReadOnly = true)]
+public class WidgetArchiveModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required, SafeText(40)]
+    public string Name { get; set; } = "";
+}
+
 [CrudPage("gadgets", Entity = typeof(Gadget))]
 public class GadgetModel
 {

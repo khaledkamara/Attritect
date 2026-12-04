@@ -86,6 +86,12 @@ public sealed class PageMetadata
     /// <summary>The entity property stamped with the deleting user on soft delete, if any.</summary>
     public PropertyInfo? DeletedByProperty { get; init; }
 
+    /// <summary>
+    /// The HTTP API only reads this page (<c>[CrudPage(ApiReadOnly = true)]</c> or <c>o.MakeApiReadOnly(id)</c>); code
+    /// still writes it.
+    /// </summary>
+    public bool ApiReadOnly { get; init; }
+
     /// <summary><c>[OwnRows]</c>: callers see only rows they created (unless <c>crud:{page}:all</c>).</summary>
     public bool OwnRows { get; init; }
 

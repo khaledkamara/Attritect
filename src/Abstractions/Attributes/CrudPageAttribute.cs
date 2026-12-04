@@ -47,4 +47,11 @@ public sealed class CrudPageAttribute(string id) : Attribute
 
     /// <summary>Hard or soft delete. Default <see cref="DeleteMode.Auto"/>: soft when the entity has the soft-delete flag.</summary>
     public DeleteMode Delete { get; set; } = DeleteMode.Auto;
+
+    /// <summary>
+    /// True: the HTTP API only reads this page. Create, update, delete, restore and purge over HTTP answer 403 for
+    /// everyone, the host role included, and the schema reports them as not allowed. Your own code (services, seed
+    /// data, jobs) still writes it. For pages changed only by trusted code, such as role assignments.
+    /// </summary>
+    public bool ApiReadOnly { get; set; }
 }

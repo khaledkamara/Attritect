@@ -8,4 +8,13 @@ public static class CrudPermissions
     /// <c>crud:permissions:*</c>. Whoever has it can grant any permission, so give it to administrators only.
     /// </summary>
     public const string Management = "permissions";
+
+    /// <summary>Page id of the Roles page (package Attritect.Permissions).</summary>
+    public const string RolesPage = "crud-roles";
+
+    /// <summary>Page id of the Role permissions page (package Attritect.Permissions).</summary>
+    public const string RolePermissionsPage = "crud-role-permissions";
+
+    /// <summary>Page id of the User roles page (package Attritect.Permissions).</summary>
+    public const string UserRolesPage = "crud-user-roles";
 }
