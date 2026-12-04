@@ -11,6 +11,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <!-- Only for the SQL Server tests (LocalDB; skipped when it isn't there). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <!-- Only for the ASP.NET Identity conventions test. -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
   </ItemGroup>
 
 </Project>

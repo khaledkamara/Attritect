@@ -191,27 +191,28 @@ public static class CrudModelConventions
         {
             var f = resolver.Resolve(entityType.ClrType);
             if (!f.Any) continue;
-            var builder = modelBuilder.Entity(entityType.ClrType);
+            // Change only what's needed, through the mutable model: modelBuilder.Entity(type) would promote a type EF
+            // found by convention (e.g. ASP.NET Identity's IdentityPasskeyData) to an explicit entity that needs a key.
 
             // Audit times are written in UTC; most databases hand DateTime back without a kind, so mark them UTC again
             // (the API then sends "...Z" and UIs can show the reader's local time).
             foreach (var at in new[] { f[AuditField.CreatedAt], f[AuditField.ModifiedAt], f[AuditField.DeletedAt] })
             {
                 if (at is null || entityType.FindProperty(at.Name) is not { } p || p.GetValueConverter() is not null) continue;
-                if (at.PropertyType == typeof(DateTime)) builder.Property(at.Name).HasConversion(UtcDateTime);
-                else if (at.PropertyType == typeof(DateTime?)) builder.Property(at.Name).HasConversion(UtcNullableDateTime);
+                if (at.PropertyType == typeof(DateTime)) p.SetValueConverter(UtcDateTime);
+                else if (at.PropertyType == typeof(DateTime?)) p.SetValueConverter(UtcNullableDateTime);
             }
 
             foreach (var by in new[] { f[AuditField.CreatedBy], f[AuditField.ModifiedBy], f[AuditField.DeletedBy] })
                 if (by?.PropertyType == typeof(string) && entityType.FindProperty(by.Name) is { } p && p.GetMaxLength() is null)
-                    builder.Property(by.Name).HasMaxLength(200);
+                    p.SetMaxLength(200);
 
             if (f[AuditField.IsDeleted] is not { } flag) continue;
             var pages = registry?.Pages.Where(pg => pg.EntityType == entityType.ClrType).ToList() ?? [];
             if (pages.Count > 0 && !pages.All(pg => pg.IsSoftDelete)) continue;   // its page deletes hard
 
             var e = Expression.Parameter(entityType.ClrType, "e");
-            builder.HasQueryFilter(CrudConventions.SoftDeleteFilter, Expression.Lambda(Expression.Not(Expression.Property(e, flag)), e));
+            entityType.SetQueryFilter(CrudConventions.SoftDeleteFilter, Expression.Lambda(Expression.Not(Expression.Property(e, flag)), e));
 
             var column = sql.DelimitIdentifier(entityType.FindProperty(flag.Name)?.GetColumnName() ?? flag.Name);
             var active = postgres ? $"{column} = false" : $"{column} = 0";
