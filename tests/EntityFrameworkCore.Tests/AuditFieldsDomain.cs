@@ -19,7 +19,11 @@ public sealed class TestPermissions : ICrudPermissionProvider
 {
     public HashSet<string> DeniedRights { get; } = new(StringComparer.Ordinal);
 
-    public ValueTask<bool> IsAllowedAsync(string permission, CrudAction action, CancellationToken cancellationToken) => ValueTask.FromResult(true);
+    /// <summary>Denied page actions, e.g. "regions:create".</summary>
+    public HashSet<string> DeniedActions { get; } = new(StringComparer.Ordinal);
+
+    public ValueTask<bool> IsAllowedAsync(string permission, CrudAction action, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(!DeniedActions.Contains($"{permission}:{action.ToString().ToLowerInvariant()}"));
 
     public ValueTask<bool> IsAllowedAsync(string permission, string right, CancellationToken cancellationToken) =>
         ValueTask.FromResult(!DeniedRights.Contains($"{permission}:{right}"));

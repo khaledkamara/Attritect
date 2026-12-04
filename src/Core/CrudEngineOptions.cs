@@ -63,6 +63,15 @@ public class CrudEngineOptions
     public virtual bool CaseInsensitiveText { get; set; }
 
     /// <summary>
+    /// True: <c>ICrudService</c> checks the caller's page permission itself (list, get, create, update, delete,
+    /// restore, purge, lookups), so code that calls the service directly is protected like the HTTP API. Default false:
+    /// only the HTTP API checks, and code that calls the service (jobs, seed data, use cases) must check first.
+    /// Turn it on when your own code calls the service on behalf of users. Code that runs without a user (seeding,
+    /// background jobs) then needs a permission provider that allows it.
+    /// </summary>
+    public virtual bool EnforcePermissionsInService { get; set; }
+
+    /// <summary>
     /// When an after-commit event handler fails, return the error to the caller instead of logging it.
     /// Default false: the data is already saved, so the caller gets success and the failure is logged.
     /// </summary>

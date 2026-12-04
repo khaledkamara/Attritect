@@ -167,6 +167,36 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <summary>The page.</summary>
     protected virtual PageMetadata PageMetadata => Context.Page;
 
+    // ================================================================ permissions in the service (opt-in)
+
+    /// <summary>
+    /// With <see cref="CrudEngineOptions.EnforcePermissionsInService"/>, checks the caller's page permission for an
+    /// operation called from code (the HTTP API checks before calling). Without the option, nothing.
+    /// </summary>
+    protected virtual async Task EnsurePermittedAsync(CrudAction action, CancellationToken cancellationToken)
+    {
+        if (!Context.Services.GetRequiredService<CrudEngineOptions>().EnforcePermissionsInService) return;
+        var permissions = Context.Services.GetService<ICrudPermissionProvider>();
+        if (permissions is null || !await permissions.IsAllowedAsync(PageMetadata.Permission, action, cancellationToken).ConfigureAwait(false))
+            throw new CrudForbiddenException(Context.Text.Format("You may not {0} '{1}'.", action.ToString().ToLowerInvariant(), PageMetadata.Id));
+    }
+
+    /// <summary>Runs an operation after <see cref="EnsurePermittedAsync"/>.</summary>
+    protected virtual async Task<T> EnforcedAsync<T>(CrudAction action, Func<Task<T>> operation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        await EnsurePermittedAsync(action, cancellationToken).ConfigureAwait(false);
+        return await operation().ConfigureAwait(false);
+    }
+
+    /// <summary>Runs an operation after <see cref="EnsurePermittedAsync"/>.</summary>
+    protected virtual async Task EnforcedAsync(CrudAction action, Func<Task> operation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        await EnsurePermittedAsync(action, cancellationToken).ConfigureAwait(false);
+        await operation().ConfigureAwait(false);
+    }
+
     // ================================================================ public operations (behaviors → core)
 
     /// <inheritdoc />
@@ -179,7 +209,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (q, ct) => behavior.ListAsync(q, inner, ct);
         }
 
-        return next(query, cancellationToken);
+        return EnforcedAsync(CrudAction.View, () => next(query, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -192,7 +222,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (i, ct) => behavior.GetAsync(i, inner, ct);
         }
 
-        return next(id, cancellationToken);
+        return EnforcedAsync(CrudAction.View, () => next(id, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -205,7 +235,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (m, ct) => behavior.CreateAsync(m, inner, ct);
         }
 
-        return next(model, cancellationToken);
+        return EnforcedAsync(CrudAction.Create, () => next(model, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -218,7 +248,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (i, m, ct) => behavior.UpdateAsync(i, m, inner, ct);
         }
 
-        return next(id, model, cancellationToken);
+        return EnforcedAsync(CrudAction.Update, () => next(id, model, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -231,7 +261,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (i, ct) => behavior.DeleteAsync(i, inner, ct);
         }
 
-        return next(id, cancellationToken);
+        return EnforcedAsync(CrudAction.Delete, () => next(id, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -258,7 +288,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (m, k, ct) => behavior.CreateWithKeyAsync(m, k, inner, ct);
         }
 
-        return next(model, key, cancellationToken);
+        return EnforcedAsync(CrudAction.Create, () => next(model, key, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -271,7 +301,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (q, ct) => behavior.ListDeletedAsync(q, inner, ct);
         }
 
-        return next(query, cancellationToken);
+        return EnforcedAsync(CrudAction.Restore, () => next(query, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -284,7 +314,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (i, ct) => behavior.RestoreAsync(i, inner, ct);
         }
 
-        return next(id, cancellationToken);
+        return EnforcedAsync(CrudAction.Restore, () => next(id, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -297,7 +327,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             next = (i, ct) => behavior.PurgeAsync(i, inner, ct);
         }
 
-        return next(id, cancellationToken);
+        return EnforcedAsync(CrudAction.Purge, () => next(id, cancellationToken), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -335,6 +365,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <inheritdoc />
     public virtual async Task<IReadOnlyList<LookupItem>> LookupAsync(string? search, IReadOnlyList<string>? ids, int take, CancellationToken cancellationToken = default)
     {
+        await EnsurePermittedAsync(CrudAction.View, cancellationToken).ConfigureAwait(false);
         await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         return await Context.Reader.LookupAsync(search, ids, take, cancellationToken).ConfigureAwait(false);
     }
