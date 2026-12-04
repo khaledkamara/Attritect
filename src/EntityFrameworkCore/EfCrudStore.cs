@@ -1,7 +1,9 @@
+using System.Linq.Expressions;
 using Attritect.Abstractions;
 using Attritect.Core.Query;
 using Attritect.Core.Store;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace Attritect.EntityFrameworkCore;
 
@@ -28,6 +30,22 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
     /// </summary>
     public virtual IQueryable<TEntity> Query<TEntity>(RowState rows) where TEntity : class =>
         rows == RowState.Active ? Query<TEntity>() : Query<TEntity>().IgnoreQueryFilters([CrudConventions.SoftDeleteFilter]);
+
+    /// <summary>
+    /// Every row past the app's own query filters (global unique checks): all filters are ignored, then the engine's
+    /// soft-delete filter is put back for active rows, so deleted rows still free their values.
+    /// </summary>
+    public virtual IQueryable<TEntity> QueryPastAppFilters<TEntity>(RowState rows) where TEntity : class
+    {
+        var query = Query<TEntity>().IgnoreQueryFilters();
+        if (rows != RowState.Active) return query;   // deleted or any: the caller narrows to the rows it wants
+        var entityType = DbContext.Model.FindEntityType(typeof(TEntity));
+        var softDelete = entityType?.GetRootType().FindDeclaredQueryFilter(CrudConventions.SoftDeleteFilter)?.Expression;
+        if (softDelete is null) return query;
+        var e = Expression.Parameter(typeof(TEntity), "e");
+        var body = ReplacingExpressionVisitor.Replace(softDelete.Parameters[0], Expression.Convert(e, softDelete.Parameters[0].Type), softDelete.Body);
+        return query.Where(Expression.Lambda<Func<TEntity, bool>>(body, e));
+    }
 
     /// <summary>Like <see cref="QueryForUpdate{TEntity}()"/>, able to load soft-deleted rows (restore, purge).</summary>
     public virtual IQueryable<TEntity> QueryForUpdate<TEntity>(RowState rows) where TEntity : class =>

@@ -114,6 +114,7 @@ public class TestDb : DbContext
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<WorkItem> WorkItems => Set<WorkItem>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<Region> Regions => Set<Region>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -124,6 +125,8 @@ public class TestDb : DbContext
         modelBuilder.Entity<Brand>().HasIndex(b => b.Name).IsUnique().HasFilter("IsDeleted = 0");   // deleted rows free the name
         modelBuilder.Entity<Gadget>().HasOne(g => g.Brand).WithMany().OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Supplier>().HasIndex(s => s.Name).IsUnique();   // ApplyCrudConventions makes it ignore deleted rows
+        // An app's own filter (like a tenant filter): it hides some rows from every query of the app.
+        modelBuilder.Entity<Region>().HasQueryFilter("AppScope", r => !r.Hidden);
         modelBuilder.ApplyCrudConventions(this);
     }
 }

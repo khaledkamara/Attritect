@@ -44,6 +44,12 @@ public interface ICrudWriteStore : ICrudReadStore
     /// <summary>A tracking query that may also need soft-deleted rows (restore, purge).</summary>
     IQueryable<TEntity> QueryForUpdate<TEntity>(Query.RowState rows) where TEntity : class => QueryForUpdate<TEntity>();
 
+    /// <summary>
+    /// Every row, past the app's own query filters (such as an app-level tenant filter), for checks that must see all
+    /// rows: global unique checks. Soft-deleted rows still follow <paramref name="rows"/>. Default: <see cref="ICrudReadStore.Query{TEntity}(Query.RowState)"/>.
+    /// </summary>
+    IQueryable<TEntity> QueryPastAppFilters<TEntity>(Query.RowState rows) where TEntity : class => Query<TEntity>(rows);
+
     /// <summary>Marks a new entity for insertion.</summary>
     void Add<TEntity>(TEntity entity) where TEntity : class;
 

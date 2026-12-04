@@ -993,7 +993,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         ArgumentNullException.ThrowIfNull(property);
         var source = property.UniquePerTenant
             ? Context.Query.ApplyTenantScope(Context.Writes.Query<TEntity>(rows), Context.Tenant, forWrite: false)
-            : Context.Writes.Query<TEntity>(rows);
+            : Context.Writes.QueryPastAppFilters<TEntity>(rows);   // unique for all: rows the app's own filters hide count too
         var query = Context.Query.ApplyFixedFilters(source, rows).Where(Context.Query.PropertyEquals(property, value));
         if (excludeKey is not null)
             query = query.Where(Context.Query.KeyNotEquals(excludeKey));
