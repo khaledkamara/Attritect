@@ -45,6 +45,7 @@ uploads/
 # Archives & large binaries
 *.rar
 *.zip
+!docs/downloads/attritect-ai-kit.zip
 *.7z
 *.exe
 
