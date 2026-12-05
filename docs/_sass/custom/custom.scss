@@ -25,6 +25,25 @@
   box-shadow: inset 3px 0 0 #2ec4b6;
 }
 
+// "NEW" tag on the right of the AI page in the side menu (change `content` to relabel it).
+.nav-list .nav-list-item .nav-list-link[href$="/ai.html"] {
+  display: flex;
+  align-items: center;
+}
+
+.nav-list .nav-list-item .nav-list-link[href$="/ai.html"]::after {
+  content: "NEW";
+  margin-left: auto;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #f5b53d;
+  color: #0e1e46;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+}
+
 // ---------- Content ----------
 .main-content h2 {
   padding-bottom: 0.3rem;
