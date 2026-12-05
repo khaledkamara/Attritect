@@ -72,11 +72,17 @@ To make assistants use it well, Attritect comes with an [AI kit](ai.md): rules a
 GitHub Copilot, Windsurf and others. It teaches them how the engine works, what it already guarantees, and where its
 guarantees end.
 
-## What it doesn't do
+## Not only the CRUD pages
 
-Attritect is for the data screens, the 50% to 65% that are the same everywhere. Your booking flow, your payment logic
-and your dashboards are still normal code, and they can call the same API and permissions. The engine gives you the
-time back for them.
+The goal was never just the CRUD screens. It was to remove the repeated code from **every** page.
+
+- **CRUD pages:** the engine builds them 100%, from one class.
+- **Every other page:** a booking flow, a payment screen or a dashboard keeps its own logic, but the repeated parts come
+  from the engine too: search and paging, drop-down lookups, unique checks, delete and restore, permission checks and
+  tenant isolation. The page calls the engine instead of writing them again.
+
+So the repeated code lives in one place: fully in the CRUD pages, and in different forms in all the others. What's left
+in your pages is what makes your product different.
 
 ## Free and open source
 

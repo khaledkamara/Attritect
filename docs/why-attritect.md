@@ -73,12 +73,14 @@ From that class alone:
 - **Mistakes caught while you type:** compile-time checks flag a text search on a number, or a sort on a missing field,
   before the app runs.
 
-## Where it doesn't help
+## CRUD pages fully, every other page partly
 
-- **Custom workflows** (booking, payments, a parent's dashboard) are still normal code. Attritect covers the data screens
-  behind them, usually 60–80% of an admin system.
+- **CRUD pages are built 100% by the engine** from one class: API, search, validation, permissions, tenancy.
+- **Every other page** (a booking flow, a payment screen, a dashboard) keeps its own logic, but not the repeated parts.
+  It calls the engine for search and paging, lookups, unique checks, delete and restore, permission checks and tenant
+  isolation, through `ICrudService` or the same HTTP API. The part that's the same everywhere is written once, in the
+  engine, for every page.
 - **Learning curve:** a day or two to learn the attributes and override points.
-- **Unusual screens** still need custom pages, which can call the same API and permissions.
 
-**In short:** "build a CRUD screen" goes from a day of repetitive work to one small class, so the time goes to what makes
-the product different.
+**In short:** "build a CRUD screen" goes from a day of repetitive work to one small class, and every other screen loses
+its repeated code too, so the time goes to what makes the product different.
