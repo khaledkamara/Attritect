@@ -24,6 +24,10 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
   `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
 
 ### Added
+- `ICrudReader<TModel>` in Abstractions: read another page from a rule (`GetAsync`, `FindAsync`, `ListAsync`) as the
+  caller sees it, without referencing Core, so strict layers (a DDD Application) can use it. `FindAsync` returns null
+  for an unknown or invisible row. Registered for every page; the engine's `CrudReader<TModel>` (virtual, delegates to
+  the page's `ICrudService<TModel>`) can be subclassed like services.
 - `[Unique(Within = nameof(BuildingId))]`: unique among rows with the same value of another page property (unit
   numbers per building), still per tenant. Message "{0} '{1}' is already used in this {2}." (Arabic included). The
   remote check takes the other value from the query (`GET {page}/unique/number?value=101&buildingId=7`). New

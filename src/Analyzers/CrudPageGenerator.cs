@@ -84,6 +84,7 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
                       && (n.StartsWith("Attritect.Core.Mapping.PageMapper<", StringComparison.Ordinal)
                           || n.StartsWith("Attritect.Core.Query.CrudQueryBuilder<", StringComparison.Ordinal)
                           || n.StartsWith("Attritect.Core.Services.PageReader<", StringComparison.Ordinal)
+                          || n.StartsWith("Attritect.Core.Services.CrudReader<", StringComparison.Ordinal)
                           || n.StartsWith("Attritect.Core.Services.CrudService<", StringComparison.Ordinal));
         var implements = type.AllInterfaces.Any(i => i.OriginalDefinition.ToDisplayString() is var n
             && (n.StartsWith(Abstractions + ".ICrudEventHandler<", StringComparison.Ordinal)

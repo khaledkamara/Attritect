@@ -94,6 +94,12 @@ public class CategoryService(CrudServiceContext<CategoryModel, Category> context
     }
 }
 
+/// <summary>A reader subclass: the engine registers it for CategoryModel in place of CrudReader.</summary>
+public class CategoryReader(ICrudService<CategoryModel> service) : CrudReader<CategoryModel>(service)
+{
+    public ICrudService<CategoryModel> Inner => Service;
+}
+
 public class TestDb : DbContext
 {
     public TestDb(DbContextOptions<TestDb> options) : base(options) { }

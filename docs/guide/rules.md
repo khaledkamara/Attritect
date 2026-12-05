@@ -51,6 +51,29 @@ can't send it, the events above see the stored value and set it, and the engine 
 (`o.ThrowOnAfterCommitFailure = true` to fail instead). Override `Phase => EventPhase.InTransaction` to run inside
 the save's transaction, where a failure rolls the change back.
 
+### Reading other pages: `ICrudReader<TModel>`
+
+A rule that needs another page's row (the unit's rent, whether the doctor is active) injects `ICrudReader<TModel>`
+from `Abstractions`, so it works in strict layers too:
+
+```csharp
+public class LeaseEvents(ICrudReader<UnitModel> units) : CrudPageEvents<LeaseModel>
+{
+    protected override async Task OnCreatingAsync(Creating<LeaseModel> e, CancellationToken ct)
+    {
+        if (e.Model.MonthlyRent is null && await units.FindAsync(e.Model.UnitId, ct) is { } unit)
+            e.Model.MonthlyRent = unit.MonthlyRent;
+    }
+}
+```
+
+- `GetAsync(id)` throws `CrudNotFoundException`; `FindAsync(id)` returns null; `ListAsync(query)` lists.
+- It reads as the caller: tenant, row rules and restricted fields apply, as in the HTTP API. Page permissions are
+  checked only with `o.EnforcePermissionsInService` ([security](security-and-tenancy.md#code-that-calls-the-service)).
+- When `FindAsync` returns null (unknown id, another tenant's row), leave it: the engine's lookup check answers with
+  a field error.
+- To write to another page, use `ICrudService<TModel>` from `Core`.
+
 ## 2. Handlers for many pages: `ICrudEventHandler<T>`
 
 ```csharp
@@ -178,8 +201,8 @@ events, tenant stamping, audit and transactions stay the engine's. Domain events
 
 ## Strict or pragmatic
 
-- **Strict**: your Application layer references only `Abstractions`, so it uses events, handlers, behaviors and
-  domain adapters.
+- **Strict**: your Application layer references only `Abstractions`, so it uses events, handlers, behaviors,
+  domain adapters and `ICrudReader<T>` to read other pages.
 - **Pragmatic**: it also references `Core`, so it can subclass services and mappers.
 
 Both are supported; the examples' architecture tests show how to enforce either.

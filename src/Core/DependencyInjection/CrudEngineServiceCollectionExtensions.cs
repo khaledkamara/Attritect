@@ -175,6 +175,9 @@ public static class CrudEngineServiceCollectionExtensions
             ?? serviceBase;
         services.AddScoped(serviceType);
         services.AddScoped(typeof(ICrudService<>).MakeGenericType(m), sp => sp.GetRequiredService(serviceType));
+        // Read-only access for rules in strict layers (Abstractions only), through the service above.
+        var crudReaderBase = typeof(CrudReader<>).MakeGenericType(m);
+        services.AddScoped(typeof(ICrudReader<>).MakeGenericType(m), FindSubclass(candidates, crudReaderBase, page) ?? crudReaderBase);
         // A domain adapter (rich entities write themselves), if the app has one for this page.
         var adapterType = typeof(ICrudDomainAdapter<,>).MakeGenericType(m, e);
         var adapters = candidates.Where(t => t is { IsClass: true, IsAbstract: false } && adapterType.IsAssignableFrom(t)).ToList();
