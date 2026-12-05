@@ -33,7 +33,7 @@ Also: [Security by design](security-by-design.md) (what the engine enforces, wit
 ## More
 
 - [Design](design.md): the full design, decisions and roadmap.
-- [Releasing](releasing.md): versions, package checks and publishing.
+- [Releasing](https://github.com/khaledkamara/Attritect/blob/main/docs/releasing.md): versions, package checks and publishing.
 - Examples: the separate `Attritect.Examples` repository (Clean Architecture, database-first).
 - Pro packages (Blazor admin UI, audit history, import/export, licensing): documented in the
   `Attritect.Pro` repository.
