@@ -1,11 +1,51 @@
 ---
 title: Packages
-parent: Guide
-nav_order: 11
+nav_order: 5
+description: Every Attritect package on NuGet, what it does, whether you need it, and how to install it.
 ---
-# Attritect packages: what each does, what you need
+# Attritect packages
 
-Version 0.2.0. The dependencies below are taken from the built packages.
+All free and open source (MIT), on NuGet. You usually install two or three; the rest come along automatically.
+
+| Package | What it does | Needed? | NuGet |
+|---|---|---|---|
+| [**Attritect.Templates**](https://www.nuget.org/packages/Attritect.Templates) | `dotnet new` templates: Clean Architecture, N-tier, DDD, minimal, and a new-page template. See [Start a project](../templates.md). | The easiest start | [![NuGet](https://img.shields.io/nuget/v/Attritect.Templates?label=)](https://www.nuget.org/packages/Attritect.Templates) |
+| [**Attritect.Abstractions**](https://www.nuget.org/packages/Attritect.Abstractions) | The attributes you write (`[CrudPage]`, `[Grid]`, `[Field]`, `[Search]`…), page events, compile-time checks | Required | [![NuGet](https://img.shields.io/nuget/v/Attritect.Abstractions?label=)](https://www.nuget.org/packages/Attritect.Abstractions) |
+| [**Attritect.Core**](https://www.nuget.org/packages/Attritect.Core) | The engine: queries, mapping, validation, the save pipeline, tenant isolation | Comes automatically | [![NuGet](https://img.shields.io/nuget/v/Attritect.Core?label=)](https://www.nuget.org/packages/Attritect.Core) |
+| [**Attritect.EntityFrameworkCore**](https://www.nuget.org/packages/Attritect.EntityFrameworkCore) | Saves to your database through EF Core: transactions, soft delete, audit fields | Required | [![NuGet](https://img.shields.io/nuget/v/Attritect.EntityFrameworkCore?label=)](https://www.nuget.org/packages/Attritect.EntityFrameworkCore) |
+| [**Attritect.AspNetCore**](https://www.nuget.org/packages/Attritect.AspNetCore) | The HTTP API at `/api/crud/{page}`, permissions from claims, tenant from the request | For web apps and APIs | [![NuGet](https://img.shields.io/nuget/v/Attritect.AspNetCore?label=)](https://www.nuget.org/packages/Attritect.AspNetCore) |
+| [**Attritect.Contracts**](https://www.nuget.org/packages/Attritect.Contracts) | Two interfaces (`ISoftDelete`, `IFullAudited`) for your Domain entities, no dependencies | Optional | [![NuGet](https://img.shields.io/nuget/v/Attritect.Contracts?label=)](https://www.nuget.org/packages/Attritect.Contracts) |
+| [**Attritect.Permissions**](https://www.nuget.org/packages/Attritect.Permissions) | Roles and permissions stored in your database, with their admin pages | Optional | [![NuGet](https://img.shields.io/nuget/v/Attritect.Permissions?label=)](https://www.nuget.org/packages/Attritect.Permissions) |
+
+## Install
+
+**New project:** use a template, and every package is already referenced.
+
+```powershell
+dotnet new install Attritect.Templates
+dotnet new attritect-cleanarch -n MyApp
+```
+
+**Existing web app or API** (one project):
+
+```powershell
+dotnet add package Attritect.EntityFrameworkCore
+dotnet add package Attritect.AspNetCore
+```
+
+**Existing Clean Architecture solution:**
+
+```powershell
+dotnet add src/MyApp.Domain package Attritect.Contracts                 # optional
+dotnet add src/MyApp.Application package Attritect.Abstractions
+dotnet add src/MyApp.Infrastructure package Attritect.EntityFrameworkCore
+dotnet add src/MyApp.Web package Attritect.AspNetCore
+```
+
+Add `Attritect.Permissions` to Infrastructure if you want roles in the database. Then follow
+[Getting started](getting-started.md).
+
+The rest of this page explains how the packages fit together, which layer each goes in, and why there are six.
 
 ## How they fit together
 
@@ -48,7 +88,7 @@ One big package would make the Domain and Application layers reference EF Core a
 Architecture from the start. The CleanArchitecture example has architecture tests that fail the build when a layer
 references the wrong package. See also [Clean Architecture](clean-architecture.md).
 
-## The free packages (MIT)
+## Each free package in detail
 
 | Package | What it does | Needed? | Goes in |
 |---|---|---|---|
@@ -59,7 +99,9 @@ references the wrong package. See also [Clean Architecture](clean-architecture.m
 | **Attritect.Contracts** | Interfaces only (`ISoftDelete`, `IFullAudited`), no logic, no dependencies, so Domain entities can be soft-deletable and audited without depending on the engine. | **Optional.** For automatic soft delete and created/modified/deleted fields. | Domain |
 | **Attritect.Permissions** | Roles and permissions in your database, with admin pages: Roles, Role permissions, User roles. `.UseDatabasePermissions<AppDbContext>()` + `.AddPermissionPages()` | **Optional.** Without it, permissions come only from claims (`crud:{page}:view`…). | Infrastructure |
 
-## The Pro packages (paid, all optional)
+## The Pro packages (coming soon: paid, all optional)
+
+Not on NuGet yet. They add to the free engine; nothing above depends on them.
 
 | Package | What it does |
 |---|---|
