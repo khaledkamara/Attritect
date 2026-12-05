@@ -31,7 +31,7 @@ if ($Version -match '-(dev|ci)') { throw "Version '$Version' is a development bu
 
 & (Join-Path $PSScriptRoot 'verify-packages.ps1') -Version $Version -Feed $Feed -EngineName $EngineName
 
-$packages = 'Contracts', 'Abstractions', 'Core', 'EntityFrameworkCore', 'AspNetCore' |
+$packages = 'Contracts', 'Abstractions', 'Core', 'EntityFrameworkCore', 'AspNetCore', 'Permissions' |
     ForEach-Object { Join-Path $Feed "$EngineName.$_.$Version.nupkg" }
 
 if (-not $Push) {
