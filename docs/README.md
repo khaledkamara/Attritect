@@ -1,3 +1,7 @@
+---
+title: Guide
+permalink: /guide/
+---
 # Attritect documentation
 
 Describe a model with attributes; get a full CRUD API, a page schema for UIs, validation, search, paging,
