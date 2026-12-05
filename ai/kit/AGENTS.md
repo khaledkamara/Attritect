@@ -90,6 +90,7 @@ Step-by-step recipes live in `.claude/skills/`. Every AI tool can read them as p
 | Business rules: page events, handlers, behaviors, overriding one engine step | `.claude/skills/attritect-rules/SKILL.md` |
 | Permissions, roles, multi-tenancy, restricted fields, row rules | `.claude/skills/attritect-security/SKILL.md` |
 | Translations, Arabic/English, right to left | `.claude/skills/attritect-localization/SKILL.md` |
+| Add Attritect to an existing project that doesn't use it yet | `.claude/skills/attritect-install/SKILL.md` |
 
 ## When the build reports CRUDxxx
 

@@ -85,6 +85,7 @@ Then:
 | [attritect-rules](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-rules/SKILL.md) | Business logic: page events, handlers for many pages, behaviors, several saves in one transaction |
 | [attritect-security](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-security/SKILL.md) | Permissions, roles, the host role, multi-tenancy, restricted fields, row rules |
 | [attritect-localization](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-localization/SKILL.md) | Translations, Arabic/English, right to left, Hijri dates |
+| [attritect-install](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-install/SKILL.md) | Adds Attritect to an existing .NET project: packages, wiring, permissions, a first page |
 
 ## Prompts that work
 

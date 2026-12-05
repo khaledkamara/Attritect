@@ -16,7 +16,7 @@ Claude Code, Cursor, GitHub Copilot, Windsurf, Codex and Gemini.
 | `.claude/skills/attritect-*/SKILL.md` | Skills: step-by-step recipes (Claude Code loads them as skills; other tools read them as Markdown) |
 
 Skills: `attritect-add-feature` (the full workflow), `attritect-crud-page`, `attritect-relations`, `attritect-rules`,
-`attritect-security`, `attritect-localization`.
+`attritect-security`, `attritect-localization`, `attritect-install` (adds Attritect to an existing project).
 
 ## Add it to a project
 
