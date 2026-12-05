@@ -26,6 +26,29 @@ public class AccessMetadataTests
         Assert.Throws<InvalidOperationException>(() => Build(typeof(BadRestrictionNameModel)));
     }
 
+    [Fact]
+    public void A_child_page_that_follows_its_parents_rules_needs_a_navigation_to_the_parent()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => new PageRegistry([Build(typeof(GoodModel)), Build(typeof(LostChildModel))]));
+        Assert.Contains("needs a navigation", error.Message, StringComparison.Ordinal);
+        Assert.Contains("InheritRowRules = false", error.Message, StringComparison.Ordinal);
+
+        _ = new PageRegistry([Build(typeof(GoodModel)), Build(typeof(IndependentChildModel)), Build(typeof(ReachableChildModel))]);
+    }
+
+    private sealed class Child { public int Id { get; set; } public int GoodId { get; set; } }
+
+    private sealed class ReachableChild { public int Id { get; set; } public int GoodId { get; set; } public Good? Good { get; set; } }
+
+    [CrudPage("lost-children", Entity = typeof(Child))]
+    private sealed class LostChildModel { public int Id { get; set; } [Parent(typeof(GoodModel)), Field] public int GoodId { get; set; } }
+
+    [CrudPage("independent-children", Entity = typeof(Child))]
+    private sealed class IndependentChildModel { public int Id { get; set; } [Parent(typeof(GoodModel), InheritRowRules = false), Field] public int GoodId { get; set; } }
+
+    [CrudPage("reachable-children", Entity = typeof(ReachableChild))]
+    private sealed class ReachableChildModel { public int Id { get; set; } [Parent(typeof(GoodModel)), Field] public int GoodId { get; set; } }
+
     private sealed class Good : ICreationAudited
     {
         public int Id { get; set; }

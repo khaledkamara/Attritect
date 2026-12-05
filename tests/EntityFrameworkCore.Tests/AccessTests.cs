@@ -266,4 +266,66 @@ public sealed class AccessTests : IAsyncDisposable
         Assert.Equal(InvoiceRules.Today, updated.PaidOn);
         Assert.Equal(InvoiceRules.Today, await StoredPaidOn(paid.Id));
     }
+
+    // ------------------------------------------------------------------ child pages follow their parent's row rules
+
+    private Task<PagedResult<T>> ListIn<T>(int folderId) where T : class =>
+        Run<T, PagedResult<T>>(s => s.ListAsync(new PageQuery { Filters = new Dictionary<string, string> { ["folderId"] = folderId.ToString(System.Globalization.CultureInfo.InvariantCulture) } }, Ct));
+
+    private async Task<(FolderModel Mine, FolderModel Theirs, int TheirCard)> TwoUsersWithCards()
+    {
+        _fx.Permissions.DeniedRights.Add("folders:all");
+        _fx.Permissions.DeniedRights.Add("cards:all");
+        var theirs = await NewFolder("u2");
+        var theirCard = await Run<CardModel, CardModel>(s => s.CreateAsync(new CardModel { FolderId = theirs.Id, Text = "Theirs" }, Ct));
+        var mine = await NewFolder("u1");
+        await Run<CardModel, CardModel>(s => s.CreateAsync(new CardModel { FolderId = mine.Id, Text = "Mine" }, Ct));
+        return (mine, theirs, theirCard.Id);
+    }
+
+    [Fact]
+    public async Task A_child_page_shows_only_rows_whose_parent_the_caller_can_see()
+    {
+        var (mine, theirs, theirCard) = await TwoUsersWithCards();
+
+        Assert.Equal(["Mine"], (await ListIn<CardModel>(mine.Id)).Items.Select(c => c.Text));
+        Assert.Empty((await ListIn<CardModel>(theirs.Id)).Items);                       // the CRM leak: ?f.dealId=
+        await Assert.ThrowsAsync<CrudNotFoundException>(() => Run<CardModel, CardModel>(s => s.GetAsync(theirCard, Ct)));
+        await Assert.ThrowsAsync<CrudNotFoundException>(() => Run<CardModel, CardModel>(s =>
+            s.UpdateAsync(theirCard, new CardModel { Id = theirCard, FolderId = theirs.Id, Text = "Mine now" }, Ct)));
+        await Assert.ThrowsAsync<CrudNotFoundException>(() => Run<CardModel, bool>(async s => { await s.DeleteAsync(theirCard, Ct); return true; }));
+    }
+
+    [Fact]
+    public async Task A_child_row_can_not_be_added_under_a_parent_the_caller_can_not_see()
+    {
+        var (_, theirs, _) = await TwoUsersWithCards();
+        var refused = await Assert.ThrowsAnyAsync<CrudException>(() =>
+            Run<CardModel, CardModel>(s => s.CreateAsync(new CardModel { FolderId = theirs.Id, Text = "Sneaky" }, Ct)));
+        Assert.True(refused is CrudValidationException or CrudForbiddenException, refused.GetType().Name);
+        Assert.Equal(2, await Db(db => db.Cards.CountAsync(Ct)));
+    }
+
+    [Fact]
+    public async Task Seeing_all_parents_or_all_children_lifts_the_inherited_rule()
+    {
+        var (_, theirs, _) = await TwoUsersWithCards();
+
+        _fx.Permissions.DeniedRights.Remove("folders:all");                                // a manager of all folders
+        Assert.Single((await ListIn<CardModel>(theirs.Id)).Items);
+
+        _fx.Permissions.DeniedRights.Add("folders:all");
+        _fx.Permissions.DeniedRights.Remove("cards:all");                                  // a manager of all cards
+        Assert.Single((await ListIn<CardModel>(theirs.Id)).Items);
+    }
+
+    [Fact]
+    public async Task A_child_page_can_opt_out_of_its_parents_rules()
+    {
+        var (_, theirs, _) = await TwoUsersWithCards();
+        _fx.Permissions.DeniedRights.Add("all-cards:all");
+
+        Assert.Empty((await ListIn<CardModel>(theirs.Id)).Items);
+        Assert.Single((await ListIn<AllCardsModel>(theirs.Id)).Items);                     // InheritRowRules = false
+    }
 }

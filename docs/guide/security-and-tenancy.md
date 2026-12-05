@@ -152,6 +152,8 @@ public class ConfidentialRule(ICrudUser user) : ICrudRowRule<Document>   // anyt
   database inside the save's transaction, and rolls the save back when it's outside the rule. Rules on the row's own
   columns are checked before the save. Inside your own transaction, roll back when the save throws.
 - `crud:{page}:all` (exact claim or the host role) skips the rules: managers, auditors.
+- Child pages (`[Parent]`) follow their parent's rules too: with `[OwnRows]` on deals, a rep sees only the activities
+  of their own deals ([relations](relations.md#parents-master-detail-pages)).
 - Unique values stay unique across all rows, including ones the caller can't see.
 - On pages with row rules, audit history shows rows the caller can see, and deleted items only the caller's own.
 - Startup fails if `[OwnRows]` has no `CreatedBy` or `[ScopeBy]` names a missing property (no compile-time check yet).

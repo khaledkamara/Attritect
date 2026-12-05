@@ -81,6 +81,11 @@ public static class Diagnostics
     public static readonly DiagnosticDescriptor ServerSetMisuse = Rule("CRUD018", "Server-set value misuse",
         "Property '{0}': {1}", DiagnosticSeverity.Error);
 
+    /// <summary>CRUD019: a child page follows its parent's row rules but its entity can't reach the parent.</summary>
+    public static readonly DiagnosticDescriptor ParentNavigation = Rule("CRUD019", "Child page can't reach its parent",
+        "Page '{0}': its rows follow the row rules of parent page '{1}', so '{2}' needs a navigation to '{3}' (or set InheritRowRules = false on [Parent])",
+        DiagnosticSeverity.Error);
+
     /// <summary>CRUD013: the soft-delete flag has the wrong type, or is a form field, or is missing on the read entity.</summary>
     public static readonly DiagnosticDescriptor FlagMisuse = Rule("CRUD013", "Soft-delete flag misuse",
         "Page '{0}': {1}", DiagnosticSeverity.Error);

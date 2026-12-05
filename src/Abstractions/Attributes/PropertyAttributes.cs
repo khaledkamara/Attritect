@@ -142,6 +142,14 @@ public sealed class ParentAttribute(Type parentPageModel) : Attribute
 
     /// <summary>When true (default), listing this page requires the parent filter.</summary>
     public bool RequiredForList { get; set; } = true;
+
+    /// <summary>
+    /// When true (default), rows follow the parent page's row rules (<c>[OwnRows]</c>, <c>[ScopeBy]</c>, row rule
+    /// classes): a caller sees and changes only children of parents they can see. Needs a navigation from this
+    /// page's entity to the parent's entity (e.g. <c>Activity.Deal</c>). Set false when the children are meant to be
+    /// visible on their own.
+    /// </summary>
+    public bool InheritRowRules { get; set; } = true;
 }
 
 /// <summary>An extra action on each row, described in the page schema for renderers.</summary>

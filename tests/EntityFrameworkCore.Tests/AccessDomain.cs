@@ -172,3 +172,39 @@ public class InvoiceRules : CrudPageEvents<InvoiceModel>
         return Task.CompletedTask;
     }
 }
+
+// ----------------------------------------------------------------- child pages follow their parent's row rules
+
+/// <summary>Cards inside a folder ([Parent]): they follow the folder's [OwnRows] by default.</summary>
+public class Card
+{
+    public int Id { get; set; }
+    public int FolderId { get; set; }
+    public Folder? Folder { get; set; }
+    public string Text { get; set; } = "";
+}
+
+[CrudPage("cards", Entity = typeof(Card))]
+public class CardModel
+{
+    public int Id { get; set; }
+
+    [Parent(typeof(FolderModel)), Field]
+    public int FolderId { get; set; }
+
+    [Grid, Field, Required]
+    public string Text { get; set; } = "";
+}
+
+/// <summary>The same cards on a page that opts out: it sees every folder's cards.</summary>
+[CrudPage("all-cards", Entity = typeof(Card))]
+public class AllCardsModel
+{
+    public int Id { get; set; }
+
+    [Parent(typeof(FolderModel), InheritRowRules = false), Field]
+    public int FolderId { get; set; }
+
+    [Grid, Field, Required]
+    public string Text { get; set; } = "";
+}

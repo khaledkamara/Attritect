@@ -197,5 +197,20 @@ public class CrudPageAnalyzerTests
                 [ServerSet] public string? Missing { get; set; }
             }
             """));
+    
+        Assert.Equal(["CRUD019"], await Ids("""
+            public class Deal { public int Id { get; set; } public string? CreatedBy { get; set; } }
+            public class Activity { public int Id { get; set; } public int DealId { get; set; } }
+            public class Visit { public int Id { get; set; } public int DealId { get; set; } }
+            public class Call { public int Id { get; set; } public int DealId { get; set; } public Deal? Deal { get; set; } }
+            [CrudPage("deals", Entity = typeof(Deal)), OwnRows]
+            public class DealModel { public int Id { get; set; } }
+            [CrudPage("activities", Entity = typeof(Activity))]
+            public class ActivityModel { public int Id { get; set; } [Parent(typeof(DealModel)), Field] public int DealId { get; set; } }
+            [CrudPage("visits", Entity = typeof(Visit))]
+            public class VisitModel { public int Id { get; set; } [Parent(typeof(DealModel), InheritRowRules = false), Field] public int DealId { get; set; } }
+            [CrudPage("calls", Entity = typeof(Call))]
+            public class CallModel { public int Id { get; set; } [Parent(typeof(DealModel)), Field] public int DealId { get; set; } }
+            """));
     }
 }

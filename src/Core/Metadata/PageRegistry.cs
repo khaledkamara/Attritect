@@ -49,6 +49,7 @@ public class PageRegistry
                 {
                     if (!children.TryGetValue(target, out var kids)) children[target] = kids = [];
                     kids.Add(new ChildPage(page, property));
+                    ValidateInheritedRowRules(page, property, target);
                 }
             }
         }
@@ -90,6 +91,52 @@ public class PageRegistry
             throw new InvalidOperationException(
                 $"{where}: '{target.Id}' has no text to show. Set [CrudPage(LookupText = ...)] on '{target.ModelType.Name}'.");
         return target;
+    }
+
+    /// <summary>
+    /// A child page that follows its parent's row rules needs a navigation to the parent's entity. Checked here when
+    /// the parent's rules are known at startup (<c>[OwnRows]</c>, <c>[ScopeBy]</c>); row rule classes are checked on
+    /// first use.
+    /// </summary>
+    protected virtual void ValidateInheritedRowRules(PageMetadata page, PropertyMetadata parentProperty, PageMetadata parent)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(parentProperty);
+        ArgumentNullException.ThrowIfNull(parent);
+        if (parentProperty.Parent is not { InheritRowRules: true } || !(parent.OwnRows || parent.ScopeBy.Count > 0)) return;
+        foreach (var type in new[] { page.EntityType, page.ReadType }.Distinct())
+        {
+            if (FindParentNavigation(type, parentProperty, parent) is null)
+                throw MissingParentNavigation(page, parentProperty, parent, type);
+        }
+    }
+
+    /// <summary>
+    /// The navigation from a child type to the parent's entity: the property of that type named after the parent key
+    /// without "Id" (<c>DealId</c> → <c>Deal</c>), else the only property of that type. Null when there's none.
+    /// </summary>
+    public virtual System.Reflection.PropertyInfo? FindParentNavigation(Type childType, PropertyMetadata parentProperty, PageMetadata parent)
+    {
+        ArgumentNullException.ThrowIfNull(childType);
+        ArgumentNullException.ThrowIfNull(parentProperty);
+        ArgumentNullException.ThrowIfNull(parent);
+        var candidates = childType.GetProperties().Where(p => p.PropertyType == parent.EntityType && p.CanRead).ToList();
+        var foreignKey = parentProperty.EntityPath is [var fk] ? fk.Name : parentProperty.Name;
+        var byName = foreignKey.EndsWith("Id", StringComparison.Ordinal) ? foreignKey[..^2] : null;
+        return candidates.FirstOrDefault(p => p.Name == byName) ?? (candidates.Count == 1 ? candidates[0] : null);
+    }
+
+    /// <summary>The error for a child page that must follow its parent's row rules but can't reach the parent.</summary>
+    public virtual InvalidOperationException MissingParentNavigation(PageMetadata page, PropertyMetadata parentProperty, PageMetadata parent, Type childType)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(parentProperty);
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentNullException.ThrowIfNull(childType);
+        return new InvalidOperationException(
+            $"Page '{page.Id}': its rows follow the row rules of parent page '{parent.Id}', so '{childType.Name}' needs a navigation " +
+            $"to '{parent.EntityType.Name}' (e.g. public {parent.EntityType.Name}? {parent.EntityType.Name} {{ get; set; }}). " +
+            $"Or set [Parent(typeof({parent.ModelType.Name}), InheritRowRules = false)] on '{parentProperty.Name}' if the children are meant to be visible on their own.");
     }
 
     /// <summary>All pages.</summary>

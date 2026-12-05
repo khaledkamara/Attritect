@@ -26,7 +26,7 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
         Diagnostics.DefaultSort, Diagnostics.LookupText, Diagnostics.NotAPage, Diagnostics.NoConstructor, Diagnostics.DuplicateId,
         Diagnostics.SoftWithoutFlag, Diagnostics.MisspelledFlag, Diagnostics.FlagMisuse,
         Diagnostics.OwnRowsWithoutCreator, Diagnostics.ScopeByUnknown, Diagnostics.RestrictedMisuse, Diagnostics.RestrictedNotNullable,
-        Diagnostics.ServerSetMisuse);
+        Diagnostics.ServerSetMisuse, Diagnostics.ParentNavigation);
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -120,6 +120,17 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
             var parent = Find(attributes, "ParentAttribute");
             if (parent is not null && Find(attributes, "FieldAttribute") is null)
                 report(Diagnostic.Create(Diagnostics.ParentNotField, where, null, Fix(FixKinds.AddField), p.Name));
+            if (parent is not null && Named(parent, "InheritRowRules") is not false
+                && parent.ConstructorArguments.Length > 0 && parent.ConstructorArguments[0].Value is INamedTypeSymbol parentModel
+                && Find(parentModel.GetAttributes(), "CrudPageAttribute") is { } parentPage
+                && Named(parentPage, "Entity") is INamedTypeSymbol parentEntity
+                && (Find(parentModel.GetAttributes(), "OwnRowsAttribute") is not null || Find(parentModel.GetAttributes(), "ScopeByAttribute") is not null))
+            {
+                var parentId = parentPage.ConstructorArguments.Length > 0 ? parentPage.ConstructorArguments[0].Value as string ?? parentModel.Name : parentModel.Name;
+                foreach (var type in new[] { entity, read }.Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default))
+                    if (!HasPropertyOfType(type, parentEntity))
+                        report(Diagnostic.Create(Diagnostics.ParentNavigation, where, id, parentId, type.Name, parentEntity.Name));
+            }
             foreach (var target in new[] { parent, Find(attributes, "LookupAttribute") })
             {
                 if (target?.ConstructorArguments.Length > 0 && target.ConstructorArguments[0].Value is INamedTypeSymbol targetType
@@ -314,6 +325,14 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
 
     private static AttributeData? Find(ImmutableArray<AttributeData> attributes, string name) =>
         attributes.FirstOrDefault(a => a.AttributeClass?.Name == name && EndsWith(a.AttributeClass.ContainingNamespace, "Abstractions"));
+
+    private static bool HasPropertyOfType(INamedTypeSymbol type, ITypeSymbol target)
+    {
+        for (var t = (ITypeSymbol?)type; t is not null && t.SpecialType != SpecialType.System_Object; t = t.BaseType)
+            if (t.GetMembers().OfType<IPropertySymbol>().Any(p => !p.IsStatic && SymbolEqualityComparer.Default.Equals(p.Type.WithNullableAnnotation(NullableAnnotation.None), target.WithNullableAnnotation(NullableAnnotation.None))))
+                return true;
+        return false;
+    }
 
     private static bool Has(IPropertySymbol property, string name, string ns) =>
         property.GetAttributes().Any(a => a.AttributeClass?.Name == name && a.AttributeClass.ContainingNamespace?.ToDisplayString() == ns);

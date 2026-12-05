@@ -5,6 +5,13 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+### Changed
+- **Child pages follow their parent's row rules** (security). With `[OwnRows]`, `[ScopeBy]` or a row rule class on
+  a parent page, a `[Parent]` child page now shows and changes only children of parents the caller can see. Before,
+  `?f.dealId=` listed the activities of another rep's deal. Needs a navigation from the child entity to the parent
+  entity: startup and the new analyzer CRUD019 report it when missing. Opt out per page with
+  `[Parent(typeof(...), InheritRowRules = false)]`. `crud:{parent}:all` or `crud:{child}:all` lifts it.
+
 ### Fixed
 - Row rules that read through a navigation (`ICrudRowRule<Note>` returning `n => n.Folder.CreatedBy == id`) no longer
   fail creates and updates with a NullReferenceException (500). Navigations aren't loaded on the row being written, so
@@ -17,6 +24,8 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
   `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
 
 ### Added
+- `ParentAttribute.InheritRowRules` (default true); virtual `PageRegistry.FindParentNavigation` and
+  `MissingParentNavigation`, `CrudAccess.HasOwnRowRules`, `InheritedParent` and `ParentRowFilterAsync`.
 - `[ServerSet]`: a page-model value only the server sets (a closing date, a workflow status). Callers can't send
   it: new rows start with the default, updates keep the stored value; page events see that value and may set it, and
   the engine saves it. Before, such a value was saved only as a `[Field]`, which callers could also send. Startup

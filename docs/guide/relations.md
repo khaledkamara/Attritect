@@ -47,6 +47,11 @@ public class PackageCourseModel
 - The parent page gets a row action that opens the children: `/package-courses?f.packageId=3`.
 - Listing children needs the parent filter (`RequiredForList = false` to allow listing all).
 - A row can't move to another parent: changing the parent key on update is a 400.
+- **Children follow the parent's row rules.** If the parent page has `[OwnRows]`, `[ScopeBy]` or a row rule class,
+  a caller sees and changes only children of parents they can see (`?f.packageId=` of a hidden package lists
+  nothing). This needs a navigation from the child entity to the parent entity (`PackageCourse.Package`); startup
+  and the build (CRUD019) say so when it's missing. `crud:{parent}:all` or `crud:{child}:all` lifts it. Set
+  `[Parent(typeof(PackageModel), InheritRowRules = false)]` for children meant to be visible on their own.
 - The schema lists `parent` and `children`, so UIs link them without configuration.
 
 ## Row actions

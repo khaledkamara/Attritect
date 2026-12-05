@@ -96,12 +96,40 @@ public class CrudAccess(ICrudPermissionProvider permissions, ICrudUser user, Aud
             : throw new InvalidOperationException($"Access for page '{page.Id}' wasn't prepared.");
     }
 
-    /// <summary>True when the page has any row rule (whether or not the caller is bound by it).</summary>
+    /// <summary>
+    /// True when the page has any row rule (whether or not the caller is bound by it), including the parent page's
+    /// rules that a child page follows (<see cref="ParentAttribute.InheritRowRules"/>).
+    /// </summary>
     public virtual bool HasRowRules(PageMetadata page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return HasOwnRowRules(page) || InheritedParent(page) is { } parent && HasRowRules(parent.Page);
+    }
+
+    /// <summary>True when the page itself has row rules (<c>[OwnRows]</c>, <c>[ScopeBy]</c>, row rule classes).</summary>
+    protected virtual bool HasOwnRowRules(PageMetadata page)
     {
         ArgumentNullException.ThrowIfNull(page);
         return page.OwnRows || page.ScopeBy.Count > 0
             || new[] { page.EntityType, page.ReadType }.Any(t => services.GetServices(typeof(ICrudRowRule<>).MakeGenericType(t)).Any());
+    }
+
+    /// <summary>The parent page whose row rules this page follows, with the parent key, or null.</summary>
+    protected virtual (PageMetadata Page, PropertyMetadata Property)? InheritedParent(PageMetadata page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (page.ParentProperty is not { Parent.InheritRowRules: true } property) return null;
+        var parent = services.GetService<PageRegistry>()?.FindByModel(property.Parent.PageModel);
+        return parent is null || parent == page ? null : (parent, property);
+    }
+
+    /// <summary>The parent page's row filter for the caller (cached like the page's own), or null.</summary>
+    protected virtual async Task<LambdaExpression?> ParentRowFilterAsync(PageMetadata parent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(parent);
+        if (!_rows.TryGetValue((parent.Id, parent.EntityType), out var filter))
+            _rows[(parent.Id, parent.EntityType)] = filter = await BuildRowFilterAsync(parent, parent.EntityType, cancellationToken).ConfigureAwait(false);
+        return filter;
     }
 
     /// <summary>Builds the combined row filter of one type for the caller (null: no restriction).</summary>
@@ -133,6 +161,15 @@ public class CrudAccess(ICrudPermissionProvider permissions, ICrudUser user, Aud
                 .Where(v => v is not null)
                 .ToList();
             parts.Add(values.Count == 0 ? Expression.Constant(false) : ContainsExpression(values, property, e));
+        }
+
+        if (InheritedParent(page) is { } inherited
+            && await ParentRowFilterAsync(inherited.Page, cancellationToken).ConfigureAwait(false) is { } parentFilter)
+        {
+            var registry = services.GetRequiredService<PageRegistry>();
+            var navigation = registry.FindParentNavigation(type, inherited.Property, inherited.Page)
+                ?? throw registry.MissingParentNavigation(page, inherited.Property, inherited.Page, type);
+            parts.Add(new NavigationReplacer(parentFilter.Parameters[0], Expression.Property(e, navigation)).Visit(parentFilter.Body));
         }
 
         foreach (var custom in await ((Task<List<LambdaExpression>>)CustomFilterMethod.MakeGenericMethod(type)
@@ -176,6 +213,11 @@ public class CrudAccess(ICrudPermissionProvider permissions, ICrudUser user, Aud
     private sealed class ValueBox<T>
     {
         public T Value { get; set; } = default!;
+    }
+
+    private sealed class NavigationReplacer(ParameterExpression from, Expression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : base.VisitParameter(node);
     }
 
     private sealed class ParameterReplacer(ParameterExpression from, ParameterExpression to) : ExpressionVisitor

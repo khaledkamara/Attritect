@@ -31,6 +31,7 @@ The startup rules, reported in the editor and failing the build:
 | CRUD016 | Error | `[Restricted]` on the key, or a name that isn't letters, digits and `-` |
 | CRUD017 | Warning | `[Restricted]` on a non-nullable value type (hidden values come back as the default, e.g. `0`) |
 | CRUD018 | Error | `[ServerSet]` on the key, together with `[Field]`, or on a `[Computed]` value |
+| CRUD019 | Error | A `[Parent]` page follows its parent's `[OwnRows]` / `[ScopeBy]`, but its entity has no navigation to the parent's entity |
 
 Silence one the usual way (`#pragma warning disable CRUD012` or `.editorconfig`:
 `dotnet_diagnostic.CRUD012.severity = none`).
