@@ -21,8 +21,9 @@ public sealed class SqlServerTests : IAsyncDisposable
             await using var probe = new SqlConnection(Server);
             await probe.OpenAsync(Ct);
         }
-        catch (SqlException)
+        catch (Exception ex) when (ex is SqlException or PlatformNotSupportedException)
         {
+            // PlatformNotSupportedException: LocalDB exists on Windows only (e.g. the Linux CI runner).
             Assert.Skip("SQL Server LocalDB isn't available.");
         }
 

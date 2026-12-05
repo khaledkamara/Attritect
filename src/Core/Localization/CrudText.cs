@@ -50,6 +50,18 @@ public class CrudText(CrudEngineOptions options, IStringLocalizerFactory? locali
     {
         DisplayCalendar.Gregorian => "gregorian",
         DisplayCalendar.UmAlQura => "umAlQura",
-        _ => CultureInfo.CurrentCulture.Calendar is UmAlQuraCalendar ? "umAlQura" : "gregorian",
+        _ => UsesUmAlQura(CultureInfo.CurrentCulture) ? "umAlQura" : "gregorian",
     };
+
+    /// <summary>
+    /// Whether a culture displays the Umm al-Qura calendar. Windows makes it the default for Saudi cultures,
+    /// but ICU (Linux, macOS, containers) defaults them to Gregorian, so the region is checked too and the
+    /// answer is the same on every OS.
+    /// </summary>
+    protected virtual bool UsesUmAlQura(CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(culture);
+        if (culture.Calendar is UmAlQuraCalendar) return true;
+        return culture.Name.EndsWith("-SA", StringComparison.OrdinalIgnoreCase);
+    }
 }

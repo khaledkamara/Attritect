@@ -3,6 +3,12 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
+## Unreleased
+
+### Fixed
+- Arabic (Saudi) requests get the Umm al-Qura (Hijri) calendar on Linux, macOS and containers too. ICU defaults
+  `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
+
 ## 0.2.0 (2026-12-05)
 
 The first normal (non-prerelease) release: it shows up in NuGet searches without "include prerelease". As a 0.x
