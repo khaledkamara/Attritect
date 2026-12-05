@@ -1,3 +1,8 @@
+---
+title: Lookups, parents and row actions
+parent: Guide
+nav_order: 3
+---
 # Lookups, parents and row actions
 
 ## Lookups: foreign keys as choices

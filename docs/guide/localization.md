@@ -1,3 +1,8 @@
+---
+title: Localization
+parent: Guide
+nav_order: 8
+---
 # Localization
 
 ```csharp

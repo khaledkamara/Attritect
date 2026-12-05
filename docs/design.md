@@ -1,3 +1,8 @@
+---
+title: Design
+nav_exclude: true
+search_exclude: true
+---
 # Attritect: Design
 
 Status: **Draft v0.2**, 2026-11-24

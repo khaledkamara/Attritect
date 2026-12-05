@@ -1,3 +1,8 @@
+---
+title: Getting started
+parent: Guide
+nav_order: 1
+---
 # Getting started
 
 ## Packages

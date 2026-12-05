@@ -1,17 +1,47 @@
-# GitHub Pages (Jekyll) configuration for the Attritect documentation site.
+# GitHub Pages (Jekyll) configuration for the Attritect documentation site, https://attritect.io
 # Settings → Pages → Source: "Deploy from a branch", branch main, folder /docs.
+# Theme: Just the Docs (sidebar menu + search). Each page's place in the menu comes from its front matter
+# (title, nav_order, parent); a page without a title doesn't appear in the menu.
 title: Attritect
 description: The architecture engine for attribute-driven .NET apps. One C# class gives a secure CRUD API.
-theme: jekyll-theme-cayman
-logo: /assets/attritect-icon-512.png
-lang: en
 url: https://attritect.io
+lang: en
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+logo: /assets/attritect-logo.svg
 plugins:
+  - jekyll-remote-theme     # loads the theme from GitHub
   - jekyll-relative-links   # links to other .md pages become site links
   - jekyll-seo-tag          # page titles and descriptions for search engines
   - jekyll-sitemap          # sitemap.xml
 relative_links:
   enabled: true
   collections: false
+
+search_enabled: true
+search:
+  heading_level: 2
+  previews: 2
+  button: true
+heading_anchors: true
+back_to_top: true
+back_to_top_text: "Back to top"
+
+aux_links:
+  GitHub: https://github.com/khaledkamara/Attritect
+  NuGet: https://www.nuget.org/packages/Attritect.Core
+aux_links_new_tab: true
+
+gh_edit_link: true
+gh_edit_link_text: "Edit this page on GitHub"
+gh_edit_repository: https://github.com/khaledkamara/Attritect
+gh_edit_branch: main
+gh_edit_source: docs
+gh_edit_view_mode: tree
+
+footer_content: >-
+  Attritect is free and open source (MIT).
+  <a href="https://github.com/khaledkamara/Attritect/blob/main/CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/khaledkamara/Attritect/blob/main/SECURITY.md">Security</a>
+
 exclude:
   - releasing.md            # the vendor's release guide stays in the repository only

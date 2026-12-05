@@ -1,3 +1,7 @@
+---
+title: Security by design
+nav_order: 6
+---
 # Security by design
 
 Attritect puts the security rules of a data screen in one tested engine, so a new page can't forget them. This page

@@ -1,3 +1,8 @@
+---
+title: Delete, restore and audit
+parent: Guide
+nav_order: 7
+---
 # Delete, restore and audit fields
 
 ## Hard or soft delete

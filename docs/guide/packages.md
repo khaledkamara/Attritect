@@ -1,3 +1,8 @@
+---
+title: Packages
+parent: Guide
+nav_order: 11
+---
 # Attritect packages: what each does, what you need
 
 Version 0.2.0. The dependencies below are taken from the built packages.

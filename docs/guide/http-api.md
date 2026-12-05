@@ -1,3 +1,8 @@
+---
+title: HTTP API
+parent: Guide
+nav_order: 4
+---
 # HTTP API
 
 All routes start with `CrudHttpOptions.RoutePrefix` (default `api/crud`). JSON uses camelCase field names

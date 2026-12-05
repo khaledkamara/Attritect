@@ -1,3 +1,8 @@
+---
+title: Rules, events and overrides
+parent: Guide
+nav_order: 5
+---
 # Rules: events, behaviors and overrides
 
 Three ways to add logic, from most to least common. All are found automatically.

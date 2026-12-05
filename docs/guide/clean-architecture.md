@@ -1,3 +1,8 @@
+---
+title: Clean Architecture
+parent: Guide
+nav_order: 10
+---
 # Clean Architecture
 
 The packages are split so each layer takes only what it needs. The main example (examples repository,

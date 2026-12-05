@@ -28,4 +28,5 @@ Skills: `attritect-add-feature` (the full workflow), `attritect-crud-page`, `att
 ## Keep it true
 
 The kit describes the engine's public API. When an attribute, event or rule changes, update the matching skill in
-the same change, as with the docs in `docs/guide/`.
+the same change, as with the docs in `docs/guide/`. Then run `scripts/pack-ai-kit.ps1` and commit
+`docs/downloads/attritect-ai-kit.zip`: it's the download on https://attritect.io/ai.html, and CI fails if it's out of date.

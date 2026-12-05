@@ -1,3 +1,8 @@
+---
+title: Security and multi-tenancy
+parent: Guide
+nav_order: 6
+---
 # Security and multi-tenancy
 
 Isolation and permissions are enforced **by the engine** on every read and write, not left to each page.

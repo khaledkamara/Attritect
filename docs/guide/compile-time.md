@@ -1,3 +1,8 @@
+---
+title: Compile-time checks
+parent: Guide
+nav_order: 9
+---
 # Compile-time checks and generated names
 
 Both ship inside the `Abstractions` package: any project that uses the attributes gets them, with no setup.

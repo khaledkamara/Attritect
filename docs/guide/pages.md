@@ -1,3 +1,8 @@
+---
+title: Pages and attributes
+parent: Guide
+nav_order: 2
+---
 # Pages and attributes
 
 A **page** is a class with `[CrudPage]`. Its properties decide what the list shows, what can be searched and

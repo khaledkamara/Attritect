@@ -1,3 +1,7 @@
+---
+title: Roadmap
+nav_order: 7
+---
 # Roadmap
 
 Attritect is before 1.0 (0.x versions: APIs may still change). This is the direction, not a promise of dates; feedback changes the order. Ideas and

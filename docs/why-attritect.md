@@ -1,3 +1,7 @@
+---
+title: Why Attritect
+nav_order: 3
+---
 # Why Attritect: less code, less time
 
 Measured on a real multi-tenant app built on Attritect (a SaaS for swimming academies, December 2026). The hand-written figures are estimates for a typical .NET stack.
@@ -59,7 +63,7 @@ From that class alone:
 | Add a field | 5–7 files (DTOs, validator, form, grid, export…) | One property with attributes |
 | Searchable / sortable | Query code + UI | `[Search]`, `Sortable = true` |
 | Arabic translations | Wire up every screen | Lines in one `.resx` file |
-| Security review | Every controller | One engine, tested once (296 tests, including a cross-tenant leak suite) |
+| Security review | Every controller | One engine, tested once (over 300 tests, including a cross-tenant leak suite) |
 
 ## Beyond line counts
 

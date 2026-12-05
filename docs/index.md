@@ -1,5 +1,6 @@
 ---
-title: Attritect
+title: Home
+nav_order: 1
 description: One C# class gives a secure CRUD API with search, validation, permissions and multi-tenancy. Free and open source (MIT).
 ---
 
@@ -28,7 +29,9 @@ public class ProductModel
 
 ## Start here
 
+- [Our story](story.md): why we built it, twice
 - [Why Attritect](why-attritect.md): how much code and time it saves
+- [AI and vibe coding](ai.md): fewer tokens, fewer mistakes, and the free AI kit to download
 - [Getting started](guide/getting-started.md) and [which packages you need](guide/packages.md)
 - [The full guide](README.md): pages, relations, the HTTP API, rules, security, localization, compile-time checks
 - [Security by design](security-by-design.md): what the engine enforces, with the tests that check it
@@ -39,7 +42,7 @@ public class ProductModel
 - **Security in the engine:** deny by default, tenant isolation, forged-tenant protection, restricted fields, row rules.
 - **Multi-language:** every text translatable, one API for all languages, right to left. Built-in Arabic.
 - **Hijri calendar (Umm al-Qura)** and **Arabic-aware search**.
-- **AI-ready:** rules and skills for Claude Code, Cursor, GitHub Copilot and Windsurf; compile-time checks catch
+- **AI-ready:** [rules and skills](ai.md) for Claude Code, Cursor, GitHub Copilot and Windsurf; compile-time checks catch
   mistakes at build time.
 - **Templates** for Clean Architecture, N-tier and DDD.
 

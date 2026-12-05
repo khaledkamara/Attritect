@@ -18,6 +18,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: AI kit download is up to date
+        shell: pwsh
+        run: ./scripts/pack-ai-kit.ps1 -Check
+
       - name: Build, test, pack
         shell: pwsh
         run: ./build.ps1 -Version 0.1.0-ci.${{ github.run_number }}
