@@ -84,3 +84,6 @@ From that class alone:
 
 **In short:** "build a CRUD screen" goes from a day of repetitive work to one small class, and every other screen loses
 its repeated code too, so the time goes to what makes the product different.
+
+How it compares with ABP Framework, ASP.NET Zero and code scaffolders, and when to pick each:
+[compared with others](compare.md).

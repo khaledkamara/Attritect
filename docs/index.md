@@ -96,7 +96,7 @@ with validation, unique checks and permissions.
 ## Start here
 
 - [Our story](story.md): why we built it, twice
-- [Why Attritect](why-attritect.md): how much code and time it saves
+- [Why Attritect](why-attritect.md): how much code and time it saves, and [how it compares](compare.md) with ABP, ASP.NET Zero and scaffolders
 - [Start a project](templates.md): your architecture, a running app in minutes
 - [Packages](guide/packages.md): what to install
 - [AI and vibe coding](ai.md): fewer tokens, fewer mistakes, and the free AI kit to download
