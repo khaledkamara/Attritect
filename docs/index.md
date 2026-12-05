@@ -84,6 +84,15 @@ with validation, unique checks and permissions.
   </a>
 </div>
 
+<div class="pro-strip">
+  <div>
+    <span class="pro-badge">COMING SOON</span>
+    <span class="pro-strip-title">Attritect <span class="pro-gold">Pro</span></span>
+    <span class="pro-strip-text">Admin screens for every page, change history with restore, Excel/CSV import and export.</span>
+  </div>
+  <a class="btn btn-gold" href="https://docs.google.com/forms/d/e/1FAIpQLSfG42vIhy9VB4-VJ2x0jYTvnEWc3HOlzaHBxz_H273cz0teIg/viewform" target="_blank" rel="noopener">Join the waiting list</a>
+</div>
+
 ## Start here
 
 - [Our story](story.md): why we built it, twice

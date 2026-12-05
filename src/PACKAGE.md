@@ -50,4 +50,4 @@ dotnet new attritect-cleanarch -n MyApp      # or attritect-minimal, attritect-n
 - [Examples](https://github.com/khaledkamara/Attritect.Examples) and [changelog](https://github.com/khaledkamara/Attritect/blob/main/CHANGELOG.md)
 
 No third-party dependencies. MIT licensed. Attritect Pro (Blazor admin UI, audit history, Excel import/export) is
-coming as separate commercial packages.
+coming as separate commercial packages: [join the waiting list](https://docs.google.com/forms/d/e/1FAIpQLSfG42vIhy9VB4-VJ2x0jYTvnEWc3HOlzaHBxz_H273cz0teIg/viewform).

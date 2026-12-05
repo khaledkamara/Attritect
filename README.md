@@ -117,6 +117,8 @@ Commercial packages built on the free engine's public extension points:
 - **Import and export:** Excel and CSV, with a check-first import report.
 - **Tenant database tools.**
 
+Coming soon. **[Join the waiting list](https://docs.google.com/forms/d/e/1FAIpQLSfG42vIhy9VB4-VJ2x0jYTvnEWc3HOlzaHBxz_H273cz0teIg/viewform)** for early access and a launch discount.
+
 ## Building from source
 
 Requires the .NET 10 SDK (pinned in `global.json`).

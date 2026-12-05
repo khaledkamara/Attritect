@@ -227,3 +227,57 @@ a.card.navy {
   font-size: 0.9rem;
   color: #4a5878;
 }
+
+// ---------- Home page: Pro waiting-list strip ----------
+.pro-strip {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 2rem;
+  padding: 1.4rem 1.6rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0e1e46 0%, #17396f 100%);
+  border-left: 5px solid #f5b53d;
+}
+
+.pro-badge {
+  display: inline-block;
+  margin-bottom: 0.4rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: #f5b53d;
+  color: #0e1e46;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.pro-strip-title {
+  display: block;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.pro-gold {
+  color: #f5b53d;
+}
+
+.pro-strip-text {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+  color: #d6def0;
+}
+
+.pro-strip .btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 50rem) {
+  .pro-strip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -102,6 +102,7 @@ references the wrong package. See also [Clean Architecture](clean-architecture.m
 ## The Pro packages (coming soon: paid, all optional)
 
 Not on NuGet yet. They add to the free engine; nothing above depends on them.
+**[Join the waiting list](https://docs.google.com/forms/d/e/1FAIpQLSfG42vIhy9VB4-VJ2x0jYTvnEWc3HOlzaHBxz_H273cz0teIg/viewform)** for early access and a launch discount.
 
 | Package | What it does |
 |---|---|

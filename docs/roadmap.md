@@ -47,3 +47,5 @@ check stays clean for a release or two, and the docs and support policy are comp
 
 Commercial add-ons on the free engine: a Blazor admin UI for every page, audit history with restore, and Excel/CSV
 import and export. Coming after the free launch.
+
+**[Join the waiting list](https://docs.google.com/forms/d/e/1FAIpQLSfG42vIhy9VB4-VJ2x0jYTvnEWc3HOlzaHBxz_H273cz0teIg/viewform)** for early access and a launch discount.
