@@ -14,7 +14,7 @@ public sealed class SqlServerTests : IAsyncDisposable
     private readonly string _connection = $"{Server};Database=ae_tests_{Guid.NewGuid():N}";
     private ServiceProvider? _services;
 
-    private async Task<ServiceProvider> Start()
+    private async Task<ServiceProvider> Start(TestUser? user = null, TestPermissions? permissions = null)
     {
         try
         {
@@ -30,6 +30,8 @@ public sealed class SqlServerTests : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddEventLog();
+        if (user is not null) services.AddSingleton<ICrudUser>(user);
+        if (permissions is not null) services.AddSingleton<ICrudPermissionProvider>(permissions);
         services.AddDbContext<TestDb>(o => o.UseSqlServer(_connection));
         services.AddCrudEngine(o => o.AddPagesFrom(typeof(SqlServerTests).Assembly)).UseEntityFrameworkCore<TestDb>();
         _services = services.BuildServiceProvider();
@@ -67,6 +69,40 @@ public sealed class SqlServerTests : IAsyncDisposable
 
         await using (var scope = sp.CreateAsyncScope())
             Assert.True(await scope.ServiceProvider.GetRequiredService<TestDb>().Products.AnyAsync(p => p.Id == 4242 && p.Name == "Old drill", Ct));
+    }
+
+    [Fact]
+    public async Task A_row_rule_through_a_navigation_is_checked_in_the_database()
+    {
+        var user = new TestUser();
+        var permissions = new TestPermissions();
+        permissions.DeniedRights.Add("notes:all");
+        var sp = await Start(user, permissions);
+
+        async Task<T> Run<TModel, T>(Func<ICrudService<TModel>, Task<T>> action) where TModel : class
+        {
+            await using var scope = sp.CreateAsyncScope();
+            return await action(scope.ServiceProvider.GetRequiredService<ICrudService<TModel>>());
+        }
+
+        user.Id = "u2";
+        var theirs = await Run<FolderModel, FolderModel>(s => s.CreateAsync(new FolderModel { Name = "Theirs" }, Ct));
+        user.Id = "u1";
+        var mine = await Run<FolderModel, FolderModel>(s => s.CreateAsync(new FolderModel { Name = "Mine" }, Ct));
+
+        var note = await Run<NoteModel, NoteModel>(s => s.CreateAsync(new NoteModel { FolderId = mine.Id, Text = "Mine" }, Ct));
+        await Run<NoteModel, NoteModel>(s => s.CreateWithKeyAsync(new NoteModel { FolderId = mine.Id, Text = "Restored" }, 900, Ct));
+        await Assert.ThrowsAsync<CrudForbiddenException>(() =>
+            Run<NoteModel, NoteModel>(s => s.CreateAsync(new NoteModel { FolderId = theirs.Id, Text = "No" }, Ct)));
+        await Assert.ThrowsAsync<CrudForbiddenException>(() =>
+            Run<NoteModel, NoteModel>(s => s.CreateWithKeyAsync(new NoteModel { FolderId = theirs.Id, Text = "No" }, 901, Ct)));
+        await Assert.ThrowsAsync<CrudForbiddenException>(() =>
+            Run<NoteModel, NoteModel>(s => s.UpdateAsync(note.Id, new NoteModel { Id = note.Id, FolderId = theirs.Id, Text = "Moved" }, Ct)));
+
+        await using var check = sp.CreateAsyncScope();
+        var notes = await check.ServiceProvider.GetRequiredService<TestDb>().Notes.OrderBy(n => n.Id).Select(n => new { n.Id, n.FolderId }).ToListAsync(Ct);
+        Assert.Equal(2, notes.Count);
+        Assert.All(notes, n => Assert.Equal(mine.Id, n.FolderId));
     }
 
     public async ValueTask DisposeAsync()

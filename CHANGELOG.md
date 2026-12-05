@@ -6,8 +6,17 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 ## Unreleased
 
 ### Fixed
+- Row rules that read through a navigation (`ICrudRowRule<Note>` returning `n => n.Folder.CreatedBy == id`) no longer
+  fail creates and updates with a NullReferenceException (500). Navigations aren't loaded on the row being written, so
+  such a rule is now checked in the database after the save, inside the save's transaction (rolled back with a 403
+  when the row is outside it). Rules on the row's own columns are still checked before the save.
 - Arabic (Saudi) requests get the Umm al-Qura (Hijri) calendar on Linux, macOS and containers too. ICU defaults
   `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
+
+### Added
+- `CrudService`: virtual `RowScopeNeedsStore`, `EnsureInRowScopeInStoreAsync`, `ReadsThroughNavigation`,
+  `OutsideRowScope`, and a `CommitAsync` overload with `inTransaction` (used only by writes that check row rules in
+  the store; everything else still goes through the original `CommitAsync`).
 
 ## 0.2.0 (2026-12-05)
 

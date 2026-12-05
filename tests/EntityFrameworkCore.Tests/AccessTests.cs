@@ -1,5 +1,6 @@
 using Attritect.Abstractions;
 using Attritect.Core.Services;
+using Attritect.Core.Store;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -156,5 +157,75 @@ public sealed class AccessTests : IAsyncDisposable
 
         _fx.User.Id = "boss";
         Assert.Equal(2, (await Run<DocumentModel, PagedResult<DocumentModel>>(s => s.ListAsync(new PageQuery(), Ct))).Total);
+    }
+
+    // ------------------------------------------------------------------ row rules through a navigation
+
+    private Task<FolderModel> NewFolder(string user)
+    {
+        _fx.User.Id = user;
+        return Run<FolderModel, FolderModel>(s => s.CreateAsync(new FolderModel { Name = user + "'s folder" }, Ct));
+    }
+
+    private Task<NoteModel> NewNote(int folderId, string text) =>
+        Run<NoteModel, NoteModel>(s => s.CreateAsync(new NoteModel { FolderId = folderId, Text = text }, Ct));
+
+    private Task<int> NoteCount() => Db(db => db.Notes.CountAsync(Ct));
+
+    [Fact]
+    public async Task A_rule_through_a_navigation_allows_writes_inside_it()
+    {
+        _fx.Permissions.DeniedRights.Add("notes:all");
+        var folder = await NewFolder("u1");
+
+        var note = await NewNote(folder.Id, "Mine");                                    // was a NullReferenceException
+        var updated = await Run<NoteModel, NoteModel>(s => s.UpdateAsync(note.Id, new NoteModel { Id = note.Id, FolderId = folder.Id, Text = "Edited" }, Ct));
+
+        Assert.Equal("Edited", updated.Text);
+        Assert.Equal(1, await NoteCount());
+    }
+
+    [Fact]
+    public async Task A_rule_through_a_navigation_refuses_writes_outside_it_and_saves_nothing()
+    {
+        _fx.Permissions.DeniedRights.Add("notes:all");
+        var theirs = await NewFolder("u2");
+        var mine = await NewFolder("u1");
+        var note = await NewNote(mine.Id, "Mine");
+
+        await Assert.ThrowsAsync<CrudForbiddenException>(() => NewNote(theirs.Id, "Into their folder"));
+        await Assert.ThrowsAsync<CrudForbiddenException>(() => Run<NoteModel, NoteModel>(s =>
+            s.UpdateAsync(note.Id, new NoteModel { Id = note.Id, FolderId = theirs.Id, Text = "Moved" }, Ct)));
+
+        Assert.Equal(1, await NoteCount());
+        Assert.Equal(mine.Id, await Db(db => db.Notes.Select(n => n.FolderId).SingleAsync(Ct)));
+        Assert.Equal(["Mine"], (await Run<NoteModel, PagedResult<NoteModel>>(s => s.ListAsync(new PageQuery(), Ct))).Items.Select(n => n.Text));
+    }
+
+    [Fact]
+    public async Task A_rule_through_a_navigation_is_checked_inside_a_unit_of_work()
+    {
+        _fx.Permissions.DeniedRights.Add("notes:all");
+        var theirs = await NewFolder("u2");
+        var mine = await NewFolder("u1");
+
+        await using (var scope = _fx.Scope())
+        {
+            var notes = scope.ServiceProvider.GetRequiredService<ICrudService<NoteModel>>();
+            await using var unit = scope.ServiceProvider.GetRequiredService<CrudUnitOfWork>().Begin();
+            await notes.CreateAsync(new NoteModel { FolderId = mine.Id, Text = "Fine" }, Ct);
+            await Assert.ThrowsAsync<CrudForbiddenException>(() => notes.CreateAsync(new NoteModel { FolderId = theirs.Id, Text = "Not fine" }, Ct));
+        }                                                                                   // no commit: all rolled back
+
+        Assert.Equal(0, await NoteCount());
+    }
+
+    [Fact]
+    public async Task With_the_all_rows_right_a_navigation_rule_is_skipped()
+    {
+        var theirs = await NewFolder("u2");
+        _fx.User.Id = "u1";                                                                  // crud:notes:all granted
+        await NewNote(theirs.Id, "Manager's note");
+        Assert.Equal(1, await NoteCount());
     }
 }

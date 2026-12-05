@@ -449,16 +449,18 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var entity = await NewEntityAsync(model, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
         EnsureInRowScope(entity);
+        var checkInStore = RowScopeNeedsStore();
         var domainEvents = TakeDomainEvents(entity);
 
-        return Redact(await CommitAsync(
+        return Redact(await CommitWithRowCheckAsync(
             async ct =>
             {
                 await PersistAsync(entity, isNew: true, ct).ConfigureAwait(false);
+                if (checkInStore) await EnsureInRowScopeInStoreAsync(entity, ct).ConfigureAwait(false);
                 return await MapToModelAsync(entity, ct).ConfigureAwait(false);
             },
             saved => new Created<TModel>(PageMetadata.Id, Context.Mapper.GetEntityKey(entity), saved, Context.Services),
-            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false));
+            typeof(Created<TModel>), domainEvents, checkInStore, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Create with a given key: key free (any row, any tenant)? → validate → <c>Creating</c> → map → stamp → set key → save → <c>Created</c>.</summary>
@@ -484,16 +486,18 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await StampAsync(entity, isNew: true, cancellationToken).ConfigureAwait(false);
         keyProperty.SetValue(entity, key);
         EnsureInRowScope(entity);
+        var checkInStore = RowScopeNeedsStore();
         var domainEvents = TakeDomainEvents(entity);
 
-        return Redact(await CommitAsync(
+        return Redact(await CommitWithRowCheckAsync(
             async ct =>
             {
                 await PersistWithKeyAsync(entity, ct).ConfigureAwait(false);
+                if (checkInStore) await EnsureInRowScopeInStoreAsync(entity, ct).ConfigureAwait(false);
                 return await MapToModelAsync(entity, ct).ConfigureAwait(false);
             },
             saved => new Created<TModel>(PageMetadata.Id, key, saved, Context.Services),
-            typeof(Created<TModel>), domainEvents, cancellationToken).ConfigureAwait(false));
+            typeof(Created<TModel>), domainEvents, checkInStore, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
@@ -526,16 +530,18 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await ApplyChangesAsync(model, entity, cancellationToken).ConfigureAwait(false);
         await StampAsync(entity, isNew: false, cancellationToken).ConfigureAwait(false);
         EnsureInRowScope(entity);
+        var checkInStore = RowScopeNeedsStore();
         var domainEvents = TakeDomainEvents(entity);
 
-        return Redact(await CommitAsync(
+        return Redact(await CommitWithRowCheckAsync(
             async ct =>
             {
                 await PersistAsync(entity, isNew: false, ct).ConfigureAwait(false);
+                if (checkInStore) await EnsureInRowScopeInStoreAsync(entity, ct).ConfigureAwait(false);
                 return await MapToModelAsync(entity, ct).ConfigureAwait(false);
             },
             saved => new Updated<TModel>(PageMetadata.Id, key, saved, Context.Services),
-            typeof(Updated<TModel>), domainEvents, cancellationToken).ConfigureAwait(false));
+            typeof(Updated<TModel>), domainEvents, checkInStore, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Delete: load → <c>Deleting</c> (can veto) → remove → <c>Deleted</c>.</summary>
@@ -645,9 +651,28 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     /// <see cref="EventPhase.InTransaction"/>, the write and those handlers share a transaction, so a handler
     /// failure rolls the write back. After-commit handlers run last; their failures are logged.
     /// </summary>
+    protected virtual Task<TResult> CommitAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> write, Func<TResult, object> afterEvent, Type afterEventType,
+        IReadOnlyList<object> domainEvents, CancellationToken cancellationToken) =>
+        CommitAsync(write, afterEvent, afterEventType, domainEvents, inTransaction: false, cancellationToken);
+
+    // The usual commit unless the write checks row rules in the store, so overrides of the original signature keep
+    // seeing every ordinary create and update.
+    private Task<TResult> CommitWithRowCheckAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> write, Func<TResult, object> afterEvent, Type afterEventType,
+        IReadOnlyList<object> domainEvents, bool checkInStore, CancellationToken cancellationToken) =>
+        checkInStore
+            ? CommitAsync(write, afterEvent, afterEventType, domainEvents, inTransaction: true, cancellationToken)
+            : CommitAsync(write, afterEvent, afterEventType, domainEvents, cancellationToken);
+
+    /// <summary>
+    /// Runs a write and its after-event, as <see cref="CommitAsync{TResult}(Func{CancellationToken, Task{TResult}}, Func{TResult, object}, Type, IReadOnlyList{object}, CancellationToken)"/>.
+    /// <paramref name="inTransaction"/> forces a transaction even without in-transaction handlers, for writes that
+    /// check something in the database after saving and must roll back when the check fails.
+    /// </summary>
     protected virtual async Task<TResult> CommitAsync<TResult>(
         Func<CancellationToken, Task<TResult>> write, Func<TResult, object> afterEvent, Type afterEventType,
-        IReadOnlyList<object> domainEvents, CancellationToken cancellationToken)
+        IReadOnlyList<object> domainEvents, bool inTransaction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(write);
         ArgumentNullException.ThrowIfNull(afterEvent);
@@ -672,7 +697,8 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             return unitResult;
         }
 
-        var needsTransaction = events.HasHandlers(afterEventType, EventPhase.InTransaction)
+        var needsTransaction = inTransaction
+                               || events.HasHandlers(afterEventType, EventPhase.InTransaction)
                                || domainEvents.Any(d => events.HasHandlers(d.GetType(), EventPhase.InTransaction));
         TResult result;
         object after;
@@ -792,12 +818,80 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter ? query.Where(filter) : query;
     }
 
-    /// <summary>A new or changed row must stay inside the caller's row rules (403 otherwise).</summary>
+    /// <summary>
+    /// A new or changed row must stay inside the caller's row rules (403 otherwise), checked in memory before the save.
+    /// Rules that read through a navigation can't be checked here (navigations aren't loaded): see
+    /// <see cref="RowScopeNeedsStore"/>.
+    /// </summary>
     protected virtual void EnsureInRowScope(TEntity entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter && !filter.Compile()(entity))
-            throw new CrudForbiddenException(Context.Text.Format("This {0} would be outside the rows you may change.", Context.Text.Translate(PageMetadata.ItemTitle)));
+        if (Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter && !ReadsThroughNavigation(filter) && !filter.Compile()(entity))
+            throw OutsideRowScope();
+    }
+
+    /// <summary>
+    /// True when the caller's row rules read through a navigation: the write then checks the saved row in the store
+    /// (<see cref="EnsureInRowScopeInStoreAsync"/>) inside its transaction.
+    /// </summary>
+    protected virtual bool RowScopeNeedsStore() =>
+        Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter && ReadsThroughNavigation(filter);
+
+    /// <summary>
+    /// Checks a saved row against the row rules in the database, inside the write's transaction, for rules that read
+    /// through a navigation (<c>n =&gt; n.Folder.CreatedBy == id</c>). Throws (rolling the write back) when the row
+    /// is outside them.
+    /// </summary>
+    protected virtual async Task EnsureInRowScopeInStoreAsync(TEntity entity, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        if (Context.Access.RowFilter<TEntity>(PageMetadata) is not { } filter) return;
+        var row = Context.Writes.Query<TEntity>(RowState.Any)
+            .Where(Context.Query.KeyEquals(Context.Mapper.GetEntityKey(entity)))
+            .Where(filter);
+        if (!await Context.Writes.AnyAsync(row, cancellationToken).ConfigureAwait(false))
+            throw OutsideRowScope();
+    }
+
+    /// <summary>
+    /// True when a row filter reads a property that isn't a plain value (a reference or collection navigation, an
+    /// owned type): such a filter can't run on an entity in memory, whose navigations aren't loaded.
+    /// </summary>
+    protected virtual bool ReadsThroughNavigation(LambdaExpression filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        var finder = new NavigationFinder(filter.Parameters[0]);
+        finder.Visit(filter.Body);
+        return finder.Found;
+    }
+
+    /// <summary>The error for a row written outside the caller's row rules (403).</summary>
+    protected virtual CrudForbiddenException OutsideRowScope() =>
+        new(Context.Text.Format("This {0} would be outside the rows you may change.", Context.Text.Translate(PageMetadata.ItemTitle)));
+
+    /// <summary>Finds member access on the filter's parameter whose type isn't a plain value.</summary>
+    protected class NavigationFinder(ParameterExpression parameter) : ExpressionVisitor
+    {
+        /// <summary>True once a navigation was found.</summary>
+        public bool Found { get; protected set; }
+
+        /// <inheritdoc />
+        protected override Expression VisitMember(MemberExpression node)
+        {
+            ArgumentNullException.ThrowIfNull(node);
+            if (node.Expression == parameter && !IsPlainValue(node.Type)) Found = true;
+            return base.VisitMember(node);
+        }
+
+        /// <summary>Scalars a database column holds (and their nullable forms).</summary>
+        protected virtual bool IsPlainValue(Type type)
+        {
+            ArgumentNullException.ThrowIfNull(type);
+            var t = Nullable.GetUnderlyingType(type) ?? type;
+            return t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal) || t == typeof(Guid)
+                || t == typeof(DateTime) || t == typeof(DateTimeOffset) || t == typeof(DateOnly) || t == typeof(TimeOnly)
+                || t == typeof(TimeSpan) || t == typeof(byte[]);
+        }
     }
 
     /// <summary>Removes values the caller may not see ([Restricted] without view).</summary>

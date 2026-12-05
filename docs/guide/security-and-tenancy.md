@@ -148,6 +148,9 @@ public class ConfidentialRule(ICrudUser user) : ICrudRowRule<Document>   // anyt
 - Rules apply together, to every read (list, get, lookups, history) and write (update, delete, restore, purge),
   in SQL. Rows outside them behave like another tenant's: hidden, 404.
 - A new or changed row must stay inside the rules (403): e.g. a user of branch 1 can't create a branch-2 order.
+  A rule may read through a navigation (`n => n.Folder.CreatedBy == id`): the engine then checks the saved row in the
+  database inside the save's transaction, and rolls the save back when it's outside the rule. Rules on the row's own
+  columns are checked before the save. Inside your own transaction, roll back when the save throws.
 - `crud:{page}:all` (exact claim or the host role) skips the rules: managers, auditors.
 - Unique values stay unique across all rows, including ones the caller can't see.
 - On pages with row rules, audit history shows rows the caller can see, and deleted items only the caller's own.

@@ -76,3 +76,51 @@ public class ConfidentialDocumentsRule(ICrudUser user) : ICrudRowRule<Document>
     public ValueTask<Expression<Func<Document, bool>>?> GetFilterAsync(string page, CancellationToken cancellationToken) =>
         ValueTask.FromResult<Expression<Func<Document, bool>>?>(user.Id == "boss" ? null : d => !d.Confidential);
 }
+
+/// <summary>Folders each user owns; notes follow their folder through a navigation (a rule the engine can't check in memory).</summary>
+public class Folder : ICreationAudited
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedBy { get; set; }
+}
+
+public class Note
+{
+    public int Id { get; set; }
+    public int FolderId { get; set; }
+    public Folder? Folder { get; set; }
+    public string Text { get; set; } = "";
+}
+
+[CrudPage("folders", Entity = typeof(Folder))]
+[OwnRows]
+public class FolderModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Name { get; set; } = "";
+}
+
+[CrudPage("notes", Entity = typeof(Note))]
+public class NoteModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field]                       // a plain key on purpose: only the row rule guards the folder
+    public int FolderId { get; set; }
+
+    [Grid, Field, Required]
+    public string Text { get; set; } = "";
+}
+
+public class NotesFollowTheirFolder(ICrudUser user) : ICrudRowRule<Note>
+{
+    public ValueTask<Expression<Func<Note, bool>>?> GetFilterAsync(string page, CancellationToken cancellationToken)
+    {
+        var id = user.Id;
+        return ValueTask.FromResult<Expression<Func<Note, bool>>?>(n => n.Folder!.CreatedBy == id);
+    }
+}
