@@ -70,7 +70,7 @@ with validation, unique checks and permissions.
   <a class="card" href="/guide/localization.html">
     <span class="card-icon">🌍</span>
     <span class="card-title">Multi-language and Arabic</span>
-    <span class="card-text">Every text translatable, right to left, built-in Arabic, Arabic-aware search, Hijri calendar.</span>
+    <span class="card-text">Any language, one API: every text translatable, right to left. Full Arabic support: translated messages, Arabic-aware search, Hijri calendar.</span>
   </a>
   <a class="card navy" href="/templates.html">
     <span class="card-icon">🏗️</span>

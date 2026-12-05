@@ -57,6 +57,6 @@
 
   <!-- Footer -->
   <line x1="96" y1="540" x2="1184" y2="540" stroke="#FFFFFF" stroke-opacity="0.15"/>
-  <text x="96" y="584" font-size="24" fill="#D6DEF0">Free and open source · .NET 10 · Built-in Arabic · AI-ready</text>
+  <text x="96" y="584" font-size="24" fill="#D6DEF0">Free and open source · .NET 10 · Multi-language and Arabic · AI-ready</text>
   <text x="1184" y="584" font-size="26" font-weight="700" fill="#2EC4B6" text-anchor="end">attritect.io</text>
 </svg>

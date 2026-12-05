@@ -12,7 +12,7 @@ requests: open an issue or a discussion on GitHub.
 **0.2.0** (December 2026), the first normal release
 - Pages the API only reads (`ApiReadOnly`), lockable role pages, optional permission checks inside the service.
 - After-commit handlers that wait for your own transaction; EF Core retry strategies (`EnableRetryOnFailure`).
-- Built-in Arabic for the engine's messages and translatable validation messages.
+- Multi-language: translatable validation messages, and the engine's own messages shipped in Arabic.
 - Arabic-aware search (أحمد / احمد, ة / ه, diacritics) and Arabic-Indic and Persian digits in filters.
 - Fixes for global unique checks and ASP.NET Identity.
 - Templates: minimal, Clean Architecture, N-tier, DDD and a page item template (`Attritect.Templates`).
