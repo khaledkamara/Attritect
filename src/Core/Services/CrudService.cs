@@ -54,6 +54,14 @@ public interface ICrudService<TModel> : ICrudLookupSource where TModel : class
     Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// True when no other row has this value for a <c>[Unique]</c> field. <paramref name="otherValues"/> (JSON names)
+    /// gives the value a <c>[Unique(Within = ...)]</c> field is unique within, e.g. <c>buildingId</c>.
+    /// </summary>
+    Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, IReadOnlyDictionary<string, string?> otherValues,
+        CancellationToken cancellationToken = default) =>
+        IsUniqueAsync(field, value, excludeId, cancellationToken);
+
+    /// <summary>
     /// The key of the row the caller can see whose <c>[Unique]</c> field has this value, or null. Imports use it to
     /// update existing rows.
     /// </summary>
@@ -331,8 +339,14 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     }
 
     /// <inheritdoc />
-    public virtual async Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default)
+    public virtual Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, CancellationToken cancellationToken = default) =>
+        IsUniqueAsync(field, value, excludeId, new Dictionary<string, string?>(), cancellationToken);
+
+    /// <inheritdoc />
+    public virtual async Task<bool> IsUniqueAsync(string field, string? value, object? excludeId, IReadOnlyDictionary<string, string?> otherValues,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(otherValues);
         await PrepareAccessAsync(cancellationToken).ConfigureAwait(false);
         var property = PageMetadata.Find(field ?? string.Empty);
         if (property is not null && Context.Access.Fields(PageMetadata).Hidden.Contains(property.Name))
@@ -342,7 +356,12 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         var typed = ParseFieldValue(property, value);
         var key = excludeId is null ? null : Context.Query.ParseKey(excludeId);
-        return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
+        if (UniqueScope(property) is not { } scope)
+            return !await ExistsWithValueAsync(property, typed, key, cancellationToken).ConfigureAwait(false);
+
+        var given = otherValues.FirstOrDefault(v => string.Equals(v.Key, scope.JsonName, StringComparison.OrdinalIgnoreCase)).Value;
+        var within = string.IsNullOrEmpty(given) ? null : ParseFieldValue(scope, given);
+        return !await ExistsWithValueAsync(property, typed, within, key, RowState.Active, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -613,7 +632,10 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         {
             var value = property.Property.GetValue(model);
             if (value is null || value is string { Length: 0 }) continue;
-            if (await ExistsWithValueAsync(property, value, key, RowState.Active, cancellationToken).ConfigureAwait(false))
+            var taken = UniqueScope(property) is { } scope
+                ? await ExistsWithValueAsync(property, value, scope.Property.GetValue(model), key, RowState.Active, cancellationToken).ConfigureAwait(false)
+                : await ExistsWithValueAsync(property, value, key, RowState.Active, cancellationToken).ConfigureAwait(false);
+            if (taken)
                 throw new CrudConflictException(Context.Text.Format("{0} '{1}' is now used by another {2}; change or delete that one before restoring.",
                     Context.Text.Translate(property.Label), value, Context.Text.Translate(PageMetadata.ItemTitle)));
         }
@@ -1074,7 +1096,13 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
             var value = property.Property.GetValue(model);
             if (value is null || value is string { Length: 0 })
                 continue;
-            if (await ExistsWithValueAsync(property, value, existingKey, cancellationToken).ConfigureAwait(false))
+            if (UniqueScope(property) is { } scope)
+            {
+                if (await ExistsWithValueAsync(property, value, scope.Property.GetValue(model), existingKey, RowState.Active, cancellationToken).ConfigureAwait(false))
+                    Add(property.JsonName, Context.Text.Format("{0} '{1}' is already used in this {2}.",
+                        Context.Text.Translate(property.Label), value, Context.Text.Translate(scope.Label)));
+            }
+            else if (await ExistsWithValueAsync(property, value, existingKey, cancellationToken).ConfigureAwait(false))
                 Add(property.JsonName, Context.Text.Format("{0} '{1}' is already used.", Context.Text.Translate(property.Label), value));
         }
 
@@ -1215,14 +1243,39 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, CancellationToken cancellationToken) =>
         ExistsWithValueAsync(property, value, excludeKey, RowState.Active, cancellationToken);
 
-    /// <summary>True when another row among <paramref name="rows"/> (not <paramref name="excludeKey"/>) has this value.</summary>
-    protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, RowState rows, CancellationToken cancellationToken)
+    /// <summary>
+    /// True when another row among <paramref name="rows"/> (not <paramref name="excludeKey"/>) has this value. For a
+    /// <c>[Unique(Within = ...)]</c> field this overload can't see the scope value: the engine calls the one with
+    /// <c>within</c>.
+    /// </summary>
+    protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? excludeKey, RowState rows, CancellationToken cancellationToken) =>
+        ExistsWithValueAsync(property, value, within: null, excludeKey, rows, cancellationToken, scoped: false);
+
+    /// <summary>
+    /// True when another row among <paramref name="rows"/> (not <paramref name="excludeKey"/>) has this value; for a
+    /// <c>[Unique(Within = ...)]</c> field, among rows whose scope property equals <paramref name="within"/>.
+    /// </summary>
+    protected virtual Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? within, object? excludeKey, RowState rows,
+        CancellationToken cancellationToken) =>
+        ExistsWithValueAsync(property, value, within, excludeKey, rows, cancellationToken, scoped: true);
+
+    /// <summary>The property a <c>[Unique(Within = ...)]</c> field is unique within, or null.</summary>
+    protected virtual PropertyMetadata? UniqueScope(PropertyMetadata property)
+    {
+        ArgumentNullException.ThrowIfNull(property);
+        return property.UniqueWithin is { } name ? PageMetadata.Find(name) : null;
+    }
+
+    private Task<bool> ExistsWithValueAsync(PropertyMetadata property, object? value, object? within, object? excludeKey, RowState rows,
+        CancellationToken cancellationToken, bool scoped)
     {
         ArgumentNullException.ThrowIfNull(property);
         var source = property.UniquePerTenant
             ? Context.Query.ApplyTenantScope(Context.Writes.Query<TEntity>(rows), Context.Tenant, forWrite: false)
             : Context.Writes.QueryPastAppFilters<TEntity>(rows);   // unique for all: rows the app's own filters hide count too
         var query = Context.Query.ApplyFixedFilters(source, rows).Where(Context.Query.PropertyEquals(property, value));
+        if (scoped && UniqueScope(property) is { } scope)
+            query = query.Where(Context.Query.PropertyEquals(scope, within));
         if (excludeKey is not null)
             query = query.Where(Context.Query.KeyNotEquals(excludeKey));
         return Context.Writes.AnyAsync(query, cancellationToken);

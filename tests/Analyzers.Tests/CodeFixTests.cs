@@ -227,4 +227,25 @@ public class CodeFixTests
     [InlineData("a_b", "a-b")]
     [InlineData("راتب", "")]
     public void Safe_restriction_names(string name, string expected) => Assert.Equal(expected, CrudPageAnalyzer.SafeName(name));
+
+    [Fact]
+    public async Task Sortable_is_removed_from_a_computed_column()
+    {
+        const string Entity = "public class Product { public int Id { get; set; } }\n";
+
+        var (solution, page, _) = Create(Entity + """
+            [CrudPage("products", Entity = typeof(Product))]
+            public class ProductModel { public int Id { get; set; } [Grid(Sortable = true), Computed] public int OnHand { get; set; } }
+            """);
+        var (fixedSolution, title) = await Apply(solution, page, "CRUD003");
+        Assert.Equal("Remove Sortable", title);
+        Assert.Contains("[Grid, Computed] public int OnHand", await Text(fixedSolution, page), StringComparison.Ordinal);
+
+        (solution, page, _) = Create(Entity + """
+            [CrudPage("products", Entity = typeof(Product))]
+            public class ProductModel { public int Id { get; set; } [Grid(Sortable = true, Title = "On hand"), Computed] public int OnHand { get; set; } }
+            """);
+        (fixedSolution, _) = await Apply(solution, page, "CRUD003");
+        Assert.Contains("[Grid(Title = \"On hand\"), Computed]", await Text(fixedSolution, page), StringComparison.Ordinal);
+    }
 }

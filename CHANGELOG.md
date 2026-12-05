@@ -24,6 +24,14 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
   `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
 
 ### Added
+- `[Unique(Within = nameof(BuildingId))]`: unique among rows with the same value of another page property (unit
+  numbers per building), still per tenant. Message "{0} '{1}' is already used in this {2}." (Arabic included). The
+  remote check takes the other value from the query (`GET {page}/unique/number?value=101&buildingId=7`). New
+  `ICrudService.IsUniqueAsync` overload with the other values (default method, so other implementations keep
+  compiling) and a virtual `CrudService.ExistsWithValueAsync` overload with the scope. Startup check and analyzer
+  (CRUD003): `Within` must name another page property mapped to an entity column.
+- CRUD003 on a sortable `[Computed]` column now says "computed columns can't be sorted; remove Sortable", with a
+  quick fix that removes it. Before, it asked for a matching entity property.
 - `ParentAttribute.InheritRowRules` (default true); virtual `PageRegistry.FindParentNavigation` and
   `MissingParentNavigation`, `CrudAccess.HasOwnRowRules`, `InheritedParent` and `ParentRowFilterAsync`.
 - `[ServerSet]`: a page-model value only the server sets (a closing date, a workflow status). Callers can't send

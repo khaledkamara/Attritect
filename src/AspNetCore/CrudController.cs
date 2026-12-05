@@ -205,7 +205,10 @@ public class CrudController<TModel>(CrudControllerContext<TModel> context) : Con
                       || await IsAllowedAsync(CrudAction.Update, cancellationToken).ConfigureAwait(false);
         if (!allowed) return ToDeniedResult();
 
-        var unique = await Context.Service.IsUniqueAsync(field, value, string.IsNullOrEmpty(id) ? null : id, cancellationToken)
+        // Other query values carry the scope of a [Unique(Within = ...)] field, e.g. ?value=12&buildingId=3.
+        var others = Request.Query.Where(q => q.Key is not "value" and not "id")
+            .ToDictionary(q => q.Key, q => (string?)q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+        var unique = await Context.Service.IsUniqueAsync(field, value, string.IsNullOrEmpty(id) ? null : id, others, cancellationToken)
             .ConfigureAwait(false);
         return ToActionResult(unique);
     }

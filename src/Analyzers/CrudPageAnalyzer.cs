@@ -99,12 +99,23 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
                     report(Diagnostic.Create(Diagnostics.TextOnlySearch, where, p.Name, op == OpContains ? "Contains" : "StartsWith"));
             }
 
-            if (Find(attributes, "GridAttribute") is { } grid && Named(grid, "Sortable") is true && onRead is null)
-                report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"sortable columns need a matching property on '{readName}'"));
+            if (Find(attributes, "GridAttribute") is { } grid && Named(grid, "Sortable") is true)
+            {
+                if (Find(attributes, "ComputedAttribute") is not null)
+                    report(Diagnostic.Create(Diagnostics.Unmapped, where, null, Fix(FixKinds.RemoveSortable), p.Name, "computed columns can't be sorted; remove Sortable"));
+                else if (onRead is null)
+                    report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"sortable columns need a matching property on '{readName}'"));
+            }
             if (Find(attributes, "FilterAttribute") is not null && (onRead is null || onEntity is null))
                 report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"[Filter] needs a matching property on '{readName}' and on the entity"));
-            if (Find(attributes, "UniqueAttribute") is not null && onEntity is null)
-                report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, "[Unique] needs a matching entity property"));
+            if (Find(attributes, "UniqueAttribute") is { } unique)
+            {
+                if (onEntity is null)
+                    report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, "[Unique] needs a matching entity property"));
+                else if (Named(unique, "Within") is string within
+                         && (within == p.Name || properties.FirstOrDefault(o => o.Name == within) is not { } scope || Path(scope.Name, entity) is not { Count: 1 }))
+                    report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"[Unique(Within = \"{within}\")] must name another page property mapped to an entity column"));
+            }
             if (Find(attributes, "ServerSetAttribute") is not null)
             {
                 if (key is not null && SymbolEqualityComparer.Default.Equals(p, key))

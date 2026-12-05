@@ -118,6 +118,7 @@ public class TestDb : DbContext
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Card> Cards => Set<Card>();
+    public DbSet<Shelf> Shelves => Set<Shelf>();
     public DbSet<Region> Regions => Set<Region>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -20,7 +20,7 @@ All routes start with `CrudHttpOptions.RoutePrefix` (default `api/crud`). JSON u
 | `DELETE {page}/{id}` | Delete (hard or soft) → 204 | Delete |
 | `GET {page}/schema` | Columns, fields, search, row actions, permissions, culture, direction, calendar | View |
 | `GET {page}/lookup?q=&ids=&take=` | Options for dropdowns | View |
-| `GET {page}/unique/{field}?value=&id=` | Is this value free? | Create or Update |
+| `GET {page}/unique/{field}?value=&id=` | Is this value free? For `[Unique(Within = ...)]` add the other value (`&buildingId=7`) | Create or Update |
 | `GET {page}/deleted` | Soft-deleted rows (same query syntax as the list) | Restore or Purge |
 | `POST {page}/deleted/{id}/restore` | Bring a soft-deleted row back | Restore |
 | `DELETE {page}/deleted/{id}` | Remove a soft-deleted row for good | Purge (explicit) |

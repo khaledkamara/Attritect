@@ -275,8 +275,29 @@ public sealed class ReminderRules : CrudPageEvents<ReminderModel>
     }
 }
 
+/// <summary>Bin codes are unique within a rack.</summary>
+public class Bin
+{
+    public int Id { get; set; }
+    public int Rack { get; set; }
+    public string Code { get; set; } = "";
+}
+
+[CrudPage("bins", Entity = typeof(Bin))]
+public class BinModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field]
+    public int Rack { get; set; }
+
+    [Grid, Field, Required, Unique(Within = nameof(Rack))]
+    public string Code { get; set; } = "";
+}
+
 public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
 {
+    public DbSet<Bin> Bins => Set<Bin>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<Widget> Widgets => Set<Widget>();
     public DbSet<Gadget> Gadgets => Set<Gadget>();

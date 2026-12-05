@@ -132,4 +132,7 @@ public static class FixKinds
 
     /// <summary>CRUD017: make the property type nullable.</summary>
     public const string MakeNullable = "make-nullable";
+
+    /// <summary>CRUD003: remove <c>Sortable = true</c> from a computed column's [Grid].</summary>
+    public const string RemoveSortable = "remove-sortable";
 }

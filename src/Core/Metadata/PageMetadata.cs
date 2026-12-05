@@ -158,6 +158,7 @@ public sealed class PropertyMetadata
         var unique = property.GetCustomAttribute<UniqueAttribute>();
         IsUnique = unique is not null;
         UniquePerTenant = unique?.PerTenant ?? true;
+        UniqueWithin = unique?.Within;
         IsComputed = property.IsDefined(typeof(ComputedAttribute), true);
         IsServerSet = property.IsDefined(typeof(ServerSetAttribute), true);
         Restriction = property.GetCustomAttribute<RestrictedAttribute>()?.Name;
@@ -236,6 +237,9 @@ public sealed class PropertyMetadata
 
     /// <summary>On tenant pages, uniqueness is checked among the rows the current tenant can see.</summary>
     public bool UniquePerTenant { get; }
+
+    /// <summary>The model property name the value is unique within (<c>[Unique(Within = ...)]</c>), or null.</summary>
+    public string? UniqueWithin { get; }
 
     /// <summary>Computed by a mapper expression.</summary>
     public bool IsComputed { get; }

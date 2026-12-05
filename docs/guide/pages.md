@@ -67,7 +67,10 @@ Validation uses normal DataAnnotations (`[Required]`, `[Range]`, `[StringLength]
 
 - `[SafeText(n)]`: max length and no `<` / `>` (no HTML in text).
 - `[Unique]`: no other row has this value (per tenant by default; `[Unique(PerTenant = false)]` for all).
-  The schema marks it, and `GET {page}/unique/{field}?value=` lets forms check while typing.
+  `[Unique(Within = nameof(BuildingId))]` makes it unique among rows with the same value of another page property:
+  unit 101 can exist once in each building. The message names both: "Number '101' is already used in this Building."
+  The schema marks it, and `GET {page}/unique/{field}?value=` lets forms check while typing
+  (for `Within`, also send the other value: `?value=101&buildingId=7`).
 
 All errors come back together as one 400 with errors per field.
 

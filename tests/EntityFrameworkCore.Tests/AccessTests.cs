@@ -328,4 +328,57 @@ public sealed class AccessTests : IAsyncDisposable
         Assert.Empty((await ListIn<CardModel>(theirs.Id)).Items);
         Assert.Single((await ListIn<AllCardsModel>(theirs.Id)).Items);                     // InheritRowRules = false
     }
+
+    // ------------------------------------------------------------------ unique within ([Unique(Within = ...)])
+
+    private Task<ShelfModel> Shelves(Func<ICrudService<ShelfModel>, Task<ShelfModel>> action) => Run(action);
+
+    private Task<ShelfModel> NewShelf(int aisle, string code) => Shelves(s => s.CreateAsync(new ShelfModel { Aisle = aisle, Code = code }, Ct));
+
+    [Fact]
+    public async Task A_value_unique_within_another_is_unique_only_inside_it()
+    {
+        await NewShelf(1, "A");
+        await NewShelf(2, "A");                                                             // another aisle: fine
+
+        var error = await Assert.ThrowsAsync<CrudValidationException>(() => NewShelf(1, "A"));
+        Assert.Equal("Code 'A' is already used in this Aisle.", Assert.Single(error.Errors["code"]));
+    }
+
+    [Fact]
+    public async Task Updates_check_uniqueness_inside_the_new_scope()
+    {
+        await NewShelf(1, "B");
+        var shelf = await NewShelf(2, "B");
+
+        await Shelves(s => s.UpdateAsync(shelf.Id, new ShelfModel { Id = shelf.Id, Aisle = 2, Code = "B" }, Ct));   // its own value
+        await Assert.ThrowsAsync<CrudValidationException>(() =>
+            Shelves(s => s.UpdateAsync(shelf.Id, new ShelfModel { Id = shelf.Id, Aisle = 1, Code = "B" }, Ct)));     // taken in aisle 1
+        await Shelves(s => s.UpdateAsync(shelf.Id, new ShelfModel { Id = shelf.Id, Aisle = 3, Code = "B" }, Ct));   // free in aisle 3
+    }
+
+    [Fact]
+    public async Task The_remote_unique_check_takes_the_scope_value()
+    {
+        await NewShelf(1, "C");
+        Task<bool> Free(string aisle) => Run<ShelfModel, bool>(s =>
+            s.IsUniqueAsync("code", "C", null, new Dictionary<string, string?> { ["aisle"] = aisle }, Ct));
+
+        Assert.False(await Free("1"));
+        Assert.True(await Free("2"));
+    }
+
+    [Fact]
+    public async Task The_scoped_unique_message_is_translated()
+    {
+        await NewShelf(1, "D");
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = new System.Globalization.CultureInfo("ar");
+        try
+        {
+            var error = await Assert.ThrowsAsync<CrudValidationException>(() => NewShelf(1, "D"));
+            Assert.Equal("Code 'D' مستخدم بالفعل في نفس Aisle.", Assert.Single(error.Errors["code"]));
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = previous; }
+    }
 }

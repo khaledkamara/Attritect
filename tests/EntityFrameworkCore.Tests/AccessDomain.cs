@@ -208,3 +208,25 @@ public class AllCardsModel
     [Grid, Field, Required]
     public string Text { get; set; } = "";
 }
+
+// ----------------------------------------------------------------- unique within a parent value
+
+/// <summary>Shelf codes are unique within an aisle: the same code can exist in another aisle.</summary>
+public class Shelf
+{
+    public int Id { get; set; }
+    public int Aisle { get; set; }
+    public string Code { get; set; } = "";
+}
+
+[CrudPage("shelves", Entity = typeof(Shelf))]
+public class ShelfModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field]
+    public int Aisle { get; set; }
+
+    [Grid, Field, Required, Unique(Within = nameof(Aisle))]
+    public string Code { get; set; } = "";
+}

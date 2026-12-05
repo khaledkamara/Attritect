@@ -15,7 +15,7 @@ The startup rules, reported in the editor and failing the build:
 |---|---|---|
 | CRUD001 | Error | `[CrudPage]` without `Entity` |
 | CRUD002 | Error | no key (no `[Key]`, no `Id`) or more than one `[Key]` |
-| CRUD003 | Error | a key, `[Search]`, sortable column, `[Filter]` or `[Unique]` that doesn't map to the (read) entity |
+| CRUD003 | Error | a key, `[Search]`, sortable column, `[Filter]` or `[Unique]` that doesn't map to the (read) entity; a sortable `[Computed]` column; `[Unique(Within = ...)]` that doesn't name another page property mapped to an entity column |
 | CRUD004 | Error | `Contains` / `StartsWith` on a non-text property |
 | CRUD005 | Error | `[Parent]` without `[Field]` |
 | CRUD006 | Error | a `DefaultSort` field that doesn't map |
@@ -43,6 +43,7 @@ for the document, project or solution.
 
 | Id | Quick fix |
 |---|---|
+| CRUD003 | Remove `Sortable` from a computed column's `[Grid]` |
 | CRUD005 | Add `[Field]` next to `[Parent]` |
 | CRUD009 | Add a public parameterless constructor (or make the existing one public). Not offered for primary constructors |
 | CRUD011 | Add `public bool IsDeleted { get; set; }` to the entity, also when it's in another project (your Domain) |

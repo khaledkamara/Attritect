@@ -118,6 +118,14 @@ public class PageMetadataProvider
                 throw new InvalidOperationException($"Page '{page.Id}', property '{p.Name}': [Restricted(\"{p.Restriction}\")] may use letters, digits and '-' only.");
         }
 
+        foreach (var p in page.Properties.Where(p => p.UniqueWithin is not null))
+        {
+            var scope = page.Find(p.UniqueWithin!);
+            if (scope is null || scope == p || scope.EntityPath is not [_])
+                throw new InvalidOperationException(
+                    $"Page '{page.Id}', property '{p.Name}': [Unique(Within = \"{p.UniqueWithin}\")] needs another property of the page that maps to the entity.");
+        }
+
         foreach (var p in page.Properties.Where(p => p.IsServerSet))
         {
             if (p == page.Key || p.Field is not null || p.IsComputed)

@@ -92,6 +92,12 @@ public sealed class UniqueAttribute : Attribute
     /// Set false to require uniqueness across all tenants.
     /// </summary>
     public bool PerTenant { get; set; } = true;
+
+    /// <summary>
+    /// Unique only among rows with the same value of this other property: <c>[Unique(Within = nameof(BuildingId))]</c>
+    /// lets two buildings each have a unit "12". Null (default): unique in the whole table.
+    /// </summary>
+    public string? Within { get; set; }
 }
 
 /// <summary>

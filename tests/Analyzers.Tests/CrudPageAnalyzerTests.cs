@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Immutable;
 using Attritect.Abstractions;
 using Attritect.Contracts;
@@ -212,5 +213,42 @@ public class CrudPageAnalyzerTests
             [CrudPage("calls", Entity = typeof(Call))]
             public class CallModel { public int Id { get; set; } [Parent(typeof(DealModel)), Field] public int DealId { get; set; } }
             """));
+    }
+
+    [Fact]
+    public async Task Unique_within_must_name_another_mapped_property()
+    {
+        var diagnostics = await Analyze("""
+            public class Rack { public int Id { get; set; } }
+            public class Bin { public int Id { get; set; } public int RackId { get; set; } public Rack? Rack { get; set; } public string A { get; set; } = ""; public string B { get; set; } = ""; public string C { get; set; } = ""; public string D { get; set; } = ""; }
+            [CrudPage("bins", Entity = typeof(Bin))]
+            public class BinModel
+            {
+                public int Id { get; set; }
+                [Field] public int RackId { get; set; }
+                [Field, Unique(Within = nameof(RackId))] public string A { get; set; } = "";
+                [Field, Unique(Within = "Shelf")] public string B { get; set; } = "";
+                [Field, Unique(Within = nameof(C))] public string C { get; set; } = "";
+                [Field, Unique(Within = nameof(RackName))] public string D { get; set; } = "";
+                [Grid] public string? RackName { get; set; }
+            }
+            """);
+
+        Assert.Equal(["B", "C", "D"], diagnostics.Where(d => d.Id == "CRUD003").Select(d => d.GetMessage(CultureInfo.InvariantCulture).Split('\'')[1]).Order().ToArray());
+        Assert.All(diagnostics.Where(d => d.Id == "CRUD003"), d => Assert.Contains("must name another page property", d.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_sortable_computed_column_gets_its_own_message()
+    {
+        var diagnostics = await Analyze("""
+            public class Product { public int Id { get; set; } }
+            [CrudPage("products", Entity = typeof(Product))]
+            public class ProductModel { public int Id { get; set; } [Grid(Sortable = true), Computed] public int OnHand { get; set; } }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("CRUD003", diagnostic.Id);
+        Assert.Contains("computed columns can't be sorted; remove Sortable", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 }

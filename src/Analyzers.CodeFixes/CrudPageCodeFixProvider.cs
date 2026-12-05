@@ -21,7 +21,8 @@ public sealed class CrudPageCodeFixProvider : CodeFixProvider
     /// <inheritdoc />
     public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create(
         Diagnostics.ParentNotField.Id, Diagnostics.NoConstructor.Id, Diagnostics.SoftWithoutFlag.Id, Diagnostics.MisspelledFlag.Id,
-        Diagnostics.FlagMisuse.Id, Diagnostics.OwnRowsWithoutCreator.Id, Diagnostics.RestrictedMisuse.Id, Diagnostics.RestrictedNotNullable.Id);
+        Diagnostics.FlagMisuse.Id, Diagnostics.OwnRowsWithoutCreator.Id, Diagnostics.RestrictedMisuse.Id, Diagnostics.RestrictedNotNullable.Id,
+        Diagnostics.Unmapped.Id);
 
     /// <inheritdoc />
     public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
@@ -51,6 +52,16 @@ public sealed class CrudPageCodeFixProvider : CodeFixProvider
                 case FixKinds.RemoveField when property is not null && FindAttribute(property, "Field") is { } field:
                     Register(context, diagnostic, "Remove [Field]", kind, ct => Replace(document, root, property, RemoveAttribute(property, field)));
                     break;
+
+                case FixKinds.RemoveSortable when property is not null && FindAttribute(property, "Grid") is { ArgumentList: { } arguments } grid
+                                                 && arguments.Arguments.FirstOrDefault(a => a.NameEquals?.Name.Identifier.ValueText == "Sortable") is { } sortable:
+                {
+                    var newGrid = arguments.Arguments.Count == 1
+                        ? grid.WithArgumentList(null)
+                        : grid.WithArgumentList(arguments.WithArguments(arguments.Arguments.Remove(sortable)));
+                    Register(context, diagnostic, "Remove Sortable", kind, ct => Replace(document, root, property, property.ReplaceNode(grid, newGrid)));
+                    break;
+                }
 
                 case FixKinds.RemoveRestricted when property is not null && FindAttribute(property, "Restricted") is { } restricted:
                     Register(context, diagnostic, "Remove [Restricted]", kind, ct => Replace(document, root, property, RemoveAttribute(property, restricted)));

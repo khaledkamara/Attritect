@@ -199,4 +199,15 @@ public sealed class PermissionTests
         Assert.False(schema.GetProperty("permissions").GetProperty("delete").GetBoolean());
         Assert.True(schema.GetProperty("permissions").GetProperty("create").GetBoolean());
     }
+
+    [Fact]
+    public async Task The_unique_check_takes_the_scope_from_the_query()
+    {
+        await using var app = await TestApp.StartAsync();
+        using (var created = await app.Client.PostAsJsonAsync("/api/crud/bins", new { rack = 1, code = "X1" }, Ct))
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        Assert.False(await app.Client.GetFromJsonAsync<bool>("/api/crud/bins/unique/code?value=X1&rack=1", Ct));
+        Assert.True(await app.Client.GetFromJsonAsync<bool>("/api/crud/bins/unique/code?value=X1&rack=2", Ct));
+    }
 }
