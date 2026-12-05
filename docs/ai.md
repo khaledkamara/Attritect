@@ -27,8 +27,8 @@ The line counts come from [Why Attritect](why-attritect.md).
 Free rules and skills that teach your assistant how Attritect works, what the engine already guarantees and where its
 guarantees end, so it writes the small class, not the 900 lines.
 
-[Download the AI kit (zip)](downloads/attritect-ai-kit.zip){: .btn .btn-primary }
-[See it on GitHub](https://github.com/khaledkamara/Attritect/tree/main/ai/kit){: .btn }
+[Download the AI kit (zip)](https://github.com/khaledkamara/attritect-ai-kit/releases/latest/download/attritect-ai-kit.zip){: .btn .btn-primary }
+[See it on GitHub](https://github.com/khaledkamara/attritect-ai-kit){: .btn }
 
 Works with **Claude Code, Cursor, GitHub Copilot, Windsurf, Codex and Gemini**.
 
@@ -41,27 +41,42 @@ dotnet new attritect-cleanarch -n MyApp
 
 ### Add it to an existing project
 
-Run this in your repository's root folder. It doesn't overwrite files you already have.
+Run one line in your repository's root folder.
 
 PowerShell (Windows):
 
 ```powershell
-Invoke-WebRequest https://attritect.io/downloads/attritect-ai-kit.zip -OutFile ai-kit.zip; Expand-Archive ai-kit.zip -DestinationPath .; Remove-Item ai-kit.zip
+irm https://raw.githubusercontent.com/khaledkamara/attritect-ai-kit/main/install.ps1 | iex
 ```
 
 macOS / Linux:
 
 ```bash
-curl -fsSL https://attritect.io/downloads/attritect-ai-kit.zip -o ai-kit.zip && unzip -n ai-kit.zip && rm ai-kit.zip
+curl -fsSL https://raw.githubusercontent.com/khaledkamara/attritect-ai-kit/main/install.sh | bash
 ```
+
+That installs it for every assistant. For one only, add the assistant's name: `claude`, `cursor`, `copilot`,
+`windsurf`, or `agents` (Codex, Gemini and other `AGENTS.md` readers):
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/khaledkamara/attritect-ai-kit/main/install.ps1))) -Tool cursor
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/khaledkamara/attritect-ai-kit/main/install.sh | bash -s -- --tool cursor
+```
+
+**Your files are safe:** an `AGENTS.md`, `CLAUDE.md` or `.github/copilot-instructions.md` you already have is never
+overwritten; the kit's version is saved next to it as `*.attritect-new` for you to merge. Run the same line again
+later to update the kit.
 
 Then:
 
 1. Open `AGENTS.md` and fill in the **This project** table: your folders, tenant column, translation files and build
    command.
-2. If you already had an `AGENTS.md`, `CLAUDE.md` or `.github/copilot-instructions.md`, merge the Attritect parts into
-   it (PowerShell stops at the first file that already exists; `unzip -n` skips existing files).
-3. Commit. Every developer's assistant now follows the same rules.
+2. Commit. Every developer's assistant now follows the same rules.
+3. Project not on Attritect yet? Ask your assistant: *"Add Attritect to this project using the attritect-install
+   skill."*
 
 ### What's inside
 
@@ -79,13 +94,13 @@ Then:
 
 | Skill | What it does |
 |---|---|
-| [attritect-add-feature](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-add-feature/SKILL.md) | The full workflow: entity, EF configuration, migration, page model, rules, translations and tests, finished with a build and a test run |
-| [attritect-crud-page](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-crud-page/SKILL.md) | Write or change a page: columns, search, form fields, validation, sorting, enums, fixed filters |
-| [attritect-relations](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-relations/SKILL.md) | Lookups (drop-downs), master-detail pages, row actions, computed columns |
-| [attritect-rules](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-rules/SKILL.md) | Business logic: page events, handlers for many pages, behaviors, several saves in one transaction |
-| [attritect-security](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-security/SKILL.md) | Permissions, roles, the host role, multi-tenancy, restricted fields, row rules |
-| [attritect-localization](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-localization/SKILL.md) | Translations, Arabic/English, right to left, Hijri dates |
-| [attritect-install](https://github.com/khaledkamara/Attritect/blob/main/ai/kit/.claude/skills/attritect-install/SKILL.md) | Adds Attritect to an existing .NET project: packages, wiring, permissions, a first page |
+| [attritect-add-feature](https://github.com/khaledkamara/attritect-ai-kit/blob/main/kit/.claude/skills/attritect-add-feature/SKILL.md) | The full workflow: entity, EF configuration, migration, page model, rules, translations and tests, finished with a build and a test run |
+| [attritect-crud-page](https://github.com/khaledkamara/attritect-ai-kit/blob/main/kit/.claude/skills/attritect-crud-page/SKILL.md) | Write or change a page: columns, search, form fields, validation, sorting, enums, fixed filters |
+| [attritect-relations](https://github.com/khaledkamara/attritect-ai-kit/blob/main/kit/.claude/skills/attritect-relations/SKILL.md) | Lookups (drop-downs), master-detail pages, row actions, computed columns |
+| [attritect-rules](https://github.com/khaledkamara/attritect-ai-kit/blob/main/kit/.claude/skills/attritect-rules/SKILL.md) | Business logic: page events, handlers for many pages, behaviors, several saves in one transaction |
+| [attritect-security](https://github.com/khaledkamara/attritect-ai-kit/blob/main/kit/.claude/skills/attritect-security/SKILL.md) | Permissions, roles, the host role, multi-tenancy, restricted fields, row rules |
+| [attritect-localization](https://github.com/khaledkamara/attritect-ai-kit/blob/main/kit/.claude/skills/attritect-localization/SKILL.md) | Translations, Arabic/English, right to left, Hijri dates |
+| [attritect-install](https://github.com/khaledkamara/attritect-ai-kit/blob/main/kit/.claude/skills/attritect-install/SKILL.md) | Adds Attritect to an existing .NET project: packages, wiring, permissions, a first page |
 
 ## Prompts that work
 
