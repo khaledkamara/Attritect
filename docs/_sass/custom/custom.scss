@@ -26,12 +26,14 @@
 }
 
 // "NEW" tag on the right of the AI page in the side menu (change `content` to relabel it).
-.nav-list .nav-list-item .nav-list-link[href$="/ai.html"] {
+// Selected by position: the AI page is the 6th top-level item (nav_order 6 in docs/ai.md). The theme drops the
+// link's href on the current page, so an href selector would lose the tag on the AI page itself.
+#site-nav > .nav-list > .nav-list-item:nth-child(6) > .nav-list-link {
   display: flex;
   align-items: center;
 }
 
-.nav-list .nav-list-item .nav-list-link[href$="/ai.html"]::after {
+#site-nav > .nav-list > .nav-list-item:nth-child(6) > .nav-list-link::after {
   content: "NEW";
   margin-left: auto;
   padding: 0.1rem 0.45rem;
