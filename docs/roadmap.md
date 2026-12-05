@@ -9,6 +9,10 @@ requests: open an issue or a discussion on GitHub.
 
 ## Shipped
 
+**Templates 0.3.0** (December 2026)
+- `dotnet new attritect-cleanarch --tenancy`: a multi-tenant SaaS app with a Tenants page, tenant-owned pages, a
+  development sign-in per tenant and a tenant-isolation test.
+
 **0.2.0** (December 2026), the first normal release
 - Pages the API only reads (`ApiReadOnly`), lockable role pages, optional permission checks inside the service.
 - After-commit handlers that wait for your own transaction; EF Core retry strategies (`EnableRetryOnFailure`).
@@ -27,7 +31,6 @@ check stays clean for a release or two, and the docs and support policy are comp
 
 ## Next
 
-- **Multi-tenant option for the templates**, with a tenant leak check in the generated tests.
 - **The acting user and tenant outside HTTP requests**: Blazor circuits and background jobs.
 - **A complete unit of work**: retries for multi-save operations, after-commit hooks.
 - **Bilingual display fields**: lookups and grids show `NameAr` or `NameEn` by the user's language.

@@ -64,17 +64,35 @@ tests, then builds and runs them.
 
 ## Building a SaaS
 
-Multi-tenancy is built into the engine. To make your app multi-tenant:
+Add `--tenancy` and the Clean Architecture template creates a multi-tenant app:
 
-1. Turn it on: `o.UseMultiTenancy<int>()` in `AddCrudEngine`.
-2. Give tenant-owned entities a `TenantId`; pages over them become tenant data automatically.
-3. Have your sign-in issue `tenant_id` claims.
+```powershell
+dotnet new attritect-cleanarch -n MyApp --tenancy
+dotnet run --project MyApp/src/MyApp.Web
+```
 
-From then on, every list, get, lookup and unique check is filtered to the caller's tenant, new rows get the caller's
-tenant, and another tenant's row is a 404. Details: [Security and multi-tenancy](guide/security-and-tenancy.md).
+| You get | What it does |
+|---|---|
+| A **Tenants** page | Only the host (role `admin`) creates and changes tenants; each tenant sees only its own row |
+| **Tenant data** | Categories and Products have a `TenantId`: the engine filters, stamps and checks it on every read and write |
+| **Per-tenant unique names** | Two tenants can both have a "Tools" category; one tenant can't have it twice |
+| A **development sign-in per tenant** | Header `X-Tenant: 1` is a user of tenant 1, no header is the host; two demo tenants are created for you |
+| A **tenant-isolation test** | Proves one tenant never sees, changes, deletes or links to another tenant's rows, even when the request sends a `tenantId` |
 
-A `--tenancy` option that sets all of this up in the templates, with a tenant-leak test, is next on the
-[roadmap](roadmap.md).
+Try it after `dotnet run`:
+
+```powershell
+# A user of tenant 1 adds a category; a user of tenant 2 doesn't see it
+Invoke-RestMethod -Method Post http://localhost:5280/api/crud/categories -Headers @{ "X-Tenant" = "1" } -ContentType application/json -Body '{"name":"Tools"}'
+Invoke-RestMethod http://localhost:5280/api/crud/categories -Headers @{ "X-Tenant" = "2" }
+```
+
+Every new page over an entity with a `TenantId` is tenant data with no extra code. In production, your sign-in issues
+a `tenant_id` claim for each tenant the user belongs to. Details:
+[Security and multi-tenancy](guide/security-and-tenancy.md).
+
+Adding tenants to an existing app works the same way: `o.UseMultiTenancy<int>()` in `AddCrudEngine`, a `TenantId` on
+tenant-owned entities, and `tenant_id` claims from your sign-in.
 
 ## Before you go live
 
