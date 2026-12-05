@@ -1,6 +1,6 @@
 ---
 title: AI and vibe coding
-nav_order: 4
+nav_order: 5
 description: Attritect for AI coding assistants and vibe coders. Less code to generate, fewer tokens, fewer mistakes, plus a free AI kit of rules and skills.
 ---
 

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 660" width="880" height="660" font-family="Consolas, 'Cascadia Mono', Menlo, monospace" font-size="14">
+  <title>The solution created by dotnet new attritect-cleanarch -n MyApp</title>
+  <rect x="0.5" y="0.5" width="879" height="659" rx="10" fill="#1e1e2e" stroke="#3b3b52"/>
+  <rect x="0.5" y="0.5" width="879" height="38" rx="10" fill="#2a2a3d"/>
+  <rect x="0.5" y="28" width="879" height="11" fill="#2a2a3d"/>
+  <circle cx="22" cy="19" r="6" fill="#ff5f57"/><circle cx="42" cy="19" r="6" fill="#febc2e"/><circle cx="62" cy="19" r="6" fill="#28c840"/>
+  <text x="440" y="24" fill="#a6a6c0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13">MyApp: created by dotnet new attritect-cleanarch</text>
+
+  <g fill="#cdd6f4">
+    <text x="24" y="70"><tspan fill="#89b4fa">▾ MyApp</tspan></text>
+    <text x="44" y="96"><tspan fill="#f9e2af">AGENTS.md  CLAUDE.md  .claude/skills/</tspan></text>
+    <text x="44" y="120"><tspan fill="#89b4fa">▾ src</tspan></text>
+
+    <text x="64" y="146"><tspan fill="#89b4fa">▾ MyApp.Domain</tspan></text>
+    <text x="84" y="170">Catalog/Category.cs, Product.cs</text>
+
+    <text x="64" y="198"><tspan fill="#89b4fa">▾ MyApp.Application</tspan></text>
+    <text x="84" y="222">Catalog/<tspan fill="#a6e3a1">ProductModel.cs</tspan>, CategoryModel.cs</text>
+    <text x="84" y="246">Catalog/ProductEvents.cs</text>
+    <text x="84" y="270">Localization/SharedResource.ar.resx</text>
+
+    <text x="64" y="298"><tspan fill="#89b4fa">▾ MyApp.Infrastructure</tspan></text>
+    <text x="84" y="322">Persistence/AppDbContext.cs</text>
+    <text x="84" y="346">Persistence/Configurations/…</text>
+
+    <text x="64" y="374"><tspan fill="#89b4fa">▾ MyApp.Web</tspan></text>
+    <text x="84" y="398">Program.cs</text>
+    <text x="84" y="422">Security/DevelopmentSignIn.cs</text>
+
+    <text x="44" y="450"><tspan fill="#89b4fa">▾ tests</tspan></text>
+    <text x="64" y="474">MyApp.Tests/CatalogTests.cs</text>
+    <text x="64" y="498">MyApp.ArchitectureTests/LayerRulesTests.cs</text>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#9399b2">
+    <text x="520" y="96">the AI kit: rules and skills</text>
+    <text x="520" y="170">entities, no framework code</text>
+    <text x="520" y="222">pages described with attributes</text>
+    <text x="520" y="246">business rules (page events)</text>
+    <text x="520" y="270">Arabic / English texts</text>
+    <text x="520" y="322">EF Core, SQLite or SQL Server</text>
+    <text x="520" y="398">the API at /api/crud/{page}</text>
+    <text x="520" y="422">replace with real sign-in</text>
+    <text x="520" y="474">integration tests on the real API</text>
+    <text x="520" y="498">fail the build if a layer breaks the rules</text>
+  </g>
+  <g stroke="#45475a" stroke-dasharray="3 4">
+    <line x1="400" y1="91" x2="512" y2="91"/><line x1="340" y1="165" x2="512" y2="165"/>
+    <line x1="420" y1="217" x2="512" y2="217"/><line x1="290" y1="241" x2="512" y2="241"/>
+    <line x1="400" y1="265" x2="512" y2="265"/><line x1="370" y1="317" x2="512" y2="317"/>
+    <line x1="180" y1="393" x2="512" y2="393"/><line x1="340" y1="417" x2="512" y2="417"/>
+    <line x1="330" y1="469" x2="512" y2="469"/><line x1="440" y1="493" x2="512" y2="493"/>
+  </g>
+
+  <rect x="24" y="530" width="832" height="106" rx="8" fill="#26263a" stroke="#3b3b52"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#cdd6f4">
+    <text x="44" y="560" font-weight="600" fill="#a6e3a1">Ready on first run</text>
+    <text x="44" y="586">Categories and Products pages · search, sort, paging · validation and unique checks · permissions</text>
+    <text x="44" y="610">Arabic / English · OpenAPI document · database created automatically · tests passing</text>
+  </g>
+</svg>

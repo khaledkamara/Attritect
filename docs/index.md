@@ -31,6 +31,7 @@ public class ProductModel
 
 - [Our story](story.md): why we built it, twice
 - [Why Attritect](why-attritect.md): how much code and time it saves
+- [Start a project](templates.md): your architecture, a running app in minutes
 - [AI and vibe coding](ai.md): fewer tokens, fewer mistakes, and the free AI kit to download
 - [Getting started](guide/getting-started.md) and [which packages you need](guide/packages.md)
 - [The full guide](README.md): pages, relations, the HTTP API, rules, security, localization, compile-time checks
@@ -44,7 +45,7 @@ public class ProductModel
 - **Hijri calendar (Umm al-Qura)** and **Arabic-aware search**.
 - **AI-ready:** [rules and skills](ai.md) for Claude Code, Cursor, GitHub Copilot and Windsurf; compile-time checks catch
   mistakes at build time.
-- **Templates** for Clean Architecture, N-tier and DDD.
+- **[Templates](templates.md)** for Clean Architecture, N-tier and DDD.
 
 [GitHub](https://github.com/khaledkamara/Attritect) ·
 [NuGet](https://www.nuget.org/packages/Attritect.Core) ·
