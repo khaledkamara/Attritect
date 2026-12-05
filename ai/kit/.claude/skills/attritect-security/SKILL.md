@@ -67,6 +67,32 @@ Without `crud:{page}:salary:view` the value, column and field disappear. With `:
 
 For anything else implement `ICrudRowRule<TEntity>` (return a filter expression). `crud:{page}:all` skips row rules.
 
+- **Child pages don't inherit the parent's row rules.** With `[OwnRows]` on deals, a `[Parent(typeof(DealModel))]`
+  activities page still lists every deal's activities (`?f.dealId=...`). Give the child its own rule through the
+  parent, and test it with two users.
+- The engine also checks a new or changed row against the rule **in memory**, where navigations aren't loaded. A rule
+  through a navigation must allow a null navigation, and the child's page events must check the parent is visible:
+
+```csharp
+public class OwnDealActivities(ICrudUser user) : ICrudRowRule<Activity>
+{
+    public ValueTask<Expression<Func<Activity, bool>>?> GetFilterAsync(string page, CancellationToken ct)
+    {
+        var id = user.Id;
+        return ValueTask.FromResult<Expression<Func<Activity, bool>>?>(a => a.Deal == null || a.Deal.CreatedBy == id);
+    }   // in SQL the deal is always joined; in memory (create/update) Deal is null, so ActivityEvents checks it
+}
+
+public class ActivityEvents(ICrudService<DealModel> deals, CrudText text) : CrudPageEvents<ActivityModel>
+{
+    protected override async Task OnValidatingAsync(Validating<ActivityModel> e, CancellationToken ct)
+    {
+        try { await deals.GetAsync(e.Model.DealId, ct); }    // row rules apply: another rep's deal is not found
+        catch (CrudNotFoundException) { e.AddError("dealId", text.Translate("The deal wasn't found.")); }
+    }
+}
+```
+
 ## Custom code
 
 | Code path | Tenant filtered | Permission checked |
@@ -93,4 +119,5 @@ never from the request body. Add a test that another tenant's row stays invisibl
 2. Who needs which action? Add the permission texts to the right roles (or seed data), not to code.
 3. Sensitive columns: `[Restricted("name")]` with a nullable type.
 4. Add a test that a user of tenant A can't see tenant B's row (404) and that a user without the claim gets 403.
+   With row rules, also test that user A can't see user B's rows, **including on child pages** (`?f.parentId=`).
 5. Any custom code for the feature (services, jobs, reports): explicit tenant filter and permission check, with tests.

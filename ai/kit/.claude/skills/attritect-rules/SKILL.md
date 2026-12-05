@@ -47,10 +47,55 @@ public class PoolEvents : CrudPageEvents<PoolModel>
 | `OnDeletingAsync` | `OnDeletedAsync` |
 | `OnRestoringAsync`, `OnPurgingAsync` | `OnRestoredAsync`, `OnPurgedAsync` |
 
-- Field names in `AddError` are the JSON names (camelCase). Messages are translation keys (`attritect-localization`).
+- Field names in `AddError` are the JSON names (camelCase).
+- **Translate `AddError` and `Cancel` messages yourself**: engine 0.2.x passes them through as written (attribute and
+  engine messages are translated). Inject `CrudText` (`Attritect.Core.Localization`) and pass them through it; this
+  stays correct after the engine translates them too. `Format` also fills in values:
+  `e.AddError("quantity", text.Format("Only {0} on hand.", onHand))`, `e.Cancel(text.Translate("..."))`. Add each
+  English message as a key in the translation files (`attritect-localization`). In a project that keeps this layer
+  free of `Attritect.Core` (`AGENTS.md` says so, as in the DDD template), inject
+  `IStringLocalizer<SharedResource>` (package `Microsoft.Extensions.Localization.Abstractions`) instead:
+  `localizer["Only {0} on hand.", onHand]`.
+- **A value only the rule sets** (a closing date, a computed status) is saved only if the property is a `[Field]`.
+  Use `[Field(Type = FieldType.Hidden)]` and always overwrite it in `OnCreatingAsync` / `OnUpdatingAsync`, so a value
+  sent by the client never survives.
 - After-events run **after the commit**: a failure is logged and the caller still gets success. Override
   `Phase => EventPhase.InTransaction` when the after-event must roll the change back on failure.
 - Services: use constructor injection in the events class.
+
+## Reading other pages from a rule
+
+Inject `ICrudService<TOtherModel>` (namespace `Attritect.Core.Services`): the project holding the events needs the
+`Attritect.Core` package (in Clean Architecture: the Application project; in N-tier: Business). Reads go through the
+same tenant and row filters as the API. If `AGENTS.md` keeps that project strict (no `Attritect.Core`, as in the DDD
+template), don't add it: follow `AGENTS.md` (in DDD, the rule belongs in the aggregate or its domain adapter).
+
+```csharp
+public class LeaseEvents(ICrudService<LeaseModel> leases, ICrudService<UnitModel> units, CrudText text)
+    : CrudPageEvents<LeaseModel>
+{
+    protected override async Task OnValidatingAsync(Validating<LeaseModel> e, CancellationToken ct)
+    {
+        var active = await leases.ListAsync(new PageQuery
+        {
+            Size = 100,
+            Filters = new Dictionary<string, string>          // JSON names, as in ?f.unitId=...
+            {
+                ["unitId"] = e.Model.UnitId.ToString(CultureInfo.InvariantCulture),
+                ["startDate.to"] = e.Model.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            },
+        }, ct);
+        if (active.Items.Any(l => !Equals(l.Id, e.Id)))      // e.Id is null on create
+            e.AddError("startDate", text.Translate("The unit already has a lease in this period."));
+    }
+
+    protected override async Task OnCreatingAsync(Creating<LeaseModel> e, CancellationToken ct)
+    {
+        try { e.Model.MonthlyRent = (await units.GetAsync(e.Model.UnitId, ct)).MonthlyRent; }
+        catch (CrudNotFoundException) { }                    // unknown or another tenant's row: the engine's lookup
+    }                                                        // check answers 400 on the field; don't turn it into a 404
+}
+```
 
 ## Handlers for many pages
 
