@@ -34,13 +34,13 @@ first four steps happen once, before the first publish.
 ## Each release
 
 1. Update `CHANGELOG.md` (engine and pro): move "unreleased" to the version and date.
-2. Tag: `git tag v0.1.0-preview.1 && git push --tags`.
+2. Tag: `git tag v0.2.0 && git push --tags`.
 3. The **Release** workflow builds, tests, packs and verifies that version, then waits in the `nuget` environment.
 4. Review and **approve** the publish job; it pushes the six free packages.
 5. After the first release, set `PackageValidationBaselineVersion` to it, so later versions are checked for
    breaking changes against it.
 
-Locally, the same steps: `./build.ps1 -Version 0.1.0-preview.1`, then `./scripts/publish.ps1 -Version 0.1.0-preview.1`
+Locally, the same steps: `./build.ps1 -Version 0.2.0`, then `./scripts/publish.ps1 -Version 0.2.0`
 (a dry run), then with `-Push` and `NUGET_API_KEY` set.
 
 ## What the checks guarantee

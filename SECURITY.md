@@ -14,12 +14,12 @@ unless you prefer otherwise.
 
 ## Supported versions
 
-Attritect is in preview. Security fixes go into the **latest preview release** only; please upgrade to it.
+Attritect is before 1.0. Security fixes go into the **latest 0.x release** only; please upgrade to it.
 
 | Version | Supported |
 |---|---|
-| Latest `0.1.0-preview.x` | ✅ |
-| Older previews | ❌ |
+| Latest `0.x` release | ✅ |
+| Older releases and previews | ❌ |
 
 ## What the engine protects
 

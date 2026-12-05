@@ -1,11 +1,11 @@
 # Roadmap
 
-Attritect is in preview. This is the direction, not a promise of dates; feedback changes the order. Ideas and
+Attritect is before 1.0 (0.x versions: APIs may still change). This is the direction, not a promise of dates; feedback changes the order. Ideas and
 requests: open an issue or a discussion on GitHub.
 
 ## Shipped
 
-**0.1.0-preview.2** (December 2026)
+**0.2.0** (December 2026), the first normal release
 - Pages the API only reads (`ApiReadOnly`), lockable role pages, optional permission checks inside the service.
 - After-commit handlers that wait for your own transaction; EF Core retry strategies (`EnableRetryOnFailure`).
 - Built-in Arabic for the engine's messages and translatable validation messages.
@@ -14,6 +14,12 @@ requests: open an issue or a discussion on GitHub.
 - Templates: minimal, Clean Architecture, N-tier, DDD and a page item template (`Attritect.Templates`).
 
 **0.1.0-preview.1** (December 2026): the first public packages.
+
+## Toward 1.0
+
+1.0 promises a stable API (breaking changes only in 2.0). It comes when the launch feedback is handled and a few apps
+built by others are running, the API-shaping items below are done, PostgreSQL is in the test runs, the breaking-change
+check stays clean for a release or two, and the docs and support policy are complete.
 
 ## Next
 

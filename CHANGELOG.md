@@ -3,7 +3,10 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
-## 0.1.0-preview.2 (2026-12-05)
+## 0.2.0 (2026-12-05)
+
+The first normal (non-prerelease) release: it shows up in NuGet searches without "include prerelease". As a 0.x
+version, public APIs may still change before 1.0; breaking changes are checked against the previous release.
 
 Fixes and options from the first real app built on Attritect.
 

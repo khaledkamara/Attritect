@@ -1,6 +1,6 @@
 # Attritect packages: what each does, what you need
 
-Version 0.1.0-preview.1. The dependencies below are taken from the built packages.
+Version 0.2.0. The dependencies below are taken from the built packages.
 
 ## How they fit together
 

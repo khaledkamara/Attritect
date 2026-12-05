@@ -77,7 +77,8 @@ GET    /api/crud/nationalities/schema   columns, fields, search, choices, permis
 | `Attritect.AspNetCore` | API | The HTTP API, permissions from claims, tenant from the request |
 | `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
 
-The packages are not on NuGet yet; the first preview is coming. Until then, build them from source (see below).
+Install from NuGet, for example `dotnet add package Attritect.AspNetCore` and `dotnet add package Attritect.EntityFrameworkCore`,
+or start from a template: `dotnet new install Attritect.Templates`.
 
 ## Documentation
 
@@ -122,7 +123,7 @@ Requires the .NET 10 SDK (pinned in `global.json`).
 
 ```powershell
 ./build.ps1                            # restore, build, test, pack → artifacts/packages
-./build.ps1 -Version 0.1.0-preview.1   # pack a specific version
+./build.ps1 -Version 0.2.0             # pack a specific version
 ```
 
 Point a `nuget.config` in your app at `artifacts/packages` to use the local build.

@@ -1,8 +1,8 @@
 # Security by design
 
 Attritect puts the security rules of a data screen in one tested engine, so a new page can't forget them. This page
-says exactly what the engine enforces, what it doesn't, and which tests check each guarantee. Attritect is in
-preview: report problems privately (see [SECURITY.md](https://github.com/khaledkamara/Attritect/blob/main/SECURITY.md)).
+says exactly what the engine enforces, what it doesn't, and which tests check each guarantee. Attritect is before
+1.0: report problems privately (see [SECURITY.md](https://github.com/khaledkamara/Attritect/blob/main/SECURITY.md)).
 
 ## What the engine enforces
 
