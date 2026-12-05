@@ -114,6 +114,8 @@ Describe the screen in business words; the skills turn it into a page model, rul
 
 > Before saving an **Invoice**, refuse it if the total is negative, and send an email after it's saved.
 
+Whole apps from one prompt, with the code size, the tests and every fix needed: the [prompt cookbook](cookbook.md).
+
 ## Before you ship
 
 AI-written code still needs a human review and a test run. The engine guards its own operations: the HTTP API and
