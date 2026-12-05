@@ -21,7 +21,10 @@ first four steps happen once, before the first publish.
 3. **nuget.org.** Create the organization; request an **ID prefix reservation** for `Attritect.*` so nobody
    else can publish under the name; create an API key limited to that prefix.
 4. **GitHub settings.**
-   - Engine: an environment named `nuget` with *required reviewers* and the secret `NUGET_API_KEY`.
+   - Engine: an environment named `nuget` with *required reviewers* and the secret `NUGET_USER` (your nuget.org
+     profile name). No API key: publishing uses nuget.org **Trusted Publishing**. On nuget.org, under your name,
+     **Trusted Publishing**, add a policy with package owner **Attritect**, GitHub Actions, repository owner
+     `khaledkamara`, repository `Attritect`, workflow file `release.yml`, environment `nuget`.
    - Pro: the variable `ENGINE_REPOSITORY` (`owner/Attritect`).
    - Examples: the variables `ENGINE_REPOSITORY` and `PRO_REPOSITORY`, and the secret `PRO_REPOSITORY_TOKEN`
      (read access to the private pro repository).
