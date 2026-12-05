@@ -1,0 +1,208 @@
+// Attritect site styles on top of Just the Docs. Brand: navy #0E1E46, teal #2EC4B6, gold #F5B53D, slate #4A5878.
+
+// ---------- Top bar and menu ----------
+.site-header {
+  border-bottom: 3px solid #2ec4b6;
+}
+
+.side-bar {
+  border-right: 1px solid #e1e7f0;
+}
+
+.nav-list .nav-list-item .nav-list-link {
+  border-radius: 6px;
+  margin-right: 0.5rem;
+}
+
+.nav-list .nav-list-item .nav-list-link:hover {
+  background: rgba(46, 196, 182, 0.1);
+}
+
+.nav-list .nav-list-item .nav-list-link.active {
+  color: #0e1e46;
+  font-weight: 600;
+  background: rgba(46, 196, 182, 0.16);
+  box-shadow: inset 3px 0 0 #2ec4b6;
+}
+
+// ---------- Content ----------
+.main-content h2 {
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid #eef2f8;
+}
+
+.main-content table {
+  border-radius: 8px;
+}
+
+.main-content th {
+  background: #f5f7fb;
+  color: #0e1e46;
+}
+
+.main-content blockquote {
+  border-left: 4px solid #f5b53d;
+  background: #fffaf0;
+  padding: 0.6rem 1rem;
+  border-radius: 0 8px 8px 0;
+  color: #33405e;
+}
+
+.btn-primary {
+  background: #0e1e46;
+  border-color: #0e1e46;
+}
+
+.btn-gold,
+.main-content .btn-gold {
+  background: #f5b53d;
+  color: #0e1e46 !important;
+  border: none;
+  font-weight: 700;
+}
+
+.btn-gold:hover {
+  background: #ffc75a;
+}
+
+// ---------- Home page: hero ----------
+.hero {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+  margin: 0 0 2rem;
+  padding: 2.5rem 2.25rem;
+  border-radius: 18px;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 85% 15%, rgba(46, 196, 182, 0.35), transparent 45%),
+    radial-gradient(circle at 10% 110%, rgba(245, 181, 61, 0.25), transparent 40%),
+    linear-gradient(135deg, #0e1e46 0%, #142a5e 60%, #17396f 100%);
+}
+
+.hero-icon {
+  width: 128px;
+  height: 128px;
+  flex-shrink: 0;
+  border-radius: 26px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.hero-title {
+  margin: 0;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #ffffff;
+}
+
+.hero-tagline {
+  margin: 0.35rem 0 0.9rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #2ec4b6;
+}
+
+.hero-text {
+  margin: 0 0 1.4rem;
+  color: #d6def0;
+  max-width: 40rem;
+}
+
+.hero-buttons .btn {
+  margin: 0 0.5rem 0.5rem 0;
+}
+
+.hero .btn-outline {
+  background: transparent;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: none;
+}
+
+.hero .btn-outline:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 1rem;
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.hero-stat strong {
+  display: block;
+  font-size: 1.35rem;
+  color: #f5b53d;
+}
+
+.hero-stat span {
+  font-size: 0.8rem;
+  color: #b9c4dd;
+}
+
+@media (max-width: 50rem) {
+  .hero {
+    flex-direction: column;
+    text-align: center;
+    padding: 2rem 1.25rem;
+  }
+
+  .hero-stats {
+    justify-content: center;
+  }
+}
+
+// ---------- Home page: feature cards ----------
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 2rem;
+}
+
+a.card {
+  display: block;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid #e1e7f0;
+  border-top: 4px solid #2ec4b6;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(14, 30, 70, 0.06);
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+a.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(14, 30, 70, 0.12);
+}
+
+a.card.gold {
+  border-top-color: #f5b53d;
+}
+
+a.card.navy {
+  border-top-color: #0e1e46;
+}
+
+.card-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.card-title {
+  display: block;
+  margin: 0.5rem 0 0.35rem;
+  font-weight: 700;
+  color: #0e1e46;
+}
+
+.card-text {
+  display: block;
+  font-size: 0.9rem;
+  color: #4a5878;
+}

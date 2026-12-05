@@ -8,6 +8,7 @@ url: https://attritect.io
 lang: en
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 logo: /assets/attritect-logo.svg
+color_scheme: attritect     # _sass/color_schemes/attritect.scss; extra styles in _sass/custom/custom.scss
 plugins:
   - jekyll-remote-theme     # loads the theme from GitHub
   - jekyll-relative-links   # links to other .md pages become site links
