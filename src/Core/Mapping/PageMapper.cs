@@ -114,7 +114,7 @@ public class PageMapper<TModel, TEntity> : PageMapper
         ?? throw new InvalidOperationException($"Couldn't create '{typeof(TEntity).Name}'.");
 
     /// <summary>
-    /// Copies <c>[Field]</c> properties (not key, not computed) onto the entity's <b>public</b> setters.
+    /// Copies <c>[Field]</c> and <c>[ServerSet]</c> properties (not key, not computed) onto the entity's <b>public</b> setters.
     /// Entities with private setters (DDD aggregates) must override this and call domain methods.
     /// </summary>
     public virtual Task MapToEntityAsync(TModel model, TEntity entity, bool isNew, CancellationToken cancellationToken)
@@ -141,8 +141,10 @@ public class PageMapper<TModel, TEntity> : PageMapper
     protected virtual bool IsWritable(PropertyMetadata property)
     {
         ArgumentNullException.ThrowIfNull(property);
-        // Key, computed values and the tenant (engine-managed) are never copied from the request.
-        return property.Field is not null && property != PageMetadata.Key && !property.IsComputed && !IsTenantProperty(property);
+        // Key, computed values and the tenant (engine-managed) are never copied from the request. [ServerSet] values
+        // are copied: the service has already replaced what the caller sent, so they hold what the rules decided.
+        return (property.Field is not null || property.IsServerSet) && property != PageMetadata.Key && !property.IsComputed
+               && !IsTenantProperty(property);
     }
 
     /// <summary>True when the model property maps to the entity's tenant property.</summary>

@@ -43,6 +43,10 @@ translating, for the request's culture; a message without values is never format
 | `OnDeletingAsync` | `OnDeletedAsync` |
 | `OnRestoringAsync`, `OnPurgingAsync` (soft-delete pages) | `OnRestoredAsync`, `OnPurgedAsync` |
 
+A value only rules set (a closing date, a workflow status) is a `[ServerSet]` property on the page model: callers
+can't send it, the events above see the stored value and set it, and the engine saves it
+([pages](pages.md#values-only-the-server-sets-serverset)).
+
 **After-events run after the commit** by default: a failure there is logged and the caller still gets success
 (`o.ThrowOnAfterCommitFailure = true` to fail instead). Override `Phase => EventPhase.InTransaction` to run inside
 the save's transaction, where a failure rolls the change back.

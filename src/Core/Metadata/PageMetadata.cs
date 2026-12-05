@@ -159,6 +159,7 @@ public sealed class PropertyMetadata
         IsUnique = unique is not null;
         UniquePerTenant = unique?.PerTenant ?? true;
         IsComputed = property.IsDefined(typeof(ComputedAttribute), true);
+        IsServerSet = property.IsDefined(typeof(ServerSetAttribute), true);
         Restriction = property.GetCustomAttribute<RestrictedAttribute>()?.Name;
 
         var stringLength = property.GetCustomAttribute<System.ComponentModel.DataAnnotations.StringLengthAttribute>();
@@ -238,6 +239,9 @@ public sealed class PropertyMetadata
 
     /// <summary>Computed by a mapper expression.</summary>
     public bool IsComputed { get; }
+
+    /// <summary>Set only by the server (<c>[ServerSet]</c>): written by page events, never taken from the caller.</summary>
+    public bool IsServerSet { get; }
 
     /// <summary>Required.</summary>
     public bool IsRequired { get; }

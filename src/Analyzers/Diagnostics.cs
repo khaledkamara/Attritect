@@ -77,6 +77,10 @@ public static class Diagnostics
     public static readonly DiagnosticDescriptor RestrictedNotNullable = Rule("CRUD017", "Restricted field isn't nullable",
         "Property '{0}': make it nullable ({1}?) so a hidden value reads as null instead of a misleading default", DiagnosticSeverity.Warning);
 
+    /// <summary>CRUD018: [ServerSet] on the key, on a form field or on a computed value.</summary>
+    public static readonly DiagnosticDescriptor ServerSetMisuse = Rule("CRUD018", "Server-set value misuse",
+        "Property '{0}': {1}", DiagnosticSeverity.Error);
+
     /// <summary>CRUD013: the soft-delete flag has the wrong type, or is a form field, or is missing on the read entity.</summary>
     public static readonly DiagnosticDescriptor FlagMisuse = Rule("CRUD013", "Soft-delete flag misuse",
         "Page '{0}': {1}", DiagnosticSeverity.Error);

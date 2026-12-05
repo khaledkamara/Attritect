@@ -185,5 +185,17 @@ public class CrudPageAnalyzerTests
                 [Field, Restricted("my note")] public string? Note { get; set; }
             }
             """));
+
+        Assert.Equal(["CRUD003", "CRUD018", "CRUD018", "CRUD018"], await Ids("""
+            public class Order { public int Id { get; set; } public string? A { get; set; } public int B { get; set; } }
+            [CrudPage("orders", Entity = typeof(Order))]
+            public class OrderModel
+            {
+                [ServerSet] public int Id { get; set; }
+                [Field, ServerSet] public string? A { get; set; }
+                [Computed, ServerSet] public int B { get; set; }
+                [ServerSet] public string? Missing { get; set; }
+            }
+            """));
     }
 }

@@ -228,4 +228,42 @@ public sealed class AccessTests : IAsyncDisposable
         await NewNote(theirs.Id, "Manager's note");
         Assert.Equal(1, await NoteCount());
     }
+
+    // ------------------------------------------------------------------ values only rules set ([ServerSet])
+
+    private Task<InvoiceModel> Invoices(Func<ICrudService<InvoiceModel>, Task<InvoiceModel>> action) => Run(action);
+
+    private Task<DateOnly?> StoredPaidOn(int id) => Db(db => db.Invoices.Where(i => i.Id == id).Select(i => i.PaidOn).SingleAsync(Ct));
+
+    [Fact]
+    public async Task A_server_set_value_from_the_caller_is_ignored_on_create()
+    {
+        var unpaid = await Invoices(s => s.CreateAsync(new InvoiceModel { Number = "A-1", PaidOn = new DateOnly(1999, 1, 1) }, Ct));
+        Assert.Null(unpaid.PaidOn);
+        Assert.Null(await StoredPaidOn(unpaid.Id));
+    }
+
+    [Fact]
+    public async Task A_rule_writes_a_server_set_value_on_create_and_update()
+    {
+        var paid = await Invoices(s => s.CreateAsync(new InvoiceModel { Number = "A-2", Paid = true }, Ct));
+        Assert.Equal(InvoiceRules.Today, await StoredPaidOn(paid.Id));
+
+        var later = await Invoices(s => s.CreateAsync(new InvoiceModel { Number = "A-3" }, Ct));
+        await Invoices(s => s.UpdateAsync(later.Id, new InvoiceModel { Id = later.Id, Number = "A-3", Paid = true }, Ct));
+        Assert.Equal(InvoiceRules.Today, await StoredPaidOn(later.Id));
+    }
+
+    [Fact]
+    public async Task On_update_a_server_set_value_keeps_the_stored_one_whatever_the_caller_sends()
+    {
+        var paid = await Invoices(s => s.CreateAsync(new InvoiceModel { Number = "A-4", Paid = true }, Ct));
+
+        var updated = await Invoices(s => s.UpdateAsync(paid.Id,
+            new InvoiceModel { Id = paid.Id, Number = "A-4 renamed", Paid = true, PaidOn = new DateOnly(1999, 1, 1) }, Ct));
+
+        Assert.Equal(InvoiceRules.Today, InvoiceRules.SeenOnUpdate);       // the rule saw the stored value
+        Assert.Equal(InvoiceRules.Today, updated.PaidOn);
+        Assert.Equal(InvoiceRules.Today, await StoredPaidOn(paid.Id));
+    }
 }

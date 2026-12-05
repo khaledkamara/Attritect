@@ -30,6 +30,7 @@ The startup rules, reported in the editor and failing the build:
 | CRUD015 | Error | `[ScopeBy]` property that isn't on the entity, or an empty claim type |
 | CRUD016 | Error | `[Restricted]` on the key, or a name that isn't letters, digits and `-` |
 | CRUD017 | Warning | `[Restricted]` on a non-nullable value type (hidden values come back as the default, e.g. `0`) |
+| CRUD018 | Error | `[ServerSet]` on the key, together with `[Field]`, or on a `[Computed]` value |
 
 Silence one the usual way (`#pragma warning disable CRUD012` or `.editorconfig`:
 `dotnet_diagnostic.CRUD012.severity = none`).
@@ -77,7 +78,7 @@ goes back to scanning. The engine's tests require both ways to register exactly 
 ## Field writers
 
 For every page the generator also writes a small class that saves form fields with direct assignments
-(`entity.Name = model.Name;`), so saving needs no reflection. It covers every `[Field]` that maps to a public,
+(`entity.Name = model.Name;`), so saving needs no reflection. It covers every `[Field]` and `[ServerSet]` that maps to a public,
 settable entity property of the same or a wider type (`int` → `int?`, `int` → `long`, same enum). Anything else
 (private setters, init-only properties, narrowing conversions, flattened paths) is left to the engine, field by
 field, exactly as before. The engine decides which fields are written (key, computed values and the tenant never

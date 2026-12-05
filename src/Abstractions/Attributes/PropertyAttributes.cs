@@ -102,6 +102,14 @@ public sealed class UniqueAttribute : Attribute
 public sealed class ComputedAttribute : Attribute;
 
 /// <summary>
+/// A value only the server sets: page events (<c>OnCreatingAsync</c>, <c>OnUpdatingAsync</c>) write it, and the engine
+/// saves it to the entity. Whatever a caller sends is ignored: new rows start with the default, updates keep the stored
+/// value, so rules see the stored value and decide. Not a form field (don't add <c>[Field]</c>); show it with <c>[Grid]</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class ServerSetAttribute : Attribute;
+
+/// <summary>
 /// A foreign key chosen from another page (a dropdown / autocomplete fed by that page's lookup endpoint).
 /// On save, the value must be a row the current caller can see on that page (tenant-safe).
 /// Also makes the property filterable with equality.

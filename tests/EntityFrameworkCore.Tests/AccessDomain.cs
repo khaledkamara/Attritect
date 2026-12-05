@@ -124,3 +124,51 @@ public class NotesFollowTheirFolder(ICrudUser user) : ICrudRowRule<Note>
         return ValueTask.FromResult<Expression<Func<Note, bool>>?>(n => n.Folder!.CreatedBy == id);
     }
 }
+
+// ----------------------------------------------------------------- values only rules set
+
+/// <summary>An invoice whose paid date is set by its rule, never by the caller.</summary>
+public class Invoice
+{
+    public int Id { get; set; }
+    public string Number { get; set; } = "";
+    public bool Paid { get; set; }
+    public DateOnly? PaidOn { get; set; }
+}
+
+[CrudPage("invoices", Entity = typeof(Invoice))]
+public class InvoiceModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Number { get; set; } = "";
+
+    [Grid, Field]
+    public bool Paid { get; set; }
+
+    [Grid, ServerSet]
+    public DateOnly? PaidOn { get; set; }
+}
+
+public class InvoiceRules : CrudPageEvents<InvoiceModel>
+{
+    public static readonly DateOnly Today = new(2026, 1, 2);
+
+    /// <summary>What the rule saw in <c>PaidOn</c> on the last update (the stored value, not the caller's).</summary>
+    public static DateOnly? SeenOnUpdate { get; private set; }
+
+    protected override Task OnCreatingAsync(Creating<InvoiceModel> e, CancellationToken cancellationToken)
+    {
+        if (e.Model.Paid) e.Model.PaidOn = Today;
+        return Task.CompletedTask;
+    }
+
+    protected override Task OnUpdatingAsync(Updating<InvoiceModel> e, CancellationToken cancellationToken)
+    {
+        SeenOnUpdate = e.Model.PaidOn;
+        if (e.Model.Paid && !e.Original.Paid) e.Model.PaidOn = Today;
+        if (!e.Model.Paid) e.Model.PaidOn = null;
+        return Task.CompletedTask;
+    }
+}

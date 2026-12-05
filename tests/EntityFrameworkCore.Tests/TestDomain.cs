@@ -116,6 +116,7 @@ public class TestDb : DbContext
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Folder> Folders => Set<Folder>();
     public DbSet<Note> Notes => Set<Note>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Region> Regions => Set<Region>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -137,7 +137,8 @@ public sealed class CrudPageGenerator : IIncrementalGenerator
             {
                 if (p.IsStatic || p.IsIndexer || p.GetMethod is not { DeclaredAccessibility: Accessibility.Public } || !seen.Add(p.Name)) continue;
                 var attributes = p.GetAttributes().Select(a => a.AttributeClass?.ToDisplayString()).ToList();
-                if (!attributes.Contains(Abstractions + ".FieldAttribute") || attributes.Contains(Abstractions + ".ComputedAttribute")) continue;
+                if (!attributes.Contains(Abstractions + ".FieldAttribute") && !attributes.Contains(Abstractions + ".ServerSetAttribute")
+                    || attributes.Contains(Abstractions + ".ComputedAttribute")) continue;
 
                 var target = Property(entity, p.Name);
                 if (target?.SetMethod is not { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false }) continue;

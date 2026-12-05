@@ -118,6 +118,13 @@ public class PageMetadataProvider
                 throw new InvalidOperationException($"Page '{page.Id}', property '{p.Name}': [Restricted(\"{p.Restriction}\")] may use letters, digits and '-' only.");
         }
 
+        foreach (var p in page.Properties.Where(p => p.IsServerSet))
+        {
+            if (p == page.Key || p.Field is not null || p.IsComputed)
+                throw new InvalidOperationException(
+                    $"Page '{page.Id}', property '{p.Name}': [ServerSet] can't be the key, a [Field] or [Computed] (the server sets it; callers never do).");
+        }
+
         var types = new[] { page.EntityType, page.ReadType }.Distinct().ToList();
         if (page.OwnRows)
         {

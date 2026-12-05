@@ -922,22 +922,32 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return model;
     }
 
-    /// <summary>A new row: values of fields the caller may not change are ignored.</summary>
+    /// <summary>
+    /// A new row: values of fields the caller may not change are ignored, and so are <c>[ServerSet]</c> values (the
+    /// rules set those).
+    /// </summary>
     protected virtual void ClearReadOnlyFields(TModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
         foreach (var name in Context.Access.Fields(PageMetadata).ReadOnly)
             SetDefault(model, PageMetadata.Find(name)!.Property);
+        foreach (var property in PageMetadata.Properties.Where(p => p.IsServerSet))
+            SetDefault(model, property.Property);
     }
 
-    /// <summary>An update: fields the caller may not change keep their stored values.</summary>
+    /// <summary>
+    /// An update: fields the caller may not change keep their stored values, and so do <c>[ServerSet]</c> values
+    /// (the rules see the stored value and may change it).
+    /// </summary>
     protected virtual void KeepReadOnlyFields(TModel model, TEntity entity)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(entity);
-        foreach (var name in Context.Access.Fields(PageMetadata).ReadOnly)
+        var keep = Context.Access.Fields(PageMetadata).ReadOnly.Select(name => PageMetadata.Find(name)!)
+            .Concat(PageMetadata.Properties.Where(p => p.IsServerSet))
+            .Distinct();
+        foreach (var property in keep)
         {
-            var property = PageMetadata.Find(name)!;
             if (property.EntityPath is not [var stored] || !property.Property.CanWrite) continue;
             var value = stored.GetValue(entity);
             if (value is null || property.ClrType.IsInstanceOfType(value)) property.Property.SetValue(model, value);

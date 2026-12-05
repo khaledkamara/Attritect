@@ -25,7 +25,8 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
         Diagnostics.MissingEntity, Diagnostics.Key, Diagnostics.Unmapped, Diagnostics.TextOnlySearch, Diagnostics.ParentNotField,
         Diagnostics.DefaultSort, Diagnostics.LookupText, Diagnostics.NotAPage, Diagnostics.NoConstructor, Diagnostics.DuplicateId,
         Diagnostics.SoftWithoutFlag, Diagnostics.MisspelledFlag, Diagnostics.FlagMisuse,
-        Diagnostics.OwnRowsWithoutCreator, Diagnostics.ScopeByUnknown, Diagnostics.RestrictedMisuse, Diagnostics.RestrictedNotNullable);
+        Diagnostics.OwnRowsWithoutCreator, Diagnostics.ScopeByUnknown, Diagnostics.RestrictedMisuse, Diagnostics.RestrictedNotNullable,
+        Diagnostics.ServerSetMisuse);
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -104,6 +105,17 @@ public sealed class CrudPageAnalyzer : DiagnosticAnalyzer
                 report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"[Filter] needs a matching property on '{readName}' and on the entity"));
             if (Find(attributes, "UniqueAttribute") is not null && onEntity is null)
                 report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, "[Unique] needs a matching entity property"));
+            if (Find(attributes, "ServerSetAttribute") is not null)
+            {
+                if (key is not null && SymbolEqualityComparer.Default.Equals(p, key))
+                    report(Diagnostic.Create(Diagnostics.ServerSetMisuse, where, p.Name, "the key can't be [ServerSet]"));
+                else if (Find(attributes, "FieldAttribute") is not null)
+                    report(Diagnostic.Create(Diagnostics.ServerSetMisuse, where, p.Name, "remove [Field]: callers can't set a [ServerSet] value, only page events do"));
+                else if (Find(attributes, "ComputedAttribute") is not null)
+                    report(Diagnostic.Create(Diagnostics.ServerSetMisuse, where, p.Name, "a [Computed] value is never written; remove [ServerSet]"));
+                else if (onEntity is null)
+                    report(Diagnostic.Create(Diagnostics.Unmapped, where, p.Name, $"[ServerSet] needs a matching property on entity '{entity.Name}'"));
+            }
 
             var parent = Find(attributes, "ParentAttribute");
             if (parent is not null && Find(attributes, "FieldAttribute") is null)

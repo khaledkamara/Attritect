@@ -17,6 +17,10 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
   `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
 
 ### Added
+- `[ServerSet]`: a page-model value only the server sets (a closing date, a workflow status). Callers can't send
+  it: new rows start with the default, updates keep the stored value; page events see that value and may set it, and
+  the engine saves it. Before, such a value was saved only as a `[Field]`, which callers could also send. Startup
+  check and analyzer CRUD018: not on the key, a `[Field]` or a `[Computed]` value. Field writers cover it.
 - Rule messages with values: `e.AddError(field, "Only {0} on hand.", onHand)` and `e.Cancel("Order {0} is shipped.",
   number)`. The text is translated first, then the values are filled in for the request's culture. New `CrudMessage`
   (text and values) on `BeforePageEvent.ErrorMessages` and `CancelMessage`; `Errors` and `CancelReason` keep giving the

@@ -138,6 +138,19 @@ public class CategoryMapper : PageMapper<CategoryModel, Category>
 }
 ```
 
+## Values only the server sets: `[ServerSet]`
+
+A value your rules decide, never the caller: a closing date, a status reached by a workflow, a total.
+
+```csharp
+[Grid(Title = "Closed on"), ServerSet]
+public DateOnly? ClosedOn { get; set; }        // no [Field]: it's not in the form
+```
+
+Whatever a caller sends is ignored: a new row starts with the default, an update keeps the stored value. Page events
+(`OnCreatingAsync`, `OnUpdatingAsync`) see that value and may set it, and the engine saves what they set
+([rules](rules.md)). It can't also be a `[Field]`, `[Computed]` or the key (CRUD018).
+
 ## Read models (CQRS)
 
 Point `ReadEntity` at a view or read table: lists, gets and lookups read from it; creates, updates and deletes
