@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-label="Attritect">
+  <title>Attritect</title>
+  <!-- Simplified for 16-48 px: thicker strokes, larger hinge, wider crossbar -->
+  <rect width="128" height="128" rx="28" fill="#0E1E46"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M42 24 H26 V104 H42" stroke="#2EC4B6" stroke-width="13"/>
+    <path d="M86 24 H102 V104 H86" stroke="#2EC4B6" stroke-width="13"/>
+    <path d="M64 32 L45 100 M64 32 L83 100" stroke="#FFFFFF" stroke-width="13"/>
+    <path d="M51 77 H77" stroke="#F5B53D" stroke-width="12"/>
+  </g>
+  <circle cx="64" cy="29" r="9" fill="#FFFFFF"/>
+</svg>

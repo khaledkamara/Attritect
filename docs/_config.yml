@@ -8,6 +8,7 @@ url: https://attritect.io
 lang: en
 remote_theme: just-the-docs/just-the-docs@v0.10.1
 logo: /assets/attritect-logo.svg
+favicon_ico: /favicon.ico
 color_scheme: attritect     # _sass/color_schemes/attritect.scss; extra styles in _sass/custom/custom.scss
 plugins:
   - jekyll-remote-theme     # loads the theme from GitHub
@@ -46,3 +47,10 @@ footer_content: >-
 
 exclude:
   - releasing.md            # the vendor's release guide stays in the repository only
+
+# Share image for every page (Open Graph / X cards via jekyll-seo-tag)
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: /assets/attritect-social.png
