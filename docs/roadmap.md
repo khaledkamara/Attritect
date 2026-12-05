@@ -9,6 +9,18 @@ requests: open an issue or a discussion on GitHub.
 
 ## Shipped
 
+**0.3.0** (December 2026): fixes from building five apps with an AI assistant ([prompt cookbook](cookbook.md))
+- Child pages follow their parent's row rules: a rep can't reach the activities of another rep's deal.
+- Row rules through a navigation (`n => n.Folder.CreatedBy == me`) work on create and update.
+- Rule messages translated, with values: `e.AddError(field, "Only {0} on hand.", onHand)`.
+- `[ServerSet]`: values only rules set (a closing date), never sent by callers.
+- `[Unique(Within = ...)]`: unit numbers unique per building.
+- `ICrudReader<T>`: rules in strict layers (DDD) read other pages.
+- Clearer compile-time check for sortable computed columns, with a quick fix.
+
+**Templates 0.3.1 and AI kit 0.2.1** (December 2026): architecture tests that survive replacing the sample pages,
+and kit rules for reading other pages and child-page security.
+
 **Templates 0.3.0** (December 2026)
 - `dotnet new attritect-cleanarch --tenancy`: a multi-tenant SaaS app with a Tenants page, tenant-owned pages, a
   development sign-in per tenant and a tenant-isolation test.

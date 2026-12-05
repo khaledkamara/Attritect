@@ -12,7 +12,7 @@
     <PackageReleaseNotes>See CHANGELOG.md in the repository.</PackageReleaseNotes>
     <!-- Checks each package against the frameworks it claims and against the last published version (breaking changes). -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.1.0-preview.1</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.2.0</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <!-- The public repository; the package links follow it. Override with -p:EngineRepositoryUrl=... (e.g. after a move). -->

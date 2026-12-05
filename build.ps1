@@ -4,19 +4,19 @@
 
 .DESCRIPTION
     The examples repo (Attritect.Examples, a sibling folder) restores the engine packages
-    from artifacts/packages. Because local builds reuse the same version (default 0.1.0-dev), this
+    from artifacts/packages. Because local builds reuse the same version (default 0.3.0-dev), this
     script also removes that version of the engine packages from the NuGet global cache, so the
     examples always pick up the freshly packed bits.
 
 .EXAMPLE
     ./build.ps1
 .EXAMPLE
-    ./build.ps1 -Version 0.1.0-preview.1 -Configuration Release
+    ./build.ps1 -Version 0.3.0 -Configuration Release
 #>
 [CmdletBinding()]
 param(
     [string] $Configuration = 'Release',
-    [string] $Version = '0.1.0-dev',
+    [string] $Version = '0.3.0-dev',
     [switch] $SkipTests
 )
 

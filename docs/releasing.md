@@ -37,8 +37,11 @@ first four steps happen once, before the first publish.
 2. Tag: `git tag v0.2.0 && git push --tags`.
 3. The **Release** workflow builds, tests, packs and verifies that version, then waits in the `nuget` environment.
 4. Review and **approve** the publish job; it pushes the six free packages.
-5. After the first release, set `PackageValidationBaselineVersion` to it, so later versions are checked for
-   breaking changes against it.
+5. After the release, set `PackageValidationBaselineVersion` (`src/Directory.Build.props`) to it, so later versions
+   are checked for breaking changes against it. At the same time raise the development versions above it (they
+   must not be lower than the baseline): `VersionPrefix` in `Directory.Build.props`, the default in `build.ps1`, the
+   CI version in `.github/workflows/ci.yml`, `EngineVersion` in the pro repository's `Directory.Packages.props` and
+   `build.ps1`, and the local engine version in the examples' `build.ps1`.
 
 Locally, the same steps: `./build.ps1 -Version 0.2.0`, then `./scripts/publish.ps1 -Version 0.2.0`
 (a dry run), then with `-Push` and `NUGET_API_KEY` set.

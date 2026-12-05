@@ -3,14 +3,53 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
-## Unreleased
+## 0.3.0 (2026-12-06)
 
-### Changed
+Fixes and features found by building five apps with an AI assistant, one prompt each
+([prompt cookbook](https://attritect.io/cookbook.html)). Public APIs are compatible with 0.2.0 (checked by package
+validation); one security default changes, see Upgrading.
+
+### Upgrading from 0.2.0
+- **Child pages now follow their parent's row rules** (below). If a `[Parent]` page's parent has `[OwnRows]`,
+  `[ScopeBy]` or a row rule class, its entity needs a navigation to the parent entity: startup and analyzer CRUD019
+  say so. To keep the old behavior for a page, set `[Parent(typeof(...), InheritRowRules = false)]`.
+- Rule messages are translated now. If your rules translated them already (`CrudText.Translate`), nothing changes;
+  you can drop that call.
+- Analyzer CRUD019 is a new build error for the case above, so existing code can stop building until the
+  navigation is added or the page opts out.
+
+### Security
 - **Child pages follow their parent's row rules** (security). With `[OwnRows]`, `[ScopeBy]` or a row rule class on
   a parent page, a `[Parent]` child page now shows and changes only children of parents the caller can see. Before,
   `?f.dealId=` listed the activities of another rep's deal. Needs a navigation from the child entity to the parent
   entity: startup and the new analyzer CRUD019 report it when missing. Opt out per page with
   `[Parent(typeof(...), InheritRowRules = false)]`. `crud:{parent}:all` or `crud:{child}:all` lifts it.
+
+### Rules
+- Rule messages with values: `e.AddError(field, "Only {0} on hand.", onHand)` and `e.Cancel("Order {0} is shipped.",
+  number)`. The text is translated first, then the values are filled in for the request's culture. New `CrudMessage`
+  (text and values) on `BeforePageEvent.ErrorMessages` and `CancelMessage`; `Errors` and `CancelReason` keep giving the
+  English text, values filled in. `CrudService.Translate(CrudMessage)` and `TranslateErrors` are virtual.
+- `[ServerSet]`: a page-model value only the server sets (a closing date, a workflow status). Callers can't send
+  it: new rows start with the default, updates keep the stored value; page events see that value and may set it, and
+  the engine saves it. Before, such a value was saved only as a `[Field]`, which callers could also send. Startup
+  check and analyzer CRUD018: not on the key, a `[Field]` or a `[Computed]` value. Field writers cover it.
+- `ICrudReader<TModel>` in Abstractions: read another page from a rule (`GetAsync`, `FindAsync`, `ListAsync`) as the
+  caller sees it, without referencing Core, so strict layers (a DDD Application) can use it. `FindAsync` returns null
+  for an unknown or invisible row. Registered for every page; the engine's `CrudReader<TModel>` (virtual, delegates to
+  the page's `ICrudService<TModel>`) can be subclassed like services.
+
+### Unique values
+- `[Unique(Within = nameof(BuildingId))]`: unique among rows with the same value of another page property (unit
+  numbers per building), still per tenant. Message "{0} '{1}' is already used in this {2}." (Arabic included). The
+  remote check takes the other value from the query (`GET {page}/unique/number?value=101&buildingId=7`). New
+  `ICrudService.IsUniqueAsync` overload with the other values (default method, so other implementations keep
+  compiling) and a virtual `CrudService.ExistsWithValueAsync` overload with the scope. Startup check and analyzer
+  (CRUD003): `Within` must name another page property mapped to an entity column.
+
+### Compile-time checks
+- CRUD003 on a sortable `[Computed]` column now says "computed columns can't be sorted; remove Sortable", with a
+  quick fix that removes it. Before, it asked for a matching entity property.
 
 ### Fixed
 - Row rules that read through a navigation (`ICrudRowRule<Note>` returning `n => n.Folder.CreatedBy == id`) no longer
@@ -23,29 +62,9 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 - Arabic (Saudi) requests get the Umm al-Qura (Hijri) calendar on Linux, macOS and containers too. ICU defaults
   `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
 
-### Added
-- `ICrudReader<TModel>` in Abstractions: read another page from a rule (`GetAsync`, `FindAsync`, `ListAsync`) as the
-  caller sees it, without referencing Core, so strict layers (a DDD Application) can use it. `FindAsync` returns null
-  for an unknown or invisible row. Registered for every page; the engine's `CrudReader<TModel>` (virtual, delegates to
-  the page's `ICrudService<TModel>`) can be subclassed like services.
-- `[Unique(Within = nameof(BuildingId))]`: unique among rows with the same value of another page property (unit
-  numbers per building), still per tenant. Message "{0} '{1}' is already used in this {2}." (Arabic included). The
-  remote check takes the other value from the query (`GET {page}/unique/number?value=101&buildingId=7`). New
-  `ICrudService.IsUniqueAsync` overload with the other values (default method, so other implementations keep
-  compiling) and a virtual `CrudService.ExistsWithValueAsync` overload with the scope. Startup check and analyzer
-  (CRUD003): `Within` must name another page property mapped to an entity column.
-- CRUD003 on a sortable `[Computed]` column now says "computed columns can't be sorted; remove Sortable", with a
-  quick fix that removes it. Before, it asked for a matching entity property.
+### New public members
 - `ParentAttribute.InheritRowRules` (default true); virtual `PageRegistry.FindParentNavigation` and
   `MissingParentNavigation`, `CrudAccess.HasOwnRowRules`, `InheritedParent` and `ParentRowFilterAsync`.
-- `[ServerSet]`: a page-model value only the server sets (a closing date, a workflow status). Callers can't send
-  it: new rows start with the default, updates keep the stored value; page events see that value and may set it, and
-  the engine saves it. Before, such a value was saved only as a `[Field]`, which callers could also send. Startup
-  check and analyzer CRUD018: not on the key, a `[Field]` or a `[Computed]` value. Field writers cover it.
-- Rule messages with values: `e.AddError(field, "Only {0} on hand.", onHand)` and `e.Cancel("Order {0} is shipped.",
-  number)`. The text is translated first, then the values are filled in for the request's culture. New `CrudMessage`
-  (text and values) on `BeforePageEvent.ErrorMessages` and `CancelMessage`; `Errors` and `CancelReason` keep giving the
-  English text, values filled in. `CrudService.Translate(CrudMessage)` and `TranslateErrors` are virtual.
 - `CrudService`: virtual `RowScopeNeedsStore`, `EnsureInRowScopeInStoreAsync`, `ReadsThroughNavigation`,
   `OutsideRowScope`, and a `CommitAsync` overload with `inTransaction` (used only by writes that check row rules in
   the store; everything else still goes through the original `CommitAsync`).
