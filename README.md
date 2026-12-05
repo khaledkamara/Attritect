@@ -82,7 +82,7 @@ or start from a template: `dotnet new install Attritect.Templates`.
 
 ## Documentation
 
-The [guide](docs/README.md), in reading order:
+Website: **[attritect.io](https://attritect.io)**. The [guide](docs/README.md), in reading order:
 
 1. [Getting started](docs/guide/getting-started.md)
 2. [Pages and attributes](docs/guide/pages.md)

@@ -12,8 +12,8 @@ first four steps happen once, before the first publish.
    - generate a **new license signing key** there (`license-tool keygen --out <path outside every repo>`), put its
      public key in `Attritect.Pro/src/Licensing/LicenseVerifier.cs` (`VendorPublicKey`), and never reuse an older key.
 1. **Product name: done.** The name is **Attritect** ("the architecture engine for attribute-driven .NET apps").
-   USPTO and WIPO screening found no identical mark; nuget.org, GitHub and attritect.com were free when checked.
-   On the same day, before announcing anything: register **attritect.com**, create the **Attritect** GitHub
+   USPTO and WIPO screening found no identical mark; nuget.org, GitHub and attritect.com were free (attritect.io was bought) when checked.
+   On the same day, before announcing anything: register **attritect.io**, create the **Attritect** GitHub
    organization, and reserve the **Attritect** prefix on nuget.org (step 3). Have a trademark lawyer confirm, then
    file the mark in classes 9 and 42. (`./scripts/rename.ps1 -NewName <Name>` remains for a later rename.)
 2. **Repositories.** Push `Attritect` (public), `Attritect.Pro` (private) and `Attritect.Examples` (public). Then set

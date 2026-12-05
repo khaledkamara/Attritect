@@ -5,6 +5,7 @@ description: The architecture engine for attribute-driven .NET apps. One C# clas
 theme: jekyll-theme-cayman
 logo: /assets/attritect-icon-512.png
 lang: en
+url: https://attritect.io
 plugins:
   - jekyll-relative-links   # links to other .md pages become site links
   - jekyll-seo-tag          # page titles and descriptions for search engines

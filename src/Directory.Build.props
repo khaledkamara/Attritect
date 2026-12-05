@@ -20,7 +20,7 @@
     <EngineRepositoryUrl Condition="'$(EngineRepositoryUrl)' == ''">https://github.com/khaledkamara/Attritect</EngineRepositoryUrl>
   </PropertyGroup>
   <PropertyGroup Condition="'$(EngineRepositoryUrl)' != ''">
-    <PackageProjectUrl>$(EngineRepositoryUrl)</PackageProjectUrl>
+    <PackageProjectUrl>https://attritect.io</PackageProjectUrl>
     <RepositoryUrl>$(EngineRepositoryUrl)</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

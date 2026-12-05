@@ -45,7 +45,7 @@ dotnet new install Attritect.Templates
 dotnet new attritect-cleanarch -n MyApp      # or attritect-minimal, attritect-ntier, attritect-ddd
 ```
 
-- [Documentation](https://github.com/khaledkamara/Attritect/tree/main/docs): getting started, pages, security, localization
+- [Documentation](https://attritect.io): getting started, pages, security, localization
 - [Which packages do I need?](https://github.com/khaledkamara/Attritect/blob/main/docs/guide/packages.md)
 - [Examples](https://github.com/khaledkamara/Attritect.Examples) and [changelog](https://github.com/khaledkamara/Attritect/blob/main/CHANGELOG.md)
 
