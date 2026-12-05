@@ -17,6 +17,7 @@ public class CityEvents : CrudPageEvents<CityModel>
     protected override Task OnValidatingAsync(Validating<CityModel> e, CancellationToken ct)
     {
         if (e.Model.Population < 0) e.AddError("population", "Population can't be negative.");   // → 400
+        if (e.Model.Name.Length > 60) e.AddError("name", "Use at most {0} letters.", 60);       // with a value
         return Task.CompletedTask;
     }
 
@@ -27,6 +28,10 @@ public class CityEvents : CrudPageEvents<CityModel>
     }
 }
 ```
+
+Messages from `AddError` and `Cancel` are translation keys, like every text ([localization](localization.md)): add the
+English text to your resources with its translation. Values (`"Use at most {0} letters.", 60`) are filled in after
+translating, for the request's culture; a message without values is never formatted, so braces in it stay as written.
 
 | Before (can add errors or cancel) | After |
 |---|---|

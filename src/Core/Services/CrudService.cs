@@ -747,13 +747,32 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual void ThrowIfStopped(BeforePageEvent<TModel> e, bool cancelMeansForbidden = false)
     {
         ArgumentNullException.ThrowIfNull(e);
-        if (e.Errors.Count > 0)
-            throw new CrudValidationException(e.Errors);
+        if (e.ErrorMessages.Count > 0)
+            throw new CrudValidationException(TranslateErrors(e.ErrorMessages));
         if (e.IsCanceled)
         {
-            var reason = e.CancelReason ?? "The operation was canceled.";
+            var reason = e.CancelMessage is { } message ? Translate(message) : Context.Text.Translate("The operation was canceled.");
             throw cancelMeansForbidden ? new CrudForbiddenException(reason) : new CrudConflictException(reason);
         }
+    }
+
+    /// <summary>
+    /// Translates a message from a rule for the request's culture: the text is the key; values, if any, are filled in
+    /// after translating. A message without values is never formatted.
+    /// </summary>
+    protected virtual string Translate(CrudMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return message.Arguments.Count == 0
+            ? Context.Text.Translate(message.Text)
+            : Context.Text.Format(message.Text, [.. message.Arguments]);
+    }
+
+    /// <summary>Translates every field error from a rule (<see cref="Translate(CrudMessage)"/>).</summary>
+    protected virtual IReadOnlyDictionary<string, string[]> TranslateErrors(IReadOnlyDictionary<string, IReadOnlyList<CrudMessage>> errors)
+    {
+        ArgumentNullException.ThrowIfNull(errors);
+        return errors.ToDictionary(e => e.Key, e => e.Value.Select(Translate).ToArray(), StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -1057,7 +1076,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
 
         var validating = new Validating<TModel>(PageMetadata.Id, existingKey, model, Context.Services);
         await PublishBeforeAsync(validating, cancellationToken).ConfigureAwait(false);
-        foreach (var (field, messages) in validating.Errors)
+        foreach (var (field, messages) in TranslateErrors(validating.ErrorMessages))
             foreach (var message in messages)
                 Add(field, message);
 

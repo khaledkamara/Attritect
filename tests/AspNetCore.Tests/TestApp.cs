@@ -237,8 +237,47 @@ public sealed class GadgetRules : CrudPageEvents<GadgetModel>
         e.Model.Code == "BAD" ? throw new DomainRuleException("BAD isn't an allowed code.") : Task.CompletedTask;
 }
 
+/// <summary>A page whose rules send messages: translated like every other text, with values filled in.</summary>
+public class Reminder
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = "";
+    public bool Archived { get; set; }
+}
+
+[CrudPage("reminders", Entity = typeof(Reminder))]
+public class ReminderModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Title { get; set; } = "";
+
+    [Grid, Field]
+    public bool Archived { get; set; }
+}
+
+public sealed class ReminderRules : CrudPageEvents<ReminderModel>
+{
+    protected override Task OnValidatingAsync(Validating<ReminderModel> e, CancellationToken cancellationToken)
+    {
+        if (e.Model.Title == "TODO") e.AddError("title", "Write what to remember.");
+        if (e.Model.Title.Length > 10) e.AddError("title", "Use at most {0} letters.", 10);
+        if (e.Model.Title.Contains('{', StringComparison.Ordinal)) e.AddError("title", "Braces like {these} are kept as written.");
+        return Task.CompletedTask;
+    }
+
+    protected override Task OnDeletingAsync(Deleting<ReminderModel> e, CancellationToken cancellationToken)
+    {
+        if (e.Model.Archived) e.Cancel("Reminder {0} is archived.", e.Model.Title);
+        else if (e.Model.Title == "Keep") e.Cancel("Keep this reminder.");
+        return Task.CompletedTask;
+    }
+}
+
 public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
 {
+    public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<Widget> Widgets => Set<Widget>();
     public DbSet<Gadget> Gadgets => Set<Gadget>();
     public DbSet<Note> Notes => Set<Note>();

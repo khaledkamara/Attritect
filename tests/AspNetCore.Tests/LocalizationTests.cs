@@ -20,6 +20,10 @@ public sealed class TestLocalizerFactory : IStringLocalizerFactory
             ["Widget"] = "عنصر",
             ["Name"] = "الاسم",
             ["{0} '{1}' is already used."] = "{0} '{1}' مستخدم من قبل.",
+            ["Write what to remember."] = "اكتب ما تريد تذكره.",
+            ["Use at most {0} letters."] = "استخدم {0} حروف على الأكثر.",
+            ["Reminder {0} is archived."] = "التذكير {0} مؤرشف.",
+            ["Keep this reminder."] = "احتفظ بهذا التذكير.",
         };
 
         public LocalizedString this[string name] =>
@@ -122,5 +126,59 @@ public sealed class LocalizationTests : IAsyncLifetime
         var englishMessage = (await english.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").GetProperty("id")[0].GetString();
         Assert.Equal("'abc' isn't a valid whole number for 'id'.", englishMessage);
     }
-}
 
+    // ------------------------------------------------------------------ messages from page rules
+
+    private async Task<int> NewReminder(string title, bool archived = false)
+    {
+        using var response = await _app.Client.PostAsJsonAsync("/api/crud/reminders", new { title, archived }, Ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetInt32();
+    }
+
+    private async Task<string[]> TitleErrors(string language, string title)
+    {
+        using var response = await Client(language).PostAsJsonAsync("/api/crud/reminders", new { title }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        return [.. problem.GetProperty("errors").GetProperty("title").EnumerateArray().Select(m => m.GetString()!)];
+    }
+
+    private async Task<string> DeleteConflict(string language, int id)
+    {
+        using var response = await Client(language).DeleteAsync($"/api/crud/reminders/{id}", Ct);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString()!;
+    }
+
+    [Fact]
+    public async Task Rule_errors_are_translated_like_every_other_text()
+    {
+        Assert.Equal(["اكتب ما تريد تذكره."], await TitleErrors("ar-SA", "TODO"));
+        Assert.Equal(["Write what to remember."], await TitleErrors("en", "TODO"));
+    }
+
+    [Fact]
+    public async Task Rule_errors_fill_in_values_after_translating()
+    {
+        Assert.Equal(["استخدم 10 حروف على الأكثر."], await TitleErrors("ar-SA", "A very long title"));
+        Assert.Equal(["Use at most 10 letters."], await TitleErrors("en", "A very long title"));
+    }
+
+    [Fact]
+    public async Task A_message_without_values_is_never_formatted()
+    {
+        Assert.Equal(["Braces like {these} are kept as written."], await TitleErrors("ar-SA", "{x}"));
+    }
+
+    [Fact]
+    public async Task Cancel_reasons_are_translated_with_their_values()
+    {
+        var archived = await NewReminder("Old", archived: true);
+        var kept = await NewReminder("Keep");
+
+        Assert.Equal("التذكير Old مؤرشف.", await DeleteConflict("ar-SA", archived));
+        Assert.Equal("Reminder Old is archived.", await DeleteConflict("en", archived));
+        Assert.Equal("احتفظ بهذا التذكير.", await DeleteConflict("ar-SA", kept));
+    }
+}

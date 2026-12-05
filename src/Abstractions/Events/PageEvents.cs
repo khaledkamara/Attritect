@@ -90,34 +90,72 @@ public abstract class PageEvent<TModel> : IPageEvent where TModel : class
 /// <typeparam name="TModel">Page model.</typeparam>
 public abstract class BeforePageEvent<TModel> : PageEvent<TModel> where TModel : class
 {
-    private readonly Dictionary<string, List<string>> _errors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<CrudMessage>> _errors = new(StringComparer.Ordinal);
 
     /// <summary>Creates the event.</summary>
     protected BeforePageEvent(string page, object? id, TModel? model, IServiceProvider services) : base(page, id, model, services) { }
 
-    /// <summary>True once a handler called <see cref="Cancel"/>.</summary>
+    /// <summary>True once a handler called <see cref="Cancel(string)"/>.</summary>
     public bool IsCanceled { get; private set; }
 
-    /// <summary>Why the operation was canceled.</summary>
-    public string? CancelReason { get; private set; }
+    /// <summary>Why the operation was canceled, in English with its values filled in.</summary>
+    public string? CancelReason => CancelMessage?.ToString();
 
-    /// <summary>Field errors added by handlers, keyed by camelCase field name.</summary>
-    public IReadOnlyDictionary<string, string[]> Errors => _errors.ToDictionary(e => e.Key, e => e.Value.ToArray());
+    /// <summary>Why the operation was canceled, as given: the text (a translation key) and its values.</summary>
+    public CrudMessage? CancelMessage { get; private set; }
 
-    /// <summary>Stops the operation with a reason.</summary>
-    public void Cancel(string reason)
+    /// <summary>Field errors added by handlers, keyed by camelCase field name, in English with their values filled in.</summary>
+    public IReadOnlyDictionary<string, string[]> Errors =>
+        _errors.ToDictionary(e => e.Key, e => e.Value.Select(m => m.ToString()).ToArray());
+
+    /// <summary>Field errors as given: each text (a translation key) and its values. The engine translates them.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<CrudMessage>> ErrorMessages =>
+        _errors.ToDictionary(e => e.Key, e => (IReadOnlyList<CrudMessage>)e.Value.ToArray());
+
+    /// <summary>Stops the operation with a reason. The reason is translated like every other text.</summary>
+    public void Cancel(string reason) => Cancel(reason, []);
+
+    /// <summary>
+    /// Stops the operation with a reason that has values: <c>e.Cancel("Order {0} is shipped.", order.Number)</c>.
+    /// The reason is translated first, then the values are filled in for the request's culture.
+    /// </summary>
+    public void Cancel(string reason, params object?[] args)
     {
+        ArgumentNullException.ThrowIfNull(reason);
         IsCanceled = true;
-        CancelReason = reason;
+        CancelMessage = new CrudMessage(reason, args ?? []);
     }
 
-    /// <summary>Adds a field error; the operation stops with 400 after all handlers ran.</summary>
-    public void AddError(string field, string message)
+    /// <summary>
+    /// Adds a field error; the operation stops with 400 after all handlers ran. The message is translated like every
+    /// other text.
+    /// </summary>
+    public void AddError(string field, string message) => AddError(field, message, []);
+
+    /// <summary>
+    /// Adds a field error with values: <c>e.AddError("quantity", "Only {0} on hand.", onHand)</c>. The message is
+    /// translated first, then the values are filled in for the request's culture.
+    /// </summary>
+    public void AddError(string field, string message, params object?[] args)
     {
         ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(message);
         if (!_errors.TryGetValue(field, out var list)) _errors[field] = list = [];
-        list.Add(message);
+        list.Add(new CrudMessage(message, args ?? []));
     }
+}
+
+/// <summary>
+/// A message from a rule: the text, which is a translation key with an English fallback, and the values for its
+/// <c>{0}</c> placeholders. A message without values is never formatted, so braces in it stay as written.
+/// </summary>
+/// <param name="Text">The English text, used as the translation key.</param>
+/// <param name="Arguments">The values for the placeholders, if any.</param>
+public record CrudMessage(string Text, IReadOnlyList<object?> Arguments)
+{
+    /// <summary>The English text with its values filled in (invariant culture).</summary>
+    public override string ToString() =>
+        Arguments.Count == 0 ? Text : string.Format(System.Globalization.CultureInfo.InvariantCulture, Text, [.. Arguments]);
 }
 
 /// <summary>Before a list is read. Change <see cref="Query"/> or add filters on the page model (applied in SQL).</summary>

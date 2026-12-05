@@ -72,7 +72,7 @@ for character:
 | Search label | `[Search(Label = ...)]`, else the field label above |
 | Enum value | `[Display(Name = ...)]` on the member, else the **member name as written** (`LowerIsBetter`) |
 | Placeholder, row-action label | as written in the attribute |
-| Messages from page events | the text passed to `e.AddError(...)` or `e.Cancel(...)` |
+| Messages from page events | the text passed to `e.AddError(...)` or `e.Cancel(...)`, with `{0}` placeholders when values are given (`e.AddError("quantity", "Only {0} on hand.", onHand)`) |
 | Engine messages | the English message with `{0}` placeholders, e.g. `{0} is required.` |
 
 To show friendlier English and a translation, give the text once in the attribute (`[Field(Label = "Length (m)")]`,

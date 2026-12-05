@@ -10,10 +10,17 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
   fail creates and updates with a NullReferenceException (500). Navigations aren't loaded on the row being written, so
   such a rule is now checked in the database after the save, inside the save's transaction (rolled back with a 403
   when the row is outside it). Rules on the row's own columns are still checked before the save.
+- Messages from page rules (`e.AddError`, `e.Cancel`) are translated, as the localization guide already said: the
+  text is the key, as for every other text. They were passed through as written, so an Arabic request got English rule
+  messages. Messages a rule already translated itself pass through unchanged.
 - Arabic (Saudi) requests get the Umm al-Qura (Hijri) calendar on Linux, macOS and containers too. ICU defaults
   `ar-SA` to Gregorian, so the schema reported `gregorian` there; `CrudText.UsesUmAlQura` (virtual) now checks the region.
 
 ### Added
+- Rule messages with values: `e.AddError(field, "Only {0} on hand.", onHand)` and `e.Cancel("Order {0} is shipped.",
+  number)`. The text is translated first, then the values are filled in for the request's culture. New `CrudMessage`
+  (text and values) on `BeforePageEvent.ErrorMessages` and `CancelMessage`; `Errors` and `CancelReason` keep giving the
+  English text, values filled in. `CrudService.Translate(CrudMessage)` and `TranslateErrors` are virtual.
 - `CrudService`: virtual `RowScopeNeedsStore`, `EnsureInRowScopeInStoreAsync`, `ReadsThroughNavigation`,
   `OutsideRowScope`, and a `CommitAsync` overload with `inTransaction` (used only by writes that check row rules in
   the store; everything else still goes through the original `CommitAsync`).
