@@ -5,6 +5,7 @@ multi-tenancy, permissions and soft delete, with no controller and no per-page v
 
 **Start here:** [Why Attritect](why-attritect.md) (how much code and time it saves) and
 [Which packages do I need?](guide/packages.md) (what each package does, required vs optional, per layer).
+Also: [Security by design](security-by-design.md) (what the engine enforces, with its tests) and the [roadmap](roadmap.md).
 
 ## Guide
 

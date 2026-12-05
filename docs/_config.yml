@@ -1,0 +1,16 @@
+# GitHub Pages (Jekyll) configuration for the Attritect documentation site.
+# Settings → Pages → Source: "Deploy from a branch", branch main, folder /docs.
+title: Attritect
+description: The architecture engine for attribute-driven .NET apps. One C# class gives a secure CRUD API.
+theme: jekyll-theme-cayman
+logo: /assets/attritect-icon-512.png
+lang: en
+plugins:
+  - jekyll-relative-links   # links to other .md pages become site links
+  - jekyll-seo-tag          # page titles and descriptions for search engines
+  - jekyll-sitemap          # sitemap.xml
+relative_links:
+  enabled: true
+  collections: false
+exclude:
+  - releasing.md            # the vendor's release guide stays in the repository only

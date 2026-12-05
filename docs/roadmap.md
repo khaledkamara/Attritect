@@ -1,0 +1,39 @@
+# Roadmap
+
+Attritect is in preview. This is the direction, not a promise of dates; feedback changes the order. Ideas and
+requests: open an issue or a discussion on GitHub.
+
+## Shipped
+
+**0.1.0-preview.2** (December 2026)
+- Pages the API only reads (`ApiReadOnly`), lockable role pages, optional permission checks inside the service.
+- After-commit handlers that wait for your own transaction; EF Core retry strategies (`EnableRetryOnFailure`).
+- Built-in Arabic for the engine's messages and translatable validation messages.
+- Arabic-aware search (أحمد / احمد, ة / ه, diacritics) and Arabic-Indic and Persian digits in filters.
+- Fixes for global unique checks and ASP.NET Identity.
+- Templates: minimal, Clean Architecture, N-tier, DDD and a page item template (`Attritect.Templates`).
+
+**0.1.0-preview.1** (December 2026): the first public packages.
+
+## Next
+
+- **Multi-tenant option for the templates**, with a tenant leak check in the generated tests.
+- **The acting user and tenant outside HTTP requests**: Blazor circuits and background jobs.
+- **A complete unit of work**: retries for multi-save operations, after-commit hooks.
+- **Bilingual display fields**: lookups and grids show `NameAr` or `NameEn` by the user's language.
+- **PostgreSQL** in the engine's test runs, and restoring rows under their old key there.
+- Smaller items: composite unique checks, cascade delete for owned child rows, display text for link pages, behaviors
+  around every service call, a correlation id on audit entries.
+
+## Later
+
+- Built-in translations in more languages (contributions welcome: one JSON file per language).
+- More calendars: Persian (Solar Hijri), Hebrew, Thai Buddhist, Japanese.
+- A SaaS template: tenants, sign-in, roles and Arabic/English, ready to run.
+- .NET 11 as a second target; .NET Standard 2.0 for the contract and attribute packages; an upgrade guide from .NET 8/9.
+- An AI docs endpoint so coding assistants read the current API.
+
+## Attritect Pro
+
+Commercial add-ons on the free engine: a Blazor admin UI for every page, audit history with restore, and Excel/CSV
+import and export. Coming after the free launch.

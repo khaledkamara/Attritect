@@ -95,6 +95,8 @@ The [guide](docs/README.md), in reading order:
 10. [Clean Architecture](docs/guide/clean-architecture.md)
 
 New here? [Why Attritect](docs/why-attritect.md) and [which packages you need](docs/guide/packages.md).
+Security: [what the engine enforces](docs/security-by-design.md) and [how to report a problem](SECURITY.md).
+Where it's going: the [roadmap](docs/roadmap.md).
 The full design and roadmap are in [docs/design.md](docs/design.md); changes are in the [changelog](CHANGELOG.md).
 Example apps (Clean Architecture, database-first, minimal) are in the **Attritect.Examples** repository.
 
