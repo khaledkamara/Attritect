@@ -130,8 +130,37 @@ public sealed class QueryTranslationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Unknown_filter_keys_and_empty_values_are_ignored() =>
-        Assert.Equal(4, (await SearchAsync(("nope", "x"), ("name", ""))).Length);
+    public async Task Empty_filter_values_are_ignored() =>
+        Assert.Equal(4, (await SearchAsync(("name", ""))).Length);
+
+    [Theory]
+    [InlineData("nope")]
+    [InlineData("price")]       // a range: only price.from / price.to
+    [InlineData("name.from")]   // not a range
+    [InlineData("id")]          // a column, but not searchable
+    public async Task Unknown_filter_key_is_a_validation_error(string key)
+    {
+        var ex = await Assert.ThrowsAsync<CrudValidationException>(() => SearchAsync((key, "1")));
+        Assert.True(ex.Errors.ContainsKey(key));
+    }
+
+    [Fact]
+    public async Task Filter_keys_ignore_case() =>
+        Assert.Equal(["Hammer"], await SearchAsync(("NAME", "amm")));
+
+    [Fact]
+    public async Task Unknown_filter_keys_are_ignored_when_rejection_is_off()
+    {
+        await using var fx = new EngineFixture(o => o.RejectUnknownFilters = false);
+        await using var scope = fx.Scope();
+        var service = scope.ServiceProvider.GetRequiredService<ICrudService<ProductModel>>();
+        var result = await service.ListAsync(new PageQuery
+        {
+            Filters = new Dictionary<string, string> { ["nope"] = "x" },
+            Size = 100,
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(4, result.Items.Count);
+    }
 
     [Fact]
     public async Task Invalid_filter_value_is_a_validation_error()

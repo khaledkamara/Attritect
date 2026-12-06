@@ -39,7 +39,10 @@ Pro packages add audit (`{page}/{id}/history`, ...) and import/export (`{page}/e
 
 The answer: `{ "items": [...], "total": 42, "page": 2, "size": 20 }`.
 
-Unknown filter keys are ignored; a value that doesn't parse (e.g. `f.population=abc`) is a 400.
+A filter on a field that isn't searchable (`f.nope=1`, or `f.population=5` on a `Between` field) is a 400, like an
+unknown sort; so is a value that doesn't parse (e.g. `f.population.from=abc`). A `Listing` event that reads a key of
+its own accepts it with `e.AcceptFilter("overdue")`. `RejectUnknownFilters = false` in the engine options ignores
+unknown keys instead (the behavior before 0.3.2).
 
 ## Errors
 

@@ -247,7 +247,8 @@ took a compiled `Func<>`. Every list, search and count therefore loaded **the wh
 Pipeline for `GET /api/crud/{page}?page=2&size=20&sort=name:asc&f.name=ali&f.cityId=3`:
 
 1. **Resolve page** → cached `PageMetadata` (built once at startup, stored in a `FrozenDictionary`).
-2. **Bind filters.** Only keys declared with `[Search]` are accepted. Unknown keys are ignored, and the
+2. **Bind filters.** Only keys declared with `[Search]` (or accepted by a `Listing` handler) are accepted. An unknown key returns 400
+   (`RejectUnknownFilters = false` ignores it), and the
    value is parsed to the property type (a bad value returns 400 with a field error).
 3. **Build the predicate** from real expression trees:
    `Expression.Property(param, "Name")` + `string.Contains` (EF translates it to `LIKE`), typed

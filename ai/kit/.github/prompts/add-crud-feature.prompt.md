@@ -1,6 +1,6 @@
 ---
 mode: agent
-description: Add a complete Attritect CRUD feature (entity, migration, page, translations, tests)
+description: Add a complete Attritect CRUD feature (entity, page, rules, translations, tests)
 ---
 
 Add a complete CRUD feature to this Attritect project: ${input:feature:What should the feature manage? e.g. "pools: name, length, indoor"}.

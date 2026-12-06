@@ -3,6 +3,30 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
+## 0.3.2 (2026-12-06)
+
+Unknown list filters are refused. Public APIs are compatible with 0.3.0 (checked by package validation); one behavior
+changes, see Upgrading.
+
+### Upgrading from 0.3.1
+- **A filter on a field that isn't searchable answers 400** (`f.nope=1`, `f.price=5` on a `Between` field,
+  `f.name.from=a` on a field that isn't a range), with the error under that key, like an unknown sort. Before, the
+  engine ignored it and returned every row, so a typo in a filter looked like "no filter". A `Listing` handler that
+  reads a key of its own accepts it with `e.AcceptFilter("key")`. To keep the old behavior, set
+  `RejectUnknownFilters = false` in `AddCrudEngine` options.
+- The same check applies to `ICrudReader<T>.ListAsync` and `ICrudService<T>.ListAsync` called from your code: a
+  rule that filters on a field that isn't `[Search]` (lookups and parents are) now throws a validation error instead
+  of silently reading every row. Add `[Search]` to that property, or filter another way.
+
+### New public members
+- `CrudEngineOptions.RejectUnknownFilters` (default true).
+- `Listing<TModel>.AcceptFilter(string)` and `AcceptedFilters`.
+- `CrudService.EnsureKnownFilters(PageQuery, IReadOnlyCollection<string>)` and `IsKnownFilter(string)` (virtual).
+
+### Found by
+The before/after benchmark: an API contract asked for 400 on an unknown filter, and the AI had to write a base class
+for every page's events to get it.
+
 ## 0.3.1 (2026-12-06)
 
 A fix for requests in languages that write numbers differently. Public APIs are compatible with 0.3.0 (checked by

@@ -1,104 +1,153 @@
 ---
 name: attritect-add-feature
-description: Add a complete CRUD feature to an Attritect project end to end - entity, EF configuration, migration, page model, rules, translations, tests - and prove it with build and tests. Use when asked to add a new screen, list, or "manage X" feature.
+description: Add one or more complete CRUD features to an Attritect project end to end - entities, EF configuration, page models, lookups, rules, translations, tests - and prove it with build and tests. Use when asked to add a new screen, list, or "manage X" feature, or to build a set of features.
 ---
 
 # Add a complete CRUD feature
 
-Follow the steps in order. Use the project names from `AGENTS.md` ("This project"). Don't skip the last step.
+This skill has what a typical feature needs: read it alone for a whole feature. Open another skill only for what it
+doesn't cover:
 
-## 0. Understand the request
+| Only when you need | Skill |
+|---|---|
+| Every `[CrudPage]` / property option | `attritect-crud-page` |
+| Master-detail (`[Parent]`), row actions, computed values (`PageMapper`) | `attritect-relations` |
+| Handlers for many pages, behaviors, several saves in one transaction | `attritect-rules` |
+| Roles and permissions, restricted fields, row rules, custom data access | `attritect-security` |
+| Arabic search, right to left, dates | `attritect-localization` |
 
-Write down, before coding:
+Use the project names in `AGENTS.md` ("This project"). The examples are the public API: you don't need to look
+inside the Attritect packages.
 
-- **Name**: page id (plural, lowercase, dashes: `session-types`), entity name (singular: `SessionType`).
-- **Fields**: name, type, required or optional, max length, unique, default value.
-- **Tenancy**: `Tenant` (each customer's own), `Shared` (host-maintained) or `SharedWithTenantRows`.
-- **Relations**: lookups to other pages, or a parent (master-detail).
-- **Rules**: validations or blocked deletes that attributes can't express.
-- **Who**: which roles get view / create / update / delete.
+## 0. Decide, before coding
 
-If any of these is unclear and matters, ask. Otherwise choose the safe default (`Tenant`, required text with
-`SafeText(100)`) and say so in your report.
+For each page: id (plural, lowercase, dashes: `session-types`), entity (`SessionType`), fields (type, required, max
+length, unique, default), tenancy (`Tenant`, `Shared`, `SharedWithTenantRows`), lookups, rules. If something unclear
+matters, ask; otherwise choose the safe default (`Tenant`, required text with `SafeText(100)`) and say so in the report.
 
-Look at one existing page in this project (model, entity, configuration) and follow its style and folders.
-
-## 1. Entity (Domain project)
+## 1. Entities (Domain) and EF (Infrastructure)
 
 ```csharp
-public class SessionType : IFullAudited          // if the project uses Attritect.Contracts audit fields
+public class Course
 {
     public int Id { get; set; }
-    public int TenantId { get; set; }            // Tenant / SharedWithTenantRows pages: the tenant column from AGENTS.md
-    public string Name { get; set; } = "";
-    public int DurationMinutes { get; set; }
-    // audit fields required by IFullAudited, copied from an existing entity
+    public int TenantId { get; set; }                 // Tenant / SharedWithTenantRows pages; never a [Field]
+    public string Title { get; set; } = "";
+    public CourseLevel Level { get; set; }
+    public decimal? Price { get; set; }
+    public int CategoryId { get; set; }
+    public Category Category { get; set; } = null!;   // navigation: lookups and flattened columns use it
+}
+
+public enum CourseLevel { Beginner = 1, Advanced = 2 }   // start at 1: 0 is "not sent"
+```
+
+- Add a `DbSet<T>` to the DbContext and an `IEntityTypeConfiguration<T>`: max lengths matching `[SafeText(n)]`,
+  `HasPrecision` for decimals, relationships (`OnDelete(DeleteBehavior.Restrict)` when a rule blocks the delete), a
+  unique index per `[Unique]` (include `TenantId` for per-tenant uniqueness).
+- **Migrations**: follow "Schema changes" in `AGENTS.md`. If the project has no migrations yet, add none:
+  development creates the tables from the model. If it has migrations, add one
+  (`dotnet ef migrations add Add<Feature> --project <Infrastructure> --startup-project <Web>`) and check it only
+  touches the new tables. If one owner adds migrations, add none and say what's needed.
+
+## 2. Page models (Application)
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Attritect.Abstractions;
+
+[CrudPage("courses", Entity = typeof(Course), Title = "Courses", ItemTitle = "Course",
+    DefaultSort = "Title", LookupText = "Title", Tenancy = TenantScope.Tenant)]
+public class CourseModel
+{
+    public int Id { get; set; }
+
+    [Grid(Sortable = true), Search(Op.Contains), Field, Required, SafeText(150), Unique]
+    public string Title { get; set; } = "";
+
+    [Grid, Search(Op.In), Field]
+    public CourseLevel Level { get; set; } = CourseLevel.Beginner;     // initializer = the form's starting value
+
+    [Grid(Sortable = true), Search(Op.Between), Field, Range(typeof(decimal), "0", "100000")]
+    public decimal? Price { get; set; }                                 // nullable = optional
+
+    [Lookup(typeof(CategoryModel)), Field(Label = "Category"), Required]
+    public int CategoryId { get; set; }                                 // a lookup: searchable with Eq, checked on save
+
+    [Grid(Title = "Category", Sortable = true)]
+    public string? CategoryName { get; set; }                           // flattened: Category.Name, in SQL
 }
 ```
 
-Plain class. Domain references nothing except `Attritect.Contracts`.
+- Names match the entity, or start with a navigation (`CategoryName`). Only `[Field]` properties are written; never
+  the key, audit fields or `TenantId`.
+- Enum labels: `[Display(Name = "Beginner")]` on the members (namespace `System.ComponentModel.DataAnnotations`).
+- The API filters only on `[Search]` properties (lookups and parents count): `?f.title=web`, `?f.price.from=10`,
+  `?f.level=Beginner,Advanced`. Any other `f.*` key is a 400, like a sort on a column that isn't `Sortable`.
+- The engine already does: paging, sorting, filtering in SQL, 404 for other tenants' rows, 400 for a missing,
+  hidden or deleted lookup row, `[Unique]` checks, `[Range]` / `[Required]` / `[SafeText]` messages.
 
-## 2. EF configuration and DbSet (Infrastructure project)
+## 3. Rules (only what attributes can't say)
 
-First check `AGENTS.md` ("Schema changes"): if one person or agent owns the schema, write the entity and configuration
-as asked but don't add the migration; report what's needed instead.
+One events class next to the page; found automatically.
 
-- Add `DbSet<SessionType>` to the DbContext.
-- Add an `IEntityTypeConfiguration<SessionType>`: table name, max lengths matching `[SafeText(n)]`, required columns,
-  relationships, and a unique index for each `[Unique]` property (include the tenant column for per-tenant uniqueness).
+```csharp
+public class CategoryEvents(ICrudReader<CourseModel> courses) : CrudPageEvents<CategoryModel>
+{
+    protected override Task OnValidatingAsync(Validating<CategoryModel> e, CancellationToken ct)
+    {
+        if (e.Model.Name.StartsWith('-')) e.AddError("name", "A name can't start with a dash.");   // 400 on that field
+        return Task.CompletedTask;
+    }
 
-## 3. Migration (unless "Schema changes" in `AGENTS.md` says otherwise)
-
-```bash
-dotnet ef migrations add Add<Entity> --project <Infrastructure project> --startup-project <Web project>
+    protected override async Task OnDeletingAsync(Deleting<CategoryModel> e, CancellationToken ct)
+    {
+        var used = await courses.ListAsync(new PageQuery
+        {
+            Size = 1,
+            Filters = new Dictionary<string, string> { ["categoryId"] = Convert.ToString(e.Id, CultureInfo.InvariantCulture)! },
+        }, ct);
+        if (used.Total > 0) e.Cancel("The category has courses.");                                // 409
+    }
+}
 ```
 
-Open the generated migration and check it only contains the new table, keys and indexes. If it touches unrelated
-tables, stop and report instead of applying it.
+- Other hooks: `OnCreatingAsync` / `OnUpdatingAsync` (change `e.Model`; `e.Original` on update), `OnListingAsync`.
+- `ICrudReader<T>` reads as the caller (tenant and rules apply). `FindAsync(id)` returns null for a row the caller
+  can't see: leave that case to the engine's lookup check. `ListAsync` filters like the API: `[Search]` fields only.
+- Error field names are camelCase JSON names. Messages are English translation keys; values go in as arguments
+  (`e.AddError("seats", "Only {0} seats left.", left)`), never concatenated.
+- A value only the rule sets: `[ServerSet]` without `[Field]`, set in `OnCreatingAsync`.
 
-## 4. Page model (Application project)
+## 4. Translations
 
-Follow `.claude/skills/attritect-crud-page/SKILL.md`. Relations: `.claude/skills/attritect-relations/SKILL.md`.
+Every new title, label, enum label and message is a key **spelled exactly as the English text**. Add one line per
+text to each `SharedResource.<culture>.resx` that isn't English, with your edit tool (no scripts), before `</root>`:
 
-## 5. Rules (only if needed)
-
-Follow `.claude/skills/attritect-rules/SKILL.md`: a `CrudPageEvents<TModel>` class next to the page.
-
-## 6. Permissions and custom code
-
-Follow `.claude/skills/attritect-security/SKILL.md`. Give the agreed roles their `crud:{page}:{action}` permissions
-where this project defines roles (seed data or role setup). Page models and events need no checks of their own. Any
-**custom** code for the feature (a service, job or report that calls `ICrudService` or EF directly) is not protected by
-the engine: filter by tenant and check the permission explicitly, as the security skill shows.
-
-## 7. Translations
-
-Follow `.claude/skills/attritect-localization/SKILL.md`: every new title, label, enum label and message, in every
-culture.
-
-## 8. Tests
-
-Add tests next to the existing page tests, in the same style:
-
-- create → list → update → delete round trip over the API;
-- a required field missing → 400 naming the field;
-- a duplicate `[Unique]` value → 400;
-- for `Tenant` pages: another tenant's row → 404;
-- each page-event rule (one test per rule);
-- custom code, if any: another tenant's data stays invisible, and a user without the permission is refused.
-
-## 9. Prove it
-
-```bash
-dotnet build
-dotnet test
+```xml
+  <data name="The category has courses." xml:space="preserve"><value>التصنيف يحتوي على دورات.</value></data>
 ```
 
-- Do this once, after every step above is written; build earlier only when you need the compiler's answer.
-- Fix every error and every CRUD0xx diagnostic; don't suppress them.
-- Run the tests until they pass, rerunning only the failing tests while you fix them. If a failure is outside this feature, report it rather than changing unrelated code.
+Escape `&` as `&amp;`. The engine already translates its own messages and validation texts.
 
-## 10. Report
+## 5. Tests
 
-List the files added and changed, the tenancy and defaults you chose, the permissions to grant, and the build and
-test results. Mention anything you assumed.
+Follow the existing tests' style and factory (the project's `AppFactory` / tenant clients). Per page, keep it short:
+
+- create → get → list (one filter, one sort) → update → delete;
+- a missing required field → 400 naming it; a duplicate `[Unique]` → 400;
+- each rule: one test that breaks it (400 or 409) and, where useful, one that passes;
+- tenant pages: another tenant gets 404 on get, update and delete and doesn't see the row in lists (the template's
+  `TenancyTests` has a helper for this; call it for every tenant page).
+
+## 6. Prove it, once
+
+1. `dotnet build` when the whole change is written (and earlier only when you need the compiler's answer). Fix every
+   error and CRUD0xx diagnostic; never suppress one.
+2. `dotnet test`, run as it is: no pipes, redirects or log files. Failures print the test name, Expected and Actual.
+3. Fix, then run `dotnet test` again. If a failure is outside this feature, report it instead of changing unrelated code.
+
+## 7. Report
+
+Files added and changed, the tenancy and defaults you chose, the permissions to grant (`crud:{page}:{action}`), and
+the build and test results. Mention anything you assumed.

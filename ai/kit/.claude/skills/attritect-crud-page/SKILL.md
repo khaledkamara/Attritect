@@ -57,7 +57,7 @@ public class PoolModel
 | You want | Write |
 |---|---|
 | A list column | `[Grid]`, add `Sortable = true` to allow sorting, `Title`, `Format = "N0"` |
-| A search filter | `[Search(Op.X)]`: `Contains`/`StartsWith` (text only), `Eq`, `NotEq`, `Gt`, `Gte`, `Lt`, `Lte`, `Between`, `In`, `IsNull` |
+| A search filter | `[Search(Op.X)]`: `Contains`/`StartsWith` (text only), `Eq`, `NotEq`, `Gt`, `Gte`, `Lt`, `Lte`, `Between`, `In`, `IsNull`. The API refuses `f.*` filters on any other property (400) |
 | A form field | `[Field]`, with `Label`, `Type`, `Order`, `Placeholder` |
 | Required | `[Required]` (non-nullable numbers, enums and dates are required automatically) |
 | Optional | a nullable type: `int?`, `string?`, `MyEnum?` |

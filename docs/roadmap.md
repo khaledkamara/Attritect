@@ -9,6 +9,9 @@ requests: open an issue or a discussion on GitHub.
 
 ## Shipped
 
+**0.3.2** (December 2026): a filter on a field that isn't searchable answers 400, like an unknown sort, instead of
+being ignored (a typo no longer returns every row).
+
 **0.3.1** (December 2026): decimal `[Range]` limits work in Arabic, German, French and every other language
 (before, saving such a page failed with a 500).
 

@@ -89,8 +89,10 @@ public sealed class HttpApiTests : IAsyncLifetime
         using var badSort = await Client.GetAsync(new Uri("/api/crud/widgets?sort=locked", UriKind.Relative), Ct);
         using var badPage = await Client.GetAsync(new Uri("/api/crud/widgets?page=x", UriKind.Relative), Ct);
         using var badId = await Client.GetAsync(new Uri("/api/crud/widgets/abc", UriKind.Relative), Ct);
+        using var badFilter = await Client.GetAsync(new Uri("/api/crud/widgets?f.nope=1", UriKind.Relative), Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, badSort.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, badFilter.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, badPage.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, badId.StatusCode);
     }

@@ -10,6 +10,7 @@
   "This {0} would be outside the rows you may change.": "لا يمكن حفظ {0} خارج الصفوف المسموح لك بتعديلها.",
   "You can't check '{0}'.": "لا يمكنك التحقق من '{0}'.",
   "You can't filter on '{0}'.": "لا يمكنك التصفية حسب '{0}'.",
+  "'{0}' isn't a searchable field.": "'{0}' ليس حقلًا قابلًا للبحث.",
   "You can't sort on '{0}'.": "لا يمكنك الترتيب حسب '{0}'.",
   "You don't have permission for this action on '{0}'.": "ليست لديك صلاحية لهذا الإجراء في '{0}'.",
   "{0} '{1}' doesn't exist.": "{0} '{1}' غير موجود.",

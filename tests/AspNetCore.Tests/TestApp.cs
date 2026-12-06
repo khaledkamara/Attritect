@@ -52,7 +52,7 @@ public class WidgetArchiveModel
 {
     public int Id { get; set; }
 
-    [Grid, Field, Required, SafeText(40)]
+    [Grid, Search, Field, Required, SafeText(40)]
     public string Name { get; set; } = "";
 }
 

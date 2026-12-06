@@ -164,6 +164,7 @@ public sealed class Listing<TModel>(string page, PageQuery query, IServiceProvid
     where TModel : class
 {
     private readonly List<Expression<Func<TModel, bool>>> _filters = [];
+    private readonly HashSet<string> _acceptedFilters = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The request; handlers may replace it.</summary>
     public PageQuery Query { get; set; } = query;
@@ -176,6 +177,19 @@ public sealed class Listing<TModel>(string page, PageQuery query, IServiceProvid
     {
         ArgumentNullException.ThrowIfNull(filter);
         _filters.Add(filter);
+    }
+
+    /// <summary>Filter keys (without <c>f.</c>) that handlers read themselves, so the engine doesn't reject them.</summary>
+    public IReadOnlyCollection<string> AcceptedFilters => _acceptedFilters;
+
+    /// <summary>
+    /// Accepts a filter key this handler reads itself, e.g. <c>e.AcceptFilter("overdue")</c> for <c>?f.overdue=true</c>.
+    /// Without it the engine answers 400 for a filter on a field that isn't searchable.
+    /// </summary>
+    public void AcceptFilter(string key)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        _acceptedFilters.Add(key);
     }
 }
 

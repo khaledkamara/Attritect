@@ -65,6 +65,12 @@ public class TicketEvents(EventLog log) : CrudPageEvents<TicketModel>
     protected override Task OnListingAsync(Listing<TicketModel> e, CancellationToken cancellationToken)
     {
         e.AddFilter(m => m.Priority < 9); // filter on the page model, applied in SQL
+        if (e.Query.Filters.TryGetValue("urgent", out var urgent))
+        {
+            e.AcceptFilter("urgent"); // a key this handler reads itself: the engine must not reject it
+            if (urgent == "true") e.AddFilter(m => m.Priority >= 5);
+        }
+
         return Task.CompletedTask;
     }
 

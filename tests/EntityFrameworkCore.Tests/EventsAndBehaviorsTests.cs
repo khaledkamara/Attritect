@@ -89,6 +89,17 @@ public sealed class EventsAndBehaviorsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Listing_can_accept_its_own_filter_key()
+    {
+        await Create("calm", priority: 1);
+        await Create("hot", priority: 6);
+
+        var list = await Tickets(s => s.ListAsync(new PageQuery { Filters = new Dictionary<string, string> { ["urgent"] = "true" } }, Ct));
+
+        Assert.Equal(["hot"], list.Items.Select(t => t.Title));
+    }
+
+    [Fact]
     public async Task Viewing_cancel_is_403()
     {
         var created = await Create("private");

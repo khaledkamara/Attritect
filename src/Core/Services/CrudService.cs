@@ -421,6 +421,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         await PublishBeforeAsync(listing, cancellationToken).ConfigureAwait(false);
         ThrowIfStopped(listing, cancelMeansForbidden: true);
         query = listing.Query;
+        EnsureKnownFilters(query, listing.AcceptedFilters);
         EnsureParentFilter(query);
 
         var (page, size) = Context.Query.NormalizePaging(query.Page, query.Size);
@@ -1230,6 +1231,33 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return await source.IsVisibleAsync(value, cancellationToken).ConfigureAwait(false)
             ? null
             : Context.Text.Format("{0} '{1}' doesn't exist.", Context.Text.Translate(property.Label), value);
+    }
+
+    /// <summary>
+    /// Filters must name a searchable field (<c>name</c>, or <c>name.from</c> / <c>name.to</c> for a range), or a key a
+    /// <c>Listing</c> handler accepted; otherwise 400, like an unknown sort. Off with
+    /// <see cref="CrudEngineOptions.RejectUnknownFilters"/> = false.
+    /// </summary>
+    protected virtual void EnsureKnownFilters(PageQuery query, IReadOnlyCollection<string> accepted)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(accepted);
+        if (!Context.Services.GetRequiredService<CrudEngineOptions>().RejectUnknownFilters) return;
+        foreach (var key in query.Filters.Keys)
+        {
+            if (accepted.Contains(key, StringComparer.OrdinalIgnoreCase) || IsKnownFilter(key)) continue;
+            throw new CrudValidationException(key, Context.Text.Format("'{0}' isn't a searchable field.", key));
+        }
+    }
+
+    /// <summary>Whether a filter key names a searchable field of this page.</summary>
+    protected virtual bool IsKnownFilter(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return PageMetadata.Properties.Any(p => p.Search is { } search && (search.Op == Op.Between
+            ? string.Equals(key, p.JsonName + ".from", StringComparison.OrdinalIgnoreCase)
+              || string.Equals(key, p.JsonName + ".to", StringComparison.OrdinalIgnoreCase)
+            : string.Equals(key, p.JsonName, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>On child pages, listing needs the parent filter (unless the parent says otherwise).</summary>

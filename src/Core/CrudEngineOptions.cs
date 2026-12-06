@@ -63,6 +63,13 @@ public class CrudEngineOptions
     public virtual bool CaseInsensitiveText { get; set; }
 
     /// <summary>
+    /// True (default): a list request with an <c>f.*</c> filter on a field that isn't searchable answers 400, like an
+    /// unknown sort. A <c>Listing</c> handler that reads its own filter key accepts it with
+    /// <c>e.AcceptFilter("key")</c>. False: unknown filter keys are ignored (the behavior before 0.3.2).
+    /// </summary>
+    public virtual bool RejectUnknownFilters { get; set; } = true;
+
+    /// <summary>
     /// True: <c>ICrudService</c> checks the caller's page permission itself (list, get, create, update, delete,
     /// restore, purge, lookups), so code that calls the service directly is protected like the HTTP API. Default false:
     /// only the HTTP API checks, and code that calls the service (jobs, seed data, use cases) must check first.

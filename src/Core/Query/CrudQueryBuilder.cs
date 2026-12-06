@@ -166,7 +166,7 @@ public class CrudQueryBuilder<TModel, TEntity>
         return query.Where(Expression.Lambda<Func<TEntity, bool>>(body, parameter));
     }
 
-    /// <summary>Applies search filters for properties marked <c>[Search]</c>. Unknown keys and empty values are ignored.</summary>
+    /// <summary>Applies search filters for properties marked <c>[Search]</c>. Empty values and keys it doesn't know are skipped here (the service rejects unknown keys first).</summary>
     public virtual IQueryable<TEntity> ApplySearch(IQueryable<TEntity> query, IReadOnlyDictionary<string, string> filters)
     {
         ArgumentNullException.ThrowIfNull(filters);
