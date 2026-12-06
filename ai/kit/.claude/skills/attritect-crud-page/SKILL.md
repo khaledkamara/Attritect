@@ -63,11 +63,13 @@ public class PoolModel
 | Optional | a nullable type: `int?`, `string?`, `MyEnum?` |
 | Text rules | `[SafeText(n)]` (length + no HTML); `[MaxLength]`, `[RegularExpression]` |
 | No duplicates | `[Unique]` (per tenant by default; `[Unique(PerTenant = false)]` for all tenants) |
+| Unique inside a parent | `[Unique(Within = nameof(BuildingId))]`: unit 101 once per building; the `Within` property must be on the page |
 | A related value in the list | flatten it: `CategoryName` reads `Category.Name` |
 | A drop-down of fixed values | an enum property; labels from `[Display(Name = "...")]` on the enum members |
 | A starting value for new rows | a property initializer: `= 25`, `= Status.Active` |
 | Rows the page may never see | `[Filter(Status.Active)]` (applied to every read and write) |
-| A value computed in SQL | `[Computed]` + a `PageMapper<TModel, TEntity>` subclass (see `attritect-relations`) |
+| A value computed in SQL | `[Computed]` + a `PageMapper<TModel, TEntity>` subclass (see `attritect-relations`); never `Sortable` (CRUD003) |
+| A value only rules set | `[ServerSet]`, no `[Field]` (see `attritect-rules`) |
 
 ## Checklist
 

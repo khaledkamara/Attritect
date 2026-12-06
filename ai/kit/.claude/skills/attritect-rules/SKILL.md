@@ -48,31 +48,31 @@ public class PoolEvents : CrudPageEvents<PoolModel>
 | `OnRestoringAsync`, `OnPurgingAsync` | `OnRestoredAsync`, `OnPurgedAsync` |
 
 - Field names in `AddError` are the JSON names (camelCase).
-- **Translate `AddError` and `Cancel` messages yourself**: engine 0.2.x passes them through as written (attribute and
-  engine messages are translated). Inject `CrudText` (`Attritect.Core.Localization`) and pass them through it; this
-  stays correct after the engine translates them too. `Format` also fills in values:
-  `e.AddError("quantity", text.Format("Only {0} on hand.", onHand))`, `e.Cancel(text.Translate("..."))`. Add each
-  English message as a key in the translation files (`attritect-localization`). In a project that keeps this layer
-  free of `Attritect.Core` (`AGENTS.md` says so, as in the DDD template), inject
-  `IStringLocalizer<SharedResource>` (package `Microsoft.Extensions.Localization.Abstractions`) instead:
-  `localizer["Only {0} on hand.", onHand]`.
-- **A value only the rule sets** (a closing date, a computed status) is saved only if the property is a `[Field]`.
-  Use `[Field(Type = FieldType.Hidden)]` and always overwrite it in `OnCreatingAsync` / `OnUpdatingAsync`, so a value
-  sent by the client never survives.
+- **Messages are translation keys**: write `AddError` and `Cancel` messages in English; the engine translates them
+  for the request's language. Pass values as arguments, never by string concatenation:
+  `e.AddError("quantity", "Only {0} on hand.", onHand)`, `e.Cancel("Order {0} is shipped.", number)`. Add each
+  English message as a key in the translation files (`attritect-localization`). Don't translate them yourself.
+- **A value only the rule sets** (a closing date, a computed status): mark the page property `[ServerSet]`, without
+  `[Field]` (CRUD018). Callers can't send it; new rows start with the default and updates keep the stored value;
+  set it in `OnCreatingAsync` / `OnUpdatingAsync` and the engine saves it.
 - After-events run **after the commit**: a failure is logged and the caller still gets success. Override
   `Phase => EventPhase.InTransaction` when the after-event must roll the change back on failure.
 - Services: use constructor injection in the events class.
 
 ## Reading other pages from a rule
 
-Inject `ICrudService<TOtherModel>` (namespace `Attritect.Core.Services`): the project holding the events needs the
-`Attritect.Core` package (in Clean Architecture: the Application project; in N-tier: Business). Reads go through the
-same tenant and row filters as the API. If `AGENTS.md` keeps that project strict (no `Attritect.Core`, as in the DDD
-template), don't add it: follow `AGENTS.md` (in DDD, the rule belongs in the aggregate or its domain adapter).
+Inject `ICrudReader<TOtherModel>` (namespace `Attritect.Abstractions`, so it works in every architecture, strict
+DDD layers included). It reads as the caller: tenant, row rules and restricted fields apply, as in the API.
+- `FindAsync(id)` returns null for an unknown row or one the caller can't see: **leave that case alone**, the
+  engine's lookup check answers 400 on the field. `GetAsync(id)` throws `CrudNotFoundException` instead (a 404),
+  so don't use it for lookups a caller sent.
+- `ListAsync(query)` lists, with the same filters as the API (JSON names, as in `?f.unitId=`).
+- To write to another page, inject `ICrudService<TOtherModel>` (`Attritect.Core.Services`; the project needs the
+  `Attritect.Core` package). In a strict layer (`AGENTS.md`), follow `AGENTS.md` instead.
+- A rule across two aggregates (DDD) belongs here, in Application; a rule inside one aggregate belongs in it.
 
 ```csharp
-public class LeaseEvents(ICrudService<LeaseModel> leases, ICrudService<UnitModel> units, CrudText text)
-    : CrudPageEvents<LeaseModel>
+public class LeaseEvents(ICrudReader<LeaseModel> leases, ICrudReader<UnitModel> units) : CrudPageEvents<LeaseModel>
 {
     protected override async Task OnValidatingAsync(Validating<LeaseModel> e, CancellationToken ct)
     {
@@ -86,14 +86,14 @@ public class LeaseEvents(ICrudService<LeaseModel> leases, ICrudService<UnitModel
             },
         }, ct);
         if (active.Items.Any(l => !Equals(l.Id, e.Id)))      // e.Id is null on create
-            e.AddError("startDate", text.Translate("The unit already has a lease in this period."));
+            e.AddError("startDate", "The unit already has a lease in this period.");
     }
 
     protected override async Task OnCreatingAsync(Creating<LeaseModel> e, CancellationToken ct)
     {
-        try { e.Model.MonthlyRent = (await units.GetAsync(e.Model.UnitId, ct)).MonthlyRent; }
-        catch (CrudNotFoundException) { }                    // unknown or another tenant's row: the engine's lookup
-    }                                                        // check answers 400 on the field; don't turn it into a 404
+        if (e.Model.MonthlyRent is null && await units.FindAsync(e.Model.UnitId, ct) is { } unit)
+            e.Model.MonthlyRent = unit.MonthlyRent;          // null: unknown or hidden unit, the lookup check answers
+    }
 }
 ```
 

@@ -67,28 +67,21 @@ Without `crud:{page}:salary:view` the value, column and field disappear. With `:
 
 For anything else implement `ICrudRowRule<TEntity>` (return a filter expression). `crud:{page}:all` skips row rules.
 
-- **Child pages don't inherit the parent's row rules.** With `[OwnRows]` on deals, a `[Parent(typeof(DealModel))]`
-  activities page still lists every deal's activities (`?f.dealId=...`). Give the child its own rule through the
-  parent, and test it with two users.
-- The engine also checks a new or changed row against the rule **in memory**, where navigations aren't loaded. A rule
-  through a navigation must allow a null navigation, and the child's page events must check the parent is visible:
+- **Child pages follow their parent's row rules.** With `[OwnRows]` on deals, a `[Parent(typeof(DealModel))]`
+  activities page shows and changes only activities of deals the user can see, on every operation (list, get,
+  create, update, delete). The child entity needs a navigation to the parent entity (`Activity.Deal`); without it
+  the build fails with CRUD019. Opt a page out only on purpose: `[Parent(typeof(DealModel), InheritRowRules = false)]`.
+  `crud:{child}:all` or `crud:{parent}:all` lifts the inherited rule.
+- A custom row rule may read through a navigation (`a => a.Deal.CreatedBy == id`): reads filter in SQL, and creates
+  and updates are checked in the database inside the save's transaction (403 and rolled back when outside).
 
 ```csharp
-public class OwnDealActivities(ICrudUser user) : ICrudRowRule<Activity>
+public class OwnDealActivities(ICrudUser user) : ICrudRowRule<Activity>   // only when [Parent] doesn't fit
 {
     public ValueTask<Expression<Func<Activity, bool>>?> GetFilterAsync(string page, CancellationToken ct)
     {
         var id = user.Id;
-        return ValueTask.FromResult<Expression<Func<Activity, bool>>?>(a => a.Deal == null || a.Deal.CreatedBy == id);
-    }   // in SQL the deal is always joined; in memory (create/update) Deal is null, so ActivityEvents checks it
-}
-
-public class ActivityEvents(ICrudService<DealModel> deals, CrudText text) : CrudPageEvents<ActivityModel>
-{
-    protected override async Task OnValidatingAsync(Validating<ActivityModel> e, CancellationToken ct)
-    {
-        try { await deals.GetAsync(e.Model.DealId, ct); }    // row rules apply: another rep's deal is not found
-        catch (CrudNotFoundException) { e.AddError("dealId", text.Translate("The deal wasn't found.")); }
+        return ValueTask.FromResult<Expression<Func<Activity, bool>>?>(a => a.Deal.CreatedBy == id);
     }
 }
 ```
@@ -98,7 +91,7 @@ public class ActivityEvents(ICrudService<DealModel> deals, CrudText text) : Crud
 | Code path | Tenant filtered | Permission checked |
 |---|---|---|
 | HTTP API, Pro UI | yes | yes |
-| `ICrudService<T>` / `ICrudLookups` from your code | yes | **no** |
+| `ICrudService<T>` / `ICrudReader<T>` / `ICrudLookups` from your code | yes (and row rules) | **no** |
 | Your own EF queries, `ExecuteUpdate` / `ExecuteDelete`, raw SQL | **no** (the engine adds only a soft-delete filter) | **no** |
 
 Before calling `ICrudService<T>` from your own code, check the permission (or use the project's command/operation
