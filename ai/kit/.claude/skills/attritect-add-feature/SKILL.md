@@ -94,8 +94,9 @@ dotnet build
 dotnet test
 ```
 
+- Do this once, after every step above is written; build earlier only when you need the compiler's answer.
 - Fix every error and every CRUD0xx diagnostic; don't suppress them.
-- Run the tests until they pass. If a failure is outside this feature, report it rather than changing unrelated code.
+- Run the tests until they pass, rerunning only the failing tests while you fix them. If a failure is outside this feature, report it rather than changing unrelated code.
 
 ## 10. Report
 

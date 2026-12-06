@@ -78,7 +78,7 @@ public class PoolModel
 3. Free text has `[SafeText(n)]`, with `n` matching the column's max length in the EF configuration.
 4. `Tenancy` is set.
 5. New texts (title, item title, group, labels, enum labels, messages) are in the translation resources (`attritect-localization`).
-6. `dotnet build` passes with no CRUD0xx diagnostics, then `dotnet test`.
+6. `dotnet build` passes with no CRUD0xx diagnostics; `dotnet test` once the whole change is written.
 
 ## Common mistakes the build catches
 

@@ -75,4 +75,4 @@ properties and LINQ that EF Core translates, not methods of your own.
 2. The target page exists and has a sensible `LookupText`.
 3. Flattened names start with the navigation name (`CategoryName`, `CenterNameEn`).
 4. Translations for the new labels.
-5. `dotnet build` (CRUD003 / CRUD005 point at mapping mistakes), then `dotnet test`.
+5. `dotnet build` (CRUD003 / CRUD005 point at mapping mistakes); `dotnet test` once the whole change is written.

@@ -19,7 +19,7 @@ code. Cursor, GitHub Copilot, Windsurf, Codex, Gemini and Claude Code all load i
 | Schema changes | who adds migrations (anyone, or one owner), and how |
 | Custom data access | how custom code filters by tenant and checks permissions (see "Where the engine's guarantees end") |
 | Who the host is | the host role, and whether it may see tenant data |
-| Build and test | `dotnet build` then `dotnet test` |
+| Build and test | `dotnet build` while working; `dotnet test` once at the end |
 
 ## How Attritect works (30 seconds)
 
@@ -44,7 +44,8 @@ The entity stays a plain class. The page model maps to it **by property name**; 
 - Put business rules in a `CrudPageEvents<TModel>` subclass next to the page (validation, cancel a delete, set values).
 - Add every new title, label and message to the translation resources, in every culture the project supports.
 - For a new entity: entity (Domain) → EF configuration and `DbSet` (Infrastructure) → migration → page model.
-- After any change: `dotnet build` (the compile-time checks CRUD001–CRUD019 run here) and `dotnet test`.
+- Build when you need the compiler's answer (`dotnet build`: the compile-time checks CRUD001–CRUD019 run here). Run
+  `dotnet test` once, when the whole change is written, and again only to confirm a fix; not after every file or step.
 
 **Don't**
 

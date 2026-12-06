@@ -62,6 +62,20 @@ Or ask your AI assistant, in business words:
 The kit's `attritect-add-feature` skill writes the entity, the EF configuration, the page, the translations and the
 tests, then builds and runs them.
 
+## Starting without the sample
+
+The sample pages (Categories and Products) show how a page looks. To start your own app without them, add `--empty`
+(Clean Architecture template):
+
+```powershell
+dotnet new attritect-cleanarch -n MyApp --empty
+dotnet new attritect-cleanarch -n MyApp --empty --tenancy
+```
+
+Everything else stays: the engine, the layers and their architecture tests, the translations, the AI kit, and with
+`--tenancy` the Tenants page and a one-line leak test for each page you add (`AssertIsolatedAsync` in
+`TenancyTests.cs`). It saves your AI assistant removing the sample before it starts.
+
 ## Building a SaaS
 
 Add `--tenancy` and the Clean Architecture template creates a multi-tenant app:
