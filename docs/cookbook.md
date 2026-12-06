@@ -69,7 +69,8 @@ Multi-tenant: each clinic is a tenant.
 
 **The fix:** booking another clinic's doctor returned 404 instead of a 400 "not found" field error, because the
 rule loaded the doctor first. The engine had still hidden the other clinic's row, so nothing leaked. The rule now
-leaves that case to the engine's lookup check.
+leaves that case to the engine's lookup check. Since 0.3.0, `ICrudReader<T>.FindAsync` returns null for that case,
+and the AI kit teaches it.
 
 ### 3. Inventory
 
@@ -85,7 +86,8 @@ leaves that case to the engine's lookup check.
 > Arabic and English. Tests for every rule.
 
 **The catch:** the assistant marked the computed "on hand" column as sortable. The
-[compile-time checks](guide/compile-time.md) stopped the build (CRUD003) before anything ran.
+[compile-time checks](guide/compile-time.md) stopped the build (CRUD003) before anything ran. Since 0.3.0 the message
+says exactly that ("computed columns can't be sorted") and the IDE offers the fix.
 
 ### 4. Small CRM
 
@@ -110,6 +112,10 @@ Sales reps see only their own deals; managers see all.
   closed it. This is why the prompt asks for a test for every rule.
 - The "closed on" date, set only by the rule, wasn't saved until the property was made a (hidden) form field.
 
+**Fixed in 0.3.0:** child pages follow their parent's row rules, so the activities page is protected by the deal's
+`[OwnRows]` alone, and `[ServerSet]` saves a value only rules set, without letting callers send it. Rebuilt on 0.3.0,
+the CRM drops both workarounds (26 fewer lines) and the same tests pass, including the leak test.
+
 ### 5. Arabic-first rentals
 
 Arabic by default (Saudi Arabia, Hijri dates), English second.
@@ -128,8 +134,12 @@ Arabic by default (Saudi Arabia, Hijri dates), English second.
 Arabic search ("احمد" finds "أحمد", "فاطمه" finds "فاطمة"), Arabic-Indic digits in filters, right to left and Hijri
 dates took two settings and no code ([localization](guide/localization.md)).
 
-**The fix:** the rules' own error messages came back in English. Messages written in rules go through the
-translator explicitly (`CrudText.Translate`); attribute and engine messages are translated automatically.
+**The fix:** the rules' own error messages came back in English, so the rules translated them explicitly.
+
+**Fixed in 0.3.0:** messages from rules are translated like every other text, with values
+(`e.AddError("endDate", "...")`), and "unique within its building" is one attribute,
+`[Unique(Within = nameof(BuildingId))]`, with a translated message. Rebuilt on 0.3.0, the app needs no translation
+code and no unit-number rule (22 fewer lines), and the Arabic-message tests pass.
 
 ## Write your own
 
