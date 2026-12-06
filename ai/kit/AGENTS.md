@@ -63,7 +63,7 @@ The entity stays a plain class. The page model maps to it **by property name**; 
 | Code path | Tenant filtering | Permission checks |
 |---|---|---|
 | The HTTP API (`/api/crud/...`), and the Pro admin UI through it | yes | yes (`crud:{page}:{action}`) |
-| `ICrudService<T>` / `ICrudLookups` called from your own code | yes | **no** (unless `o.EnforcePermissionsInService = true`): check first, or use the project's own command or operation mechanism |
+| `ICrudService<T>` / `ICrudReader<T>` / `ICrudLookups` called from your own code | yes | **no** (unless `o.EnforcePermissionsInService = true`): check first, or use the project's own command or operation mechanism |
 | Your own EF queries, `ExecuteUpdate` / `ExecuteDelete`, raw SQL | **no**: the engine adds only a soft-delete filter to EF; filter by the tenant column yourself | **no** |
 | Background jobs, Blazor circuits | only if the project supplies the user and tenant there (the default providers read the HTTP request) | same |
 
