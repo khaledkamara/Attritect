@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.3.0 to build, test and verify that version. Publishing to nuget.org is a separate
+# Push a tag like v0.3.1 to build, test and verify that version. Publishing to nuget.org is a separate
 # job in the "nuget" environment: in the repository settings give that environment required reviewers and the
 # NUGET_API_KEY secret, so nothing is published without a person approving it. Package IDs are permanent.
 

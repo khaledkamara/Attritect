@@ -66,6 +66,26 @@ public sealed class LocalizationTests : IAsyncLifetime
         Assert.Equal("الاسم", schema.GetProperty("fields").EnumerateArray().Single(f => f.GetProperty("name").GetString() == "name").GetProperty("label").GetString());
     }
 
+    [Theory]
+    [InlineData("ar-SA")]
+    [InlineData("de-DE")]
+    [InlineData("en")]
+    public async Task Decimal_range_limits_work_in_every_culture(string language)
+    {
+        var client = Client(language);
+        var code = $"W{Guid.NewGuid():N}"[..12];
+
+        using var created = await client.PostAsJsonAsync("/api/crud/bins", new { rack = 7, code, weight = 2.5m }, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);   // was 500: "0.01" didn't parse in ar-SA or de-DE
+
+        using var tooLight = await client.PostAsJsonAsync("/api/crud/bins", new { rack = 7, code = code + "x", weight = 0m }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, tooLight.StatusCode);
+        Assert.True((await tooLight.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").TryGetProperty("weight", out _));
+
+        using var top = await client.PostAsJsonAsync("/api/crud/bins", new { rack = 7, code = code + "y", weight = 1000.5m }, Ct);
+        Assert.Equal(HttpStatusCode.Created, top.StatusCode);       // the upper limit itself, with a decimal part
+    }
+
     [Fact]
     public async Task English_request_keeps_the_attribute_texts()
     {

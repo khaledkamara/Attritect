@@ -281,6 +281,7 @@ public class Bin
     public int Id { get; set; }
     public int Rack { get; set; }
     public string Code { get; set; } = "";
+    public decimal Weight { get; set; }
 }
 
 [CrudPage("bins", Entity = typeof(Bin))]
@@ -293,6 +294,9 @@ public class BinModel
 
     [Grid, Field, Required, Unique(Within = nameof(Rack))]
     public string Code { get; set; } = "";
+
+    [Field, Range(typeof(decimal), "0.01", "1000.5")]      // limits written in code: parsed the same in every culture
+    public decimal Weight { get; set; } = 1m;
 }
 
 public class TestDb(DbContextOptions<TestDb> options) : DbContext(options)
@@ -405,8 +409,8 @@ public sealed class TestApp : IAsyncDisposable
         var app = builder.Build();
         app.UseRequestLocalization(new RequestLocalizationOptions()
             .SetDefaultCulture("en")
-            .AddSupportedCultures("en", "ar-SA")
-            .AddSupportedUICultures("en", "ar-SA"));
+            .AddSupportedCultures("en", "ar-SA", "de-DE")
+            .AddSupportedUICultures("en", "ar-SA", "de-DE"));
         app.UseAuthentication();
         app.MapCrudEngine();
         // App code using the lookup helper on a table directly (tenant-filtered by convention).

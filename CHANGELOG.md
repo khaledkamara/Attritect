@@ -3,6 +3,22 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
+## 0.3.1 (2026-12-06)
+
+A fix for requests in languages that write numbers differently. Public APIs are compatible with 0.3.0 (checked by
+package validation).
+
+### Fixed
+- `[Range]` limits written as text (`[Range(typeof(decimal), "0.01", "1000")]`) are read in the invariant culture,
+  as they are written in code. Before, .NET read them in the request's culture, so every create or update of such a
+  page failed with a FormatException (500) for Arabic, German, French and other languages that use a comma as the
+  decimal separator. Fixed in both places a rule runs: the HTTP API's model validation and `CrudService`.
+
+### New public members
+- `InvariantRangeMetadataProvider` (AspNetCore), added to MVC by `AddHttpApi`; virtual `CreateValidationMetadata`
+  and `Prepare`.
+- `CrudService.PrepareRule(ValidationAttribute)` (virtual): sets up each validation attribute before it runs.
+
 ## 0.3.0 (2026-12-06)
 
 Fixes and features found by building five apps with an AI assistant, one prompt each

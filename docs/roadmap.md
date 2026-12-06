@@ -9,6 +9,9 @@ requests: open an issue or a discussion on GitHub.
 
 ## Shipped
 
+**0.3.1** (December 2026): decimal `[Range]` limits work in Arabic, German, French and every other language
+(before, saving such a page failed with a 500).
+
 **0.3.0** (December 2026): fixes from building five apps with an AI assistant ([prompt cookbook](cookbook.md))
 - Child pages follow their parent's row rules: a rep can't reach the activities of another rep's deal.
 - Row rules through a navigation (`n => n.Folder.CreatedBy == me`) work on create and update.

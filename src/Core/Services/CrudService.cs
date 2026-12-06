@@ -1136,6 +1136,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         {
             var rules = property.GetCustomAttributes<ValidationAttribute>(inherit: true).ToList();
             if (rules.Count == 0) continue;
+            rules.ForEach(PrepareRule);
             var label = Context.Text.Translate(PageMetadata.Find(property.Name)?.Label ?? property.Name);
             var context = new ValidationContext(model, Context.Services, items: null) { MemberName = property.Name, DisplayName = label };
             var value = property.GetValue(model);
@@ -1151,12 +1152,30 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         var whole = new ValidationContext(model, Context.Services, items: null);
         var results = new List<ValidationResult>();
         foreach (var rule in typeof(TModel).GetCustomAttributes<ValidationAttribute>(inherit: true))
+        {
+            PrepareRule(rule);
             if (rule.GetValidationResult(model, whole) is { } failed && failed != ValidationResult.Success) results.Add(failed);
+        }
         if (model is IValidatableObject validatable) results.AddRange(validatable.Validate(whole));
         foreach (var result in results)
             foreach (var member in result.MemberNames.DefaultIfEmpty(string.Empty))
                 errors.Add((JsonNamingPolicy.CamelCase.ConvertName(member), Context.Text.Translate(result.ErrorMessage ?? "Invalid value.")));
         return errors;
+    }
+
+    /// <summary>
+    /// Prepares a DataAnnotations rule before it runs (each validation gets fresh attribute instances). By default,
+    /// <see cref="RangeAttribute"/> reads its limits and converts values in the invariant culture: limits are written
+    /// in code (<c>"0.01"</c>), and the request's culture (Arabic, German, French) would otherwise fail to parse them.
+    /// </summary>
+    protected virtual void PrepareRule(ValidationAttribute rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        if (rule is RangeAttribute range)
+        {
+            range.ParseLimitsInInvariantCulture = true;
+            range.ConvertValueInInvariantCulture = true;
+        }
     }
 
     /// <summary>

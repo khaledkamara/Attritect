@@ -25,7 +25,7 @@
 
   <!-- Versioning: build.ps1 passes -p:Version=...; this is the local default. -->
   <PropertyGroup>
-    <VersionPrefix>0.3.0</VersionPrefix>
+    <VersionPrefix>0.3.1</VersionPrefix>
     <VersionSuffix Condition="'$(VersionSuffix)' == ''">dev</VersionSuffix>
   </PropertyGroup>
 

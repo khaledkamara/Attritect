@@ -33,6 +33,7 @@ public static class CrudEngineAspNetCoreExtensions
             {
                 mvc.Conventions.Add(new CrudRouteConvention(builder.Registry, options));
                 mvc.Filters.Add<CrudExceptionFilter>();
+                mvc.ModelMetadataDetailsProviders.Add(new InvariantRangeMetadataProvider());
             })
             .ConfigureApplicationPartManager(apm =>
             {
