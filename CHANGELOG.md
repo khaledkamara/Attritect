@@ -3,6 +3,11 @@
 All notable changes to the free engine packages. Versions follow [Semantic Versioning](https://semver.org);
 `0.x` versions may still change public APIs.
 
+## Unreleased
+
+- AI kit: `attritect-install` asks before changing the project's files, changes nothing outside the project, and
+  suggests the rest of the kit to the user instead of installing it (kit 0.3.3).
+
 ## 0.3.2 (2026-12-06)
 
 Unknown list filters are refused. Public APIs are compatible with 0.3.0 (checked by package validation); one behavior

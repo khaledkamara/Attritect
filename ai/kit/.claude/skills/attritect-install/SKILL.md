@@ -10,6 +10,10 @@ compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Mar
 Attritect sits next to what the project already has: existing controllers, endpoints and queries keep working.
 Follow the steps in order and finish with a build and a request to the new API.
 
+This skill changes the project's own files: package references, the DbContext, `Program.cs` and one new page model.
+After step 0, tell the user which files you'll change and wait for their go-ahead. Change nothing outside the
+project, and don't install tools, plugins or other skills.
+
 ## 0. Look first
 
 Find out, and write down in your report:
@@ -66,8 +70,8 @@ builder.Services
 app.MapCrudEngine();         // /api/crud/{page}
 ```
 
-Keep the existing `AddDbContext` registration: the engine uses it. If the project is multi-tenant, read
-`.claude/skills/attritect-security/SKILL.md` before turning on `o.UseMultiTenancy<TKey>()`.
+Keep the existing `AddDbContext` registration: the engine uses it. If the project is multi-tenant, read the
+`attritect-security` skill before turning on `o.UseMultiTenancy<TKey>()`.
 
 ## 4. Permissions
 
@@ -82,8 +86,8 @@ The API is **deny by default**: anonymous callers get 401, callers without a per
 
 ## 5. The first page
 
-Pick the simple entity from step 0. Write its page model in the page-model project, following
-`.claude/skills/attritect-crud-page/SKILL.md`:
+Pick the simple entity from step 0. Write its page model in the page-model project, following the
+`attritect-crud-page` skill:
 
 ```csharp
 [CrudPage("countries", Entity = typeof(Country), Title = "Countries", ItemTitle = "Country", DefaultSort = "Name", LookupText = "Name")]
@@ -100,15 +104,15 @@ Don't change the entity or the table for this: a page model maps onto what exist
 `SafeText(n)` to the column's nullability and length. If an existing controller already serves this entity, leave
 it in place and say the page can replace it later.
 
-## 6. The AI kit
+## 6. The AI kit (a suggestion, not a step)
 
-If the project has no `AGENTS.md` yet, the rest of the kit (rules for Claude Code, Cursor, Copilot, Windsurf)
-belongs next to this skill: install it from https://github.com/khaledkamara/attritect-ai-kit. Then fill in the
-**This project** table in `AGENTS.md` with what you found in step 0.
+Don't download or install anything. If the project has no `AGENTS.md`, end the report by telling the user that the
+Attritect AI kit (https://github.com/khaledkamara/attritect-ai-kit) has an `AGENTS.md` and rules for Cursor,
+Copilot and Windsurf they can add themselves, and give them what you found in step 0 for its **This project** table.
 
 ## 7. Prove it
 
-1. `dotnet build`: fix every `CRUDxxx` diagnostic (the table in `AGENTS.md`). No new warnings.
+1. `dotnet build`: fix every `CRUDxxx` diagnostic; never suppress one. No new warnings.
 2. Run the app and call `GET /api/crud/pages`, then `GET /api/crud/countries?sort=name:asc` as a user with
    `crud:*`. Both must answer 200 with data.
 3. If there's a test project with a `WebApplicationFactory`, add one test that lists the new page.
