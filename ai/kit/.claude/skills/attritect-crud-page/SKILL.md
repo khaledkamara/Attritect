@@ -7,6 +7,10 @@ compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Mar
 
 # Write an Attritect page model
 
+No Attritect project yet? Don't create one yourself: tell the user to run `dotnet new install Attritect.Templates`,
+then `dotnet new attritect-minimal -n MyApp` (or `attritect-cleanarch`, `attritect-ntier`, `attritect-ddd`). For an
+existing .NET project without Attritect, use the `attritect-install` skill instead.
+
 A page model is one class in the Application project. Its attributes are the whole CRUD screen and API.
 
 ## Template

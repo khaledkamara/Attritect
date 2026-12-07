@@ -7,6 +7,8 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 - AI kit: `attritect-install` asks before changing the project's files, changes nothing outside the project, and
   suggests the rest of the kit to the user instead of installing it (kit 0.3.3).
+- AI kit: the feature skills tell a user with no Attritect project how to create one from `Attritect.Templates`
+  instead of leaving them stuck (kit 0.3.4).
 
 ## 0.3.2 (2026-12-06)
 

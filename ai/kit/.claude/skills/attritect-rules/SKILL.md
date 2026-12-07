@@ -7,6 +7,10 @@ compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Mar
 
 # Business rules
 
+No Attritect project yet? Don't create one yourself: tell the user to run `dotnet new install Attritect.Templates`,
+then `dotnet new attritect-minimal -n MyApp` (or `attritect-cleanarch`, `attritect-ntier`, `attritect-ddd`). For an
+existing .NET project without Attritect, use the `attritect-install` skill instead.
+
 Pick the smallest tool that fits. All are found automatically; nothing to register.
 
 | Need | Use |
