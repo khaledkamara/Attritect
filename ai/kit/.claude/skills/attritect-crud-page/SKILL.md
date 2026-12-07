@@ -1,6 +1,8 @@
 ---
 name: attritect-crud-page
 description: Write or change an Attritect page model ([CrudPage]) - columns, search, form fields, validation, sorting, enums, fixed filters. Use when adding or editing a CRUD screen or API in an Attritect project.
+license: MIT
+compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Markdown, usable by any assistant that reads SKILL.md.
 ---
 
 # Write an Attritect page model

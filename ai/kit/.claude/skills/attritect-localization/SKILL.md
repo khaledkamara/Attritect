@@ -1,6 +1,8 @@
 ---
 name: attritect-localization
 description: Translate Attritect pages (titles, labels, enum labels, messages) with .resx resources, Arabic/English, right to left and Hijri dates. Use whenever a page model, event message or enum adds user-visible text.
+license: MIT
+compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Markdown, usable by any assistant that reads SKILL.md.
 ---
 
 # Translations

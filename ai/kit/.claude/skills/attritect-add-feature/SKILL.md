@@ -1,6 +1,8 @@
 ---
 name: attritect-add-feature
 description: Add one or more complete CRUD features to an Attritect project end to end - entities, EF configuration, page models, lookups, rules, translations, tests - and prove it with build and tests. Use when asked to add a new screen, list, or "manage X" feature, or to build a set of features.
+license: MIT
+compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Markdown, usable by any assistant that reads SKILL.md.
 ---
 
 # Add a complete CRUD feature

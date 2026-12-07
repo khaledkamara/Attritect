@@ -1,6 +1,8 @@
 ---
 name: attritect-relations
 description: Link Attritect pages - lookups (foreign keys as drop-downs), master-detail pages with [Parent], row actions, flattened columns and computed values with PageMapper. Use when a page refers to another page's rows.
+license: MIT
+compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Markdown, usable by any assistant that reads SKILL.md.
 ---
 
 # Relations between pages

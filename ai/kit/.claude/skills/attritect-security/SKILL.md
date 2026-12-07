@@ -1,6 +1,8 @@
 ---
 name: attritect-security
 description: Permissions, roles, the host role, multi-tenancy (Tenant / Shared / SharedWithTenantRows), restricted fields and row rules in Attritect. Use when deciding who may see or change a page, a field or a row.
+license: MIT
+compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Markdown, usable by any assistant that reads SKILL.md.
 ---
 
 # Security and multi-tenancy

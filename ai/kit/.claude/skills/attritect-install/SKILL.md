@@ -1,6 +1,8 @@
 ---
 name: attritect-install
 description: Add Attritect to an existing .NET 10 project that doesn't use it yet - packages, DbContext conventions, Program.cs wiring, permissions, a first page over an existing entity - without breaking what's there. Use when asked to "add Attritect", "install Attritect" or "use Attritect in this project".
+license: MIT
+compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Markdown, usable by any assistant that reads SKILL.md.
 ---
 
 # Add Attritect to an existing project

@@ -1,6 +1,8 @@
 ---
 name: attritect-rules
 description: Add business logic to Attritect pages - page events (validate, cancel, change values), handlers for many pages, behaviors, several saves in one transaction, overriding one engine step. Use when a CRUD page needs rules beyond attributes.
+license: MIT
+compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Markdown, usable by any assistant that reads SKILL.md.
 ---
 
 # Business rules
