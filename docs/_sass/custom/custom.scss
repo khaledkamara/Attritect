@@ -519,3 +519,15 @@ a.card.navy {
   margin: 0.8rem 0 0;
   font-size: 0.85rem;
 }
+
+/* Wide screens: the theme centres a 50rem column and widens the sidebar to fill the rest, which leaves big empty
+   margins and squeezes tables and code. Keep the sidebar at its normal width and let the content use the space.
+   Paragraphs and lists stay at a readable line length; tables, code and the layout blocks use the full width. */
+@media (min-width: 66.5rem) {
+  .side-bar { width: 16.5rem; }
+  .side-bar + .main { margin-left: 16.5rem; max-width: 78rem; }
+  .main-content > p,
+  .main-content > ul,
+  .main-content > ol,
+  .main-content > blockquote { max-width: 50rem; }
+}
