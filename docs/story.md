@@ -103,6 +103,8 @@ dotnet run --project MyApp/src/MyApp.Web
 
 Then read [Why Attritect](why-attritect.md) for the numbers on a real app, or [Getting started](guide/getting-started.md).
 
+The idea underneath, and the known patterns it builds on, is on [The pattern behind Attritect](pattern.md).
+
 *Khaled Kamara, creator of Attritect*
 
 {% include faq.html %}

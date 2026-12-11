@@ -88,6 +88,8 @@ Attritect is a set of NuGet packages, not a framework that takes over, so it fit
 - **In an existing project**: the [`attritect-install` skill](ai.md) or the [packages page](guide/packages.md)
   shows what to add.
 
+The pattern Attritect builds on, and how close it is to other patterns, is on [The pattern behind Attritect](pattern.md).
+
 ## Sources
 
 Checked on 6 December 2026: [ABP pricing](https://abp.io/pricing), [ABP home](https://abp.io),

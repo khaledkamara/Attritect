@@ -11,6 +11,8 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
   hand-written equivalent, answers "why not a template or an AI", has its own coloured AI support and vibe coding
   section, and says who it is and is not for. The AI numbers
   on it are from a one-run pilot and say so.
+- Site: new page "The pattern behind Attritect" names the idea (the Attritect Page Model pattern), compares it with
+  the known patterns it builds on (labelled as our own assessment) and says what is specific to .NET.
 - Site: the AI page no longer claims 15–20× fewer tokens; it says roughly 2–5×, with about 2× measured in the pilots.
 - Site: every page has a FAQ (3 to 5 questions) with schema.org FAQPage JSON-LD, and a new FAQ page lists them all
   plus general questions. Google stopped showing FAQ rich results on 2026-05-07, so the markup is for other search

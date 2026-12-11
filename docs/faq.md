@@ -7,6 +7,7 @@ faq_pages:
   - index.md
   - why-attritect.md
   - compare.md
+  - pattern.md
   - ai.md
   - cookbook.md
   - templates.md
