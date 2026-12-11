@@ -43,41 +43,42 @@ faq_extra:
 
 Every question here is also on the page it belongs to. Pick a topic, or search the whole site with the search box.
 
-{%- assign sep = "" -%}
-{%- capture ld -%}
-{%- for item in page.faq_extra -%}{{ sep }}{"@type":"Question","name":{{ item.q | jsonify }},"acceptedAnswer":{"@type":"Answer","text":{{ item.a | jsonify }}}}{%- assign sep = "," -%}{%- endfor -%}
-{%- for path in page.faq_pages -%}
-{%- assign p = site.pages | where: "path", path | first -%}
-{%- if p and p.faq -%}{%- for item in p.faq -%}{{ sep }}{"@type":"Question","name":{{ item.q | jsonify }},"acceptedAnswer":{"@type":"Answer","text":{{ item.a | jsonify }}}}{%- assign sep = "," -%}{%- endfor -%}{%- endif -%}
-{%- endfor -%}
-{%- endcapture -%}
-
 <section class="faq" aria-label="General questions">
+
 <h2>General</h2>
-{%- for item in page.faq_extra %}
+
+{% for item in page.faq_extra %}
 <details class="faq-item">
 <summary>{{ item.q | escape }}</summary>
 <p>{{ item.a | escape }}</p>
 </details>
-{%- endfor %}
+
+{% endfor %}
 </section>
 
 {% for path in page.faq_pages %}
-{%- assign p = site.pages | where: "path", path | first -%}
+{% assign p = site.pages | where: "path", path | first %}
 {% if p and p.faq %}
 <section class="faq" aria-label="{{ p.title | escape }}">
+
 <h2>{% if p.title == "Home" %}About Attritect{% else %}{{ p.title | escape }}{% endif %}</h2>
-{%- for item in p.faq %}
+
+{% for item in p.faq %}
 <details class="faq-item">
 <summary>{{ item.q | escape }}</summary>
 <p>{{ item.a | escape }}</p>
 </details>
-{%- endfor %}
+
+{% endfor %}
 <p class="faq-more"><a href="{{ p.url | relative_url }}">Read the {{ p.title | escape }} page</a></p>
+
 </section>
+
 {% endif %}
 {% endfor %}
 
+{% assign sep = "" %}
+{% capture ld %}{% for item in page.faq_extra %}{{ sep }}{"@type":"Question","name":{{ item.q | jsonify }},"acceptedAnswer":{"@type":"Answer","text":{{ item.a | jsonify }}}}{% assign sep = "," %}{% endfor %}{% for path in page.faq_pages %}{% assign p = site.pages | where: "path", path | first %}{% if p and p.faq %}{% for item in p.faq %}{{ sep }}{"@type":"Question","name":{{ item.q | jsonify }},"acceptedAnswer":{"@type":"Answer","text":{{ item.a | jsonify }}}}{% assign sep = "," %}{% endfor %}{% endif %}{% endfor %}{% endcapture %}
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{{ ld | strip }}]}
 </script>
