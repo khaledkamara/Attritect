@@ -4,6 +4,13 @@ nav_order: 7
 has_children: true
 has_toc: false
 permalink: /guide/
+faq:
+  - q: "Where should I start in the Attritect guide?"
+    a: "Read Why Attritect (how much code and time it saves) and the Packages page (which packages you need), then follow Getting started to build a first page."
+  - q: "What do I get from one Attritect page model?"
+    a: "A full CRUD API, a page schema for UIs, validation, search, paging, multi-tenancy, permissions and soft delete, with no controller and no per-page view."
+  - q: "Where do I find business rules, security and Arabic support?"
+    a: "Business logic is in Rules (events, behaviors and overrides), permissions and tenants are in Security and multi-tenancy, and Arabic, right-to-left and Hijri dates are in Localization."
 ---
 # Attritect documentation
 
@@ -37,3 +44,5 @@ Also: [Security by design](security-by-design.md) (what the engine enforces, wit
 - Examples: the separate `Attritect.Examples` repository (Clean Architecture, database-first).
 - Pro packages (Blazor admin UI, audit history, import/export, licensing): documented in the
   `Attritect.Pro` repository.
+
+{% include faq.html %}

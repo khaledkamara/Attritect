@@ -1,6 +1,15 @@
 ---
 title: Roadmap
 nav_order: 9
+faq:
+  - q: "Is Attritect before version 1.0?"
+    a: "Yes. Attritect is on 0.x versions, so APIs may still change. 1.0 promises a stable API, with breaking changes only in 2.0."
+  - q: "When will 1.0 be released?"
+    a: "No dates are promised. 1.0 comes when the launch feedback is handled, a few apps built by others are running, the API-shaping items are done, PostgreSQL is in the test runs, the breaking-change check stays clean for a release or two, and the docs and support policy are complete."
+  - q: "What is Attritect Pro?"
+    a: "Commercial add-ons on the free engine: a Blazor admin UI for every page, audit history with restore, and Excel and CSV import and export. It is coming after the free launch, and there is a waiting list for early access and a launch discount."
+  - q: "What changed in the latest release?"
+    a: "Version 0.3.2 (December 2026): a filter on a field that isn't searchable now answers 400, like an unknown sort, instead of being ignored, so a typo no longer returns every row."
 ---
 # Roadmap
 
@@ -70,3 +79,5 @@ Commercial add-ons on the free engine: a Blazor admin UI for every page, audit h
 import and export. Coming after the free launch.
 
 **[Join the waiting list](https://docs.google.com/forms/d/e/1FAIpQLSfG42vIhy9VB4-VJ2x0jYTvnEWc3HOlzaHBxz_H273cz0teIg/viewform)** for early access and a launch discount.
+
+{% include faq.html %}

@@ -2,6 +2,13 @@
 title: Lookups, parents and row actions
 parent: Guide
 nav_order: 3
+faq:
+  - q: "How do I turn a foreign key into a drop-down?"
+    a: "Put [Lookup(typeof(CategoryModel))] on the key property. The schema then tells UIs the field is a choice from that page, and GET /api/crud/categories/lookup returns the options the caller may see."
+  - q: "Can a request link to a row the caller can't see?"
+    a: "No. Saving checks the value, and a key that doesn't exist, belongs to another tenant or is deleted is a 400."
+  - q: "How do master-detail pages work in Attritect?"
+    a: "Put [Parent(typeof(ParentModel)), Field] on the child's key. The parent page gets a row action that opens its children, a child can't move to another parent, and children follow the parent's row rules."
 ---
 # Lookups, parents and row actions
 
@@ -66,3 +73,5 @@ public class OrderModel
 
 `Navigate` fills `{field}` from the row; `EnabledBy` names a boolean field that enables the action per row.
 Edit and delete are built-in actions; `EnabledBy = "canDelete"` style flags come from computed values.
+
+{% include faq.html %}

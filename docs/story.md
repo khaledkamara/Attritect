@@ -2,6 +2,13 @@
 title: Our story
 nav_order: 2
 description: Why Attritect exists. CRUD screens are most of a business app; we built an engine for them once, and rebuilt it for the AI era.
+faq:
+  - q: "Why was Attritect built?"
+    a: "While building ERPs, hospital systems and back-office portals over about ten years, the author counted that 40% to 75% of the pages (50% to 65% in most internal systems) were CRUD screens, built by hand the same way each time. That repeated work is where permission and tenant-filter bugs showed up."
+  - q: "Why was Attritect built twice?"
+    a: "The first engine was private and stayed on the old .NET platform when .NET moved to .NET Core. When AI assistants started writing the same 650 to 950 lines per screen, the engine was rebuilt from scratch for .NET."
+  - q: "How fast was the first engine?"
+    a: "In its very first test, one developer built 13 pages in a couple of hours."
 ---
 
 # Why we built Attritect, twice
@@ -97,3 +104,5 @@ dotnet run --project MyApp/src/MyApp.Web
 Then read [Why Attritect](why-attritect.md) for the numbers on a real app, or [Getting started](guide/getting-started.md).
 
 *Khaled Kamara, creator of Attritect*
+
+{% include faq.html %}

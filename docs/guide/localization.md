@@ -2,6 +2,15 @@
 title: Localization
 parent: Guide
 nav_order: 8
+faq:
+  - q: "How do I translate an Attritect app?"
+    a: "Call UseLocalization with any IStringLocalizer source, such as a SharedResource with .resx files. Titles, labels, placeholders and engine messages are looked up as keys, and a missing key falls back to the English text, so you translate only what you need."
+  - q: "Does Attritect support Arabic and right-to-left?"
+    a: "Yes. The engine ships Arabic translations of its own messages, the schema carries the culture, direction (rtl or ltr) and calendar, and search can match across Arabic spellings."
+  - q: "Does Attritect support the Hijri calendar?"
+    a: "Yes. Set DisplayCalendar to FromCulture (the default), Gregorian or UmAlQura. Values in the API stay ISO and Gregorian, and only the display changes."
+  - q: "Can filters accept Arabic digits?"
+    a: "Yes. Numbers, dates and ids in requests accept Arabic-Indic and Persian digits, the Arabic decimal and thousands signs, and the Arabic comma in In lists."
 ---
 # Localization
 
@@ -78,3 +87,4 @@ for character:
 To show friendlier English and a translation, give the text once in the attribute (`[Field(Label = "Length (m)")]`,
 `[Display(Name = "Lower is better")]`) and use that as the key.
 
+{% include faq.html %}

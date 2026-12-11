@@ -2,6 +2,13 @@
 title: Clean Architecture
 parent: Guide
 nav_order: 10
+faq:
+  - q: "Which Attritect package goes in which layer?"
+    a: "Domain: Attritect.Contracts (optional). Application: Attritect.Abstractions. Infrastructure: Attritect.EntityFrameworkCore. The web or API project: Attritect.AspNetCore."
+  - q: "Does the Application layer need Attritect.Core?"
+    a: "Only to override engine classes. Referencing only Abstractions keeps every rule in events, handlers and behaviors, and adding Core allows overriding service steps. Both are supported, so you pick per team."
+  - q: "Does Attritect work with a database-first approach?"
+    a: "Yes. Scaffold the entities into Infrastructure (or Domain) and point the pages at them. The examples repository has a DatabaseFirst example."
 ---
 # Clean Architecture
 
@@ -35,3 +42,5 @@ behaviors; adding `Core` allows overriding service steps. Pick per team; both ar
 
 **Database-first** works the same: scaffold entities into Infrastructure (or Domain) and point pages at them; see
 the examples' `DatabaseFirst/`.
+
+{% include faq.html %}

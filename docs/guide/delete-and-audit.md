@@ -2,6 +2,15 @@
 title: Delete, restore and audit
 parent: Guide
 nav_order: 7
+faq:
+  - q: "Is a delete hard or soft in Attritect?"
+    a: "By default (Auto) it is soft when the entity has a soft-delete flag, such as ISoftDelete or a bool IsDeleted, and hard otherwise. You can force it per page with Delete = DeleteMode.Hard or Soft."
+  - q: "How do I restore or permanently delete a soft-deleted row?"
+    a: "Restore with POST {page}/deleted/{id}/restore. Purge with DELETE {page}/deleted/{id}, which needs the host role or the exact crud:{page}:purge claim, never a wildcard."
+  - q: "Are audit fields filled automatically?"
+    a: "Yes. An EF Core interceptor registered by UseEntityFrameworkCore fills CreatedAt, CreatedBy, ModifiedAt, ModifiedBy and the deletion fields on every save, both for engine writes and your own SaveChanges. Times are UTC."
+  - q: "Can I reuse a unique value after a soft delete?"
+    a: "Yes. Soft delete frees the unique values, so a new row can reuse them. Restoring a row whose value is now taken is a 409."
 ---
 # Delete, restore and audit fields
 
@@ -97,3 +106,5 @@ SQL views must filter the flag themselves.
 With the pro Audit package, a hard-deleted row can be restored from its history; it comes back **under its old
 key** (`ICrudService.CreateWithKeyAsync`), or under a new one when the key is taken. SQL Server identity columns work
 too: the EF store switches `IDENTITY_INSERT` on for that one save.
+
+{% include faq.html %}

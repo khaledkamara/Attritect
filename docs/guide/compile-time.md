@@ -2,6 +2,15 @@
 title: Compile-time checks
 parent: Guide
 nav_order: 9
+faq:
+  - q: "What do the Attritect compile-time checks catch?"
+    a: "Mistakes in page models, reported in the editor and failing the build, such as no key, a Contains search on a number, a DefaultSort field that doesn't exist, a lookup target that isn't a page, or two pages with the same id. The rules run from CRUD001 to CRUD019."
+  - q: "Do I need to install the analyzers separately?"
+    a: "No. The checks and the generator ship inside the Attritect.Abstractions package, so any project that uses the attributes gets them with no setup."
+  - q: "Are there quick fixes for the checks?"
+    a: "Yes. Where the fix is clear, the light bulb (Ctrl+. in Visual Studio and VS Code) offers it, and fix-all works for the document, project or solution."
+  - q: "What are the generated names like CrudPages.Course.Claims.View?"
+    a: "For every page the generator writes constants for the page id, the permission, the field names and the claims, for example CrudPages.Course.Claims.View is crud:courses:view. Use them in links, filters, tests and seed data, and a renamed property updates them."
 ---
 # Compile-time checks and generated names
 
@@ -89,3 +98,5 @@ are), so the writers change speed, not behavior. The engine's tests compare both
 
 Still built at startup: the page metadata (from the attributes) and the read projection, which stays an expression
 because the database runs it.
+
+{% include faq.html %}

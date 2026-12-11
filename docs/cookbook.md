@@ -3,6 +3,15 @@ title: Prompt cookbook
 parent: AI and vibe coding
 nav_order: 1
 description: Five real apps built by an AI assistant from one prompt each, with Attritect and the AI kit. The prompts, the code size, the tests and every fix that was needed.
+faq:
+  - q: "What is the prompt cookbook?"
+    a: "Five apps (an online academy, clinic appointments, inventory, a small CRM and Arabic-first rentals), each built by an AI coding assistant (Claude Code) from one prompt, starting from a fresh template with the AI kit. The page gives the prompts, the code size, the tests and every fix that was needed."
+  - q: "How much code did the AI write for each app?"
+    a: "The application code (page models and rules) was 114 to 146 lines per app, with 9 to 14 tests. Entities and EF Core configuration add 40 to 70 lines per app. None of the apps has controllers, DTOs or repositories."
+  - q: "Did the apps work the first time?"
+    a: "Not always, and the page reports it. On the first test run the online academy passed, the clinic needed 1 fix, inventory had 1 build-time catch and then passed, the CRM needed 2 fixes (one was a leak found by a test), and the rentals app needed 1 fix."
+  - q: "How do I try one of the prompts?"
+    a: "Create a project from a template, for example dotnet new install Attritect.Templates, then dotnet new attritect-cleanarch -n Academy --tenancy, and paste the prompt into your AI assistant."
 ---
 
 # Prompt cookbook
@@ -149,3 +158,5 @@ code and no unit-number rule (22 fewer lines), and the Arabic-message tests pass
 - Say which languages you need. Arabic comes with right to left, Hijri dates and Arabic-aware search.
 
 More short prompts are on the [AI page](ai.md#prompts-that-work).
+
+{% include faq.html %}

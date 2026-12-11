@@ -3,6 +3,13 @@ title: Compared with others
 parent: Why Attritect
 nav_order: 1
 description: Attritect compared with ABP Framework, ASP.NET Zero and code scaffolders. What each one gives you, what it costs, and when to pick which.
+faq:
+  - q: "Is Attritect a replacement for ABP Framework or ASP.NET Zero?"
+    a: "No, they solve different problems. ABP is a full application framework and ASP.NET Zero is a paid starter solution with sign-in, tenants and an admin UI. Attritect is an engine for CRUD pages only: an API, with no UI, users or sign-in, running inside your own architecture."
+  - q: "How is Attritect different from a scaffolder?"
+    a: "A scaffolder writes a controller, endpoints or pages for an entity once, and after that the code is yours to keep up. With Attritect the page is a class with attributes that the engine runs, so when the model changes you change the attribute."
+  - q: "How much do ABP and ASP.NET Zero cost?"
+    a: "According to their own websites, checked on 6 December 2026: ABP has a free Community edition and paid editions at $2,999 (Team), $5,999 (Business) and $9,999 (Enterprise). ASP.NET Zero costs $2,999 (Regular), $4,999 (Enterprise) and $9,999 (Ultimate). Prices change, so check their sites before you decide. Attritect is free (MIT)."
 ---
 
 # Attritect compared with ABP, ASP.NET Zero and scaffolders
@@ -88,3 +95,5 @@ Checked on 6 December 2026: [ABP pricing](https://abp.io/pricing), [ABP home](ht
 [ASP.NET Zero home](https://aspnetzero.com),
 [`dotnet aspnet-codegenerator`](https://learn.microsoft.com/aspnet/core/fundamentals/tools/dotnet-aspnet-codegenerator),
 [`dotnet scaffold`](https://devblogs.microsoft.com/dotnet/introducing-dotnet-scaffold/).
+
+{% include faq.html %}

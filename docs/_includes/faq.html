@@ -1,0 +1,20 @@
+{%- comment -%}
+  Renders page.faq (a list of q / a pairs in the page's front matter) as a visible FAQ and as schema.org FAQPage
+  JSON-LD. The visible text and the markup come from the same strings, so they always match.
+  Use: put {% include faq.html %} at the end of a page. Answers are plain text.
+{%- endcomment -%}
+{%- if page.faq and page.faq.size > 0 -%}
+<section class="faq" id="faq" aria-labelledby="faq-title">
+<h2 id="faq-title">Frequently asked questions</h2>
+{%- for item in page.faq %}
+<details class="faq-item">
+<summary>{{ item.q | escape }}</summary>
+<p>{{ item.a | escape }}</p>
+</details>
+{%- endfor %}
+<p class="faq-more"><a href="{{ '/faq/' | relative_url }}">All questions and answers</a></p>
+</section>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{%- for item in page.faq -%}{"@type":"Question","name":{{ item.q | jsonify }},"acceptedAnswer":{"@type":"Answer","text":{{ item.a | jsonify }}}}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%}]}
+</script>
+{%- endif -%}

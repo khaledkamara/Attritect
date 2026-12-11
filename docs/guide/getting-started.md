@@ -2,6 +2,17 @@
 title: Getting started
 parent: Guide
 nav_order: 1
+faq:
+  - q: "Which Attritect packages do I need?"
+    a: "Attritect.Abstractions (the attributes) in your Application layer, Attritect.EntityFrameworkCore in Infrastructure, and Attritect.AspNetCore in your web project for the HTTP API. Attritect.Core comes automatically. Contracts and Permissions are optional."
+  - q: "What is the smallest working Attritect app?"
+    a: "The Minimal example in the Attritect.Examples repository: one project with one [CrudPage] class over a SQLite table, under 100 lines in all."
+  - q: "What endpoints does a page get?"
+    a: "List with search, sort and paging, get one, create, update and delete, plus a schema endpoint for UIs, a unique check, and a list of the pages the caller may see, all under /api/crud/{page}."
+  - q: "Why does my Attritect API answer 401 or 403?"
+    a: "Callers need permission claims such as crud:nationalities:view, or crud:* for everything. Without them the API answers 401 when the caller isn't signed in and 403 when they lack the permission."
+  - q: "What does Attritect require?"
+    a: "Attritect is built for and tested on .NET 10 (.NET 11 is planned) and has no third-party dependencies, only Microsoft's own packages."
 ---
 # Getting started
 
@@ -16,7 +27,7 @@ nav_order: 1
 | `Attritect.AspNetCore` | Api | The HTTP API, permissions from claims, tenant from the request |
 | `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
 
-Requires .NET 10. No third-party dependencies (only Microsoft's own packages).
+Built for and tested on .NET 10 (.NET 11 is planned). No third-party dependencies (only Microsoft's own packages).
 
 The smallest working app is the `Minimal` example in the `Attritect.Examples` repo: one project,
 one `[CrudPage]` class over a SQLite table, under 100 lines in all.
@@ -86,3 +97,5 @@ Callers need permission claims (`crud:nationalities:view`, ... or `crud:*`); see
 
 - [Pages and attributes](pages.md) for everything a page can declare.
 - The examples repository for a complete Clean Architecture app with a Blazor admin UI.
+
+{% include faq.html %}

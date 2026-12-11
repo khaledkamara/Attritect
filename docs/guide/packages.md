@@ -2,6 +2,15 @@
 title: Packages
 nav_order: 5
 description: Every Attritect package on NuGet, what it does, whether you need it, and how to install it.
+faq:
+  - q: "Which Attritect packages do I install?"
+    a: "Usually two or three. For a new project use Attritect.Templates and every package is already referenced. For an existing web app add Attritect.EntityFrameworkCore and Attritect.AspNetCore, and the others come along automatically."
+  - q: "Are all Attritect packages free?"
+    a: "Yes. All packages are free and open source (MIT) on NuGet."
+  - q: "Why are there six packages for four layers?"
+    a: "Packages aren't layers. They are split by what each layer may depend on, which is the core rule of Clean Architecture, so the Domain can take only the dependency-free Contracts package."
+  - q: "Does Attritect have third-party dependencies?"
+    a: "No. It uses only Microsoft's own packages."
 ---
 # Attritect packages
 
@@ -131,3 +140,5 @@ and Contracts come with them.
 
 - Required: Abstractions + EntityFrameworkCore, plus AspNetCore for a web app (Core comes along).
 - Optional: Contracts (soft delete and audit fields), Permissions (roles in the database), Pro (admin screens, history, Excel).
+
+{% include faq.html %}

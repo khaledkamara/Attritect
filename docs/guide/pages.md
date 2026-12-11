@@ -2,6 +2,17 @@
 title: Pages and attributes
 parent: Guide
 nav_order: 2
+faq:
+  - q: "Which properties does the API write?"
+    a: "Only properties marked [Field]. Extra JSON properties are ignored, so a caller can't change other columns (over-posting)."
+  - q: "How do I make a field unique?"
+    a: "Add [Unique]. It is checked per tenant by default, [Unique(PerTenant = false)] checks across all tenants, and [Unique(Within = nameof(BuildingId))] makes it unique among rows with the same value of another property, such as unit 101 once in each building."
+  - q: "Which search operators can I use?"
+    a: "Eq, NotEq, Contains, StartsWith (text only), Gt, Gte, Lt, Lte, Between, In and IsNull, set with [Search(Op.Contains)] and so on. Values become SQL parameters, and nothing is evaluated in memory."
+  - q: "How do I show a column from a related entity?"
+    a: "Name the property after the navigation: CategoryName reads Category.Name. It is flattened in SQL as a join, with no extra query."
+  - q: "Can search match Arabic spellings?"
+    a: "Yes. [Search(Op.Contains, Normalization = TextNormalization.Arabic)] matches across alef forms, ة and ه, ى and ي, and ignores diacritics, so a search for احمد finds أحمد."
 ---
 # Pages and attributes
 
@@ -165,3 +176,5 @@ still go to `Entity`. Columns and search map to the read type, fields to the ent
 Unmapped search or sort properties, a `Contains` on a number, an unknown `DefaultSort` field and similar mistakes
 fail the **build** ([compile-time checks](compile-time.md)) and, if they get past it, the app's **startup**, never
 a user's request.
+
+{% include faq.html %}

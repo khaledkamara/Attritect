@@ -2,6 +2,17 @@
 title: Security and multi-tenancy
 parent: Guide
 nav_order: 6
+faq:
+  - q: "How do permissions work in Attritect?"
+    a: "Deny by default. A permission is a claim such as crud:cities:view, create, update or delete, and wildcards like crud:cities:* or crud:* grant every action except purge. Anonymous callers get 401 and callers without the claim get 403."
+  - q: "What are the tenancy modes?"
+    a: "Auto, Tenant, Shared and SharedWithTenantRows, set per page with the Tenancy property of [CrudPage]. With a tenant page, each caller sees only their own tenant's rows."
+  - q: "What is the host role?"
+    a: "A role set with AddHttpApi(o => o.HostRole = \"admin\") that is allowed everything, including purge, across tenants. Give it to platform administrators only."
+  - q: "Can I keep roles and permissions in my own database?"
+    a: "Yes. The optional Attritect.Permissions package stores roles and permissions in your database and adds pages to manage them. Permission claims still count."
+  - q: "Can a page be read-only over the API?"
+    a: "Yes. Set ApiReadOnly = true and create, update, delete, restore and purge over HTTP answer 403 for everyone, the host role included. Your own code can still write the page."
 ---
 # Security and multi-tenancy
 
@@ -211,3 +222,5 @@ foreign-key checks, loading rows to change) uses the write side.
 - Only `[Field]` properties are written (no over-posting); `[SafeText]` blocks HTML in text.
 - All values are SQL parameters; nothing is evaluated in memory.
 - Soft-deleted rows are hidden everywhere and can't be linked to; see [Delete and audit](delete-and-audit.md).
+
+{% include faq.html %}

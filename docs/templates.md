@@ -2,6 +2,15 @@
 title: Start a project
 nav_order: 4
 description: Start your SaaS or business app in minutes, on the architecture you choose (Clean Architecture, N-tier, DDD), with the full power of Attritect.
+faq:
+  - q: "Which Attritect template should I choose?"
+    a: "Pick the architecture you already use: Clean Architecture (attritect-cleanarch) for most business apps and SaaS, N-tier (attritect-ntier) for classic layered apps, DDD (attritect-ddd) for rich domains, or Minimal (attritect-minimal) to try Attritect in two minutes."
+  - q: "How do I create a project from a template?"
+    a: "Run dotnet new install Attritect.Templates, then dotnet new attritect-cleanarch -n MyApp, then dotnet run --project MyApp/src/MyApp.Web."
+  - q: "What does a template give me?"
+    a: "Working Categories and Products pages with search, sorting, paging, a lookup, validation and unique checks, architecture tests that fail the build when a layer breaks its rules, integration tests, Arabic and English resources, an OpenAPI document, and the AI kit for your coding assistant."
+  - q: "Which database do the templates use?"
+    a: "SQLite by default. Add --db sqlserver to use SQL Server instead. The Clean Architecture template also takes --tenancy for a multi-tenant app."
 ---
 
 # Start your project in minutes, on your own architecture
@@ -122,3 +131,5 @@ dotnet new update
 ```
 
 The templates follow the Attritect packages: version 0.2.0 of the templates creates apps on Attritect 0.2.0.
+
+{% include faq.html %}

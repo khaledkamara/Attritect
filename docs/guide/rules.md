@@ -2,6 +2,15 @@
 title: Rules, events and overrides
 parent: Guide
 nav_order: 5
+faq:
+  - q: "How do I add business rules to an Attritect page?"
+    a: "There are three ways: page events (a CrudPageEvents class per page), handlers for many pages (ICrudEventHandler), and behaviors that wrap whole operations. Page events are the most common, and all are found automatically."
+  - q: "How do I reject a save from a rule?"
+    a: "In OnValidatingAsync call e.AddError(field, message) to return a 400 with the error on that field, or call e.Cancel(message) to stop the operation with a 409."
+  - q: "Do after-events run inside the transaction?"
+    a: "By default they run after the commit, and a failure there is logged while the caller still gets success. Override Phase to EventPhase.InTransaction to run inside the save's transaction, where a failure rolls the change back."
+  - q: "How can a rule read another page's data?"
+    a: "Inject ICrudReader<TModel>. It reads as the caller, so tenant, row rules and restricted fields apply, and it works in strict layers because it lives in Abstractions."
 ---
 # Rules: events, behaviors and overrides
 
@@ -206,3 +215,5 @@ events, tenant stamping, audit and transactions stay the engine's. Domain events
 - **Pragmatic**: it also references `Core`, so it can subclass services and mappers.
 
 Both are supported; the examples' architecture tests show how to enforce either.
+
+{% include faq.html %}

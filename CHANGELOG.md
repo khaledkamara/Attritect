@@ -7,6 +7,14 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 - AI kit: `attritect-install` asks before changing the project's files, changes nothing outside the project, and
   suggests the rest of the kit to the user instead of installing it (kit 0.3.3).
+- Site: the homepage now leads with the job (30 lines instead of about 650 per screen), shows a real page beside the
+  hand-written equivalent, answers "why not a template or an AI", has its own coloured AI support and vibe coding
+  section, and says who it is and is not for. The AI numbers
+  on it are from a one-run pilot and say so.
+- Site: the AI page no longer claims 15–20× fewer tokens; it says roughly 2–5×, with about 2× measured in the pilots.
+- Site: every page has a FAQ (3 to 5 questions) with schema.org FAQPage JSON-LD, and a new FAQ page lists them all
+  plus general questions. Google stopped showing FAQ rich results on 2026-05-07, so the markup is for other search
+  engines and AI search.
 - AI kit: the feature skills tell a user with no Attritect project how to create one from `Attritect.Templates`
   instead of leaving them stuck (kit 0.3.4).
 

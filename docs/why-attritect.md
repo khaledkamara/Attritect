@@ -1,6 +1,13 @@
 ---
 title: Why Attritect
 nav_order: 3
+faq:
+  - q: "How much code does Attritect save?"
+    a: "For one screen, about 30 to 40 lines of page model replace an estimated 650 to 950 lines written by hand (DTOs, validator, controller, service, queries, list page and form). The hand-written figures are estimates for a typical .NET stack. On a real multi-tenant app, 19 admin pages took 649 lines of page models."
+  - q: "How much time does it save?"
+    a: "As an estimate, a new admin screen takes 1 to 2 days by hand and 20 to 40 minutes with Attritect. Adding a field touches 5 to 7 files by hand, and is one property with attributes with Attritect."
+  - q: "Are these numbers measured?"
+    a: "The Attritect side is measured on a real multi-tenant app, a SaaS for swimming academies built in December 2026. The hand-written side is an estimate for a typical .NET stack, and the page says so."
 ---
 # Why Attritect: less code, less time
 
@@ -87,3 +94,5 @@ its repeated code too, so the time goes to what makes the product different.
 
 How it compares with ABP Framework, ASP.NET Zero and code scaffolders, and when to pick each:
 [compared with others](compare.md).
+
+{% include faq.html %}

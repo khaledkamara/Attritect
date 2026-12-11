@@ -2,6 +2,15 @@
 title: Privacy
 nav_order: 10
 description: What data Attritect's packages, templates, AI kit, Claude plugin and website collect. In short, none.
+faq:
+  - q: "Does Attritect collect personal data?"
+    a: "No. Attritect collects no personal data. The page covers the packages, templates, AI kit, Claude plugin and website one by one."
+  - q: "Do the packages and templates send telemetry?"
+    a: "No. They run inside your application on your servers and send nothing to Attritect or anyone else: no telemetry, no usage reporting and no license calls. The data your application stores stays in your database."
+  - q: "Does the Attritect website use cookies or tracking?"
+    a: "No. attritect.io is a static site on GitHub Pages that sets no cookies and runs no advertising or tracking scripts. GitHub, as the host, may keep standard server logs such as IP addresses for security."
+  - q: "Does the AI kit send my code anywhere?"
+    a: "The AI kit and the Attritect plugin for Claude contain instructions only, with no scripts, hooks, servers or connectors, and Attritect receives nothing when you use them. What your AI assistant does with your code is governed by that assistant's own privacy policy."
 ---
 
 # Privacy
@@ -40,3 +49,5 @@ Questions about privacy: open an issue at
 [SECURITY.md](https://github.com/khaledkamara/Attritect/blob/main/SECURITY.md).
 
 *Last updated: 7 December 2026.*
+
+{% include faq.html %}

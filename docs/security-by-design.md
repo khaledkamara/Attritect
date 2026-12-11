@@ -1,6 +1,15 @@
 ---
 title: Security by design
 nav_order: 8
+faq:
+  - q: "What does the Attritect engine enforce on every page?"
+    a: "Deny by default (each page and action has its own permission), tenant isolation, tenant values that cannot be forged, protected shared data, checked lookup and parent links, no over-posting (only [Field] properties are written), restricted fields, row rules, pages the API only reads, safe text, parameterized SQL, and purge only with its exact permission."
+  - q: "What must my own code still do?"
+    a: "Authentication (Attritect does not sign people in), filtering and permission checks in your own EF queries and raw SQL, permission checks when you call ICrudService from code (or turn on EnforcePermissionsInService), supplying the user and tenant in background jobs and Blazor circuits, limiting the host role, and reviewing AI-written code."
+  - q: "Why is another tenant's row a 404 and not a 403?"
+    a: "So that its existence isn't revealed. With multi-tenancy, lists, gets, lookups, unique checks and reference checks are filtered to the caller's tenant."
+  - q: "How do I report a security problem?"
+    a: "Privately, following SECURITY.md in the Attritect GitHub repository. Attritect is before 1.0."
 ---
 # Security by design
 
@@ -54,3 +63,5 @@ The engine's test suite runs on every build. The security tests, by file:
 | [`ServicePermissionTests`](https://github.com/khaledkamara/Attritect/blob/main/tests/EntityFrameworkCore.Tests/ServicePermissionTests.cs) | With `EnforcePermissionsInService`, the service refuses what the caller may not do |
 | [`UniqueAcrossFiltersTests`](https://github.com/khaledkamara/Attritect/blob/main/tests/EntityFrameworkCore.Tests/UniqueAcrossFiltersTests.cs) | Unique-for-all checks see rows the app's own filters hide |
 | [`DatabasePermissionTests`](https://github.com/khaledkamara/Attritect/blob/main/tests/Permissions.Tests/DatabasePermissionTests.cs) | Database roles, exact rights, role-page protection, permissions staying current after role changes |
+
+{% include faq.html %}

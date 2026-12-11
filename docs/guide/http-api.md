@@ -2,6 +2,15 @@
 title: HTTP API
 parent: Guide
 nav_order: 4
+faq:
+  - q: "What endpoints does the Attritect HTTP API have?"
+    a: "For each page: list, get one, create, update and delete, plus schema, lookup, unique check, and for soft-delete pages the deleted list with restore and purge. All routes start with api/crud by default."
+  - q: "How do I filter, sort and page a list?"
+    a: "Use page and size for paging (size is capped at 100 by default), sort=name:asc,id:desc for sorting on sortable columns, and f.field=value for filters, with .from and .to for ranges and commas for In lists. A filter on a field that isn't searchable is a 400."
+  - q: "What errors does the Attritect API return?"
+    a: "RFC 9457 problem details. 400 is validation with messages per field, 401 not signed in, 403 not allowed, 404 the row doesn't exist or the caller may not see it, and 409 a conflict such as a veto from a page rule."
+  - q: "Does Attritect support OpenAPI?"
+    a: "Yes. Every page appears in the app's OpenAPI document, at /openapi/v1.json when you call AddOpenApi()."
 ---
 # HTTP API
 
@@ -61,3 +70,5 @@ Map your own exceptions: `AddHttpApi(o => o.MapException<MyException>(422))`.
 ## OpenAPI
 
 Every page appears in the app's OpenAPI document (`/openapi/v1.json` with `AddOpenApi()`).
+
+{% include faq.html %}

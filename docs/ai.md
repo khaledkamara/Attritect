@@ -2,6 +2,15 @@
 title: AI and vibe coding
 nav_order: 6
 description: Attritect for AI coding assistants and vibe coders. Less code to generate, fewer tokens, fewer mistakes, plus a free AI kit of rules and skills.
+faq:
+  - q: "How does Attritect help AI coding assistants?"
+    a: "The assistant writes one small class of about 30 to 40 lines per screen instead of 6 to 8 files, and the engine does the rest. The tenant filter and permission checks live in the engine, so the assistant cannot forget them, and many mistakes fail the build through the compile-time checks."
+  - q: "How many tokens does it save?"
+    a: "Our pilot runs measured about 2 times fewer output tokens (33,966 against 67,135 for the same app). We expect the saving to grow with the share of plain CRUD screens, roughly 2 to 5 times. A published benchmark is coming."
+  - q: "Which AI assistants does the AI kit work with?"
+    a: "Claude Code, Cursor, GitHub Copilot, Windsurf, Codex and Gemini. The kit is rules and skills, with instructions only, no scripts or servers."
+  - q: "Do I need to download the AI kit for a new project?"
+    a: "No. Every Attritect template already includes the kit. Download or install it only to add it to an existing project."
 ---
 
 # AI and vibe coding
@@ -15,7 +24,7 @@ With Attritect, the assistant writes one small class per screen, and the engine 
 | | AI writes plain .NET | AI writes Attritect |
 |---|---|---|
 | Code generated per screen | ≈ 650–950 lines in 6–8 files | ≈ 30–40 lines in one class |
-| Tokens | All of it, every screen | Roughly 15–20× fewer (early measurements; a published benchmark is coming) |
+| Tokens | All of it, every screen | Roughly 2–5× fewer: about 2× fewer output tokens in our pilot runs, and the saving grows with the share of plain CRUD screens (a published benchmark is coming) |
 | Tenant filter and permission checks | Written by the AI on every screen, and easy to forget | In the engine, tested once, can't be forgotten |
 | Mistakes | Found at runtime, or in review | Many caught at build time (compile-time checks CRUD001–CRUD017) |
 | Every screen behaves the same | Depends on the prompt | Yes: same paging, errors and permissions |
@@ -124,3 +133,5 @@ AI-written code still needs a human review and a test run. The engine guards its
 thing, but check it anyway.
 
 Want the story behind the token savings? Read [Our story](story.md).
+
+{% include faq.html %}
