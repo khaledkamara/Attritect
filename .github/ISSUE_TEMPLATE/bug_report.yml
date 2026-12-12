@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Attritect doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. For a security problem, please use private reporting instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The page model (the class with attributes), the request, and the response or exception. A small project or a failing test is ideal.
+      render: csharp
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Attritect version
+      placeholder: "0.3.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: store
+    attributes:
+      label: Database
+      options: [SQL Server, PostgreSQL, SQLite, Other]
+  - type: checkboxes
+    id: tenancy
+    attributes:
+      label: Setup
+      options:
+        - label: Multi-tenancy is on
+        - label: Attritect.Permissions is used

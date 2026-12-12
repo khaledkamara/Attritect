@@ -5,6 +5,8 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- Repository: contributing guide, code of conduct, and issue and pull request templates. The README gains NuGet
+  and CI badges, a two-minute quick start and a short comparison with ABP, ASP.NET Zero and scaffolders.
 - AI kit: `attritect-install` asks before changing the project's files, changes nothing outside the project, and
   suggests the rest of the kit to the user instead of installing it (kit 0.3.3).
 - Site: the homepage now leads with the job (30 lines instead of about 650 per screen), shows a real page beside the
