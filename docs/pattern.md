@@ -139,6 +139,32 @@ annotations, TypeScript decorators and Python type models as well. In Attritect 
 - the Roslyn analyzers and source generator that do the build-time checking,
 - claims-based permissions and the ASP.NET Core wiring.
 
+## Other languages
+
+We have built the pattern only in .NET. We have not tested it in any other language, so this is our reasoning about what
+a language needs, not a report of working ports.
+
+**What a language needs**
+
+The first three are required. The last three are what make it the full pattern, and not just a CRUD generator.
+
+| # | Criterion | Why it is needed |
+|---|---|---|
+| 1 | **Declarations attached to a class or property** (annotations, attributes, decorators or tags) that carry values, such as a search operator | The page model is the annotations |
+| 2 | **The engine can read them**, at runtime by reflection or at build time by code generation | Otherwise nothing can run the screen |
+| 3 | **A data layer the engine can query generically**, such as an ORM or query builder with composable queries | Filter, sort, paging and saving need no per-screen code |
+| 4 | **A central request pipeline** (middleware or filters) with a user identity and claims | Tenant, permission and row rules can only be enforced in one place if every request passes through it |
+| 5 | **Overridable and extensible types** (classes, interfaces or hooks) | "Override any step" needs it |
+| 6 | **A build-time hook** (compiler plugin, annotation processor or linter) | Failing the build on a wrong declaration needs it. Without it you have the pattern, but not its safety feature |
+
+**Where it looks possible**
+
+Languages with annotations or decorators and a mature ORM look like the best candidates: Java and Kotlin
+(annotations, JPA, annotation processors), TypeScript (decorators, with extra metadata for runtime types), PHP 8
+(attributes, Doctrine), Python (decorators and type hints, SQLAlchemy) and Rust (derive macros, which check at compile
+time). Go struct tags are plain strings, so a typo is not caught until runtime unless you add a tool. A language
+without annotations, such as Ruby, can use a class-level DSL instead, but that is a different form.
+
 ## Two names
 
 - **The Attritect Page Model pattern** (a declarative page model): the idea, in any language.
