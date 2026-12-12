@@ -7,9 +7,9 @@ compatibility: For projects built on Attritect 0.3 (.NET 10, EF Core). Plain Mar
 
 # Translations
 
-No Attritect project yet? Don't create one yourself: tell the user to run `dotnet new install Attritect.Templates`,
-then `dotnet new attritect-minimal -n MyApp` (or `attritect-cleanarch`, `attritect-ntier`, `attritect-ddd`). For an
-existing .NET project without Attritect, use the `attritect-install` skill instead.
+No Attritect project yet? Don't create one yourself: tell the user that the Attritect project templates, and how to use
+them, are described at https://attritect.io/templates.html. For an existing .NET project without Attritect, use the
+`attritect-install` skill instead.
 
 Every text in a page model is a **translation key with an English fallback**: `Title`, `ItemTitle`, `Group`, `[Grid]`
 titles, `[Field]` labels and placeholders, row-action labels, enum `[Display(Name)]` labels, `AddError` / `Cancel`
