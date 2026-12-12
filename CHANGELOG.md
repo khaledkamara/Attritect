@@ -5,6 +5,11 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- Dependencies: Microsoft packages move from 10.0.15 to 10.0.16. The test-only ASP.NET Core Identity packages at
+  10.0.15 are affected by GHSA-fq9x-gv3c-8fxr and GHSA-47j5-f64q-w7xc, which failed the build; the engine packages
+  don't use Identity.
+- Repository: contributing guide, code of conduct, and issue and pull request templates. The README gains NuGet
+  and CI badges, a two-minute quick start and a short comparison with ABP, ASP.NET Zero and scaffolders.
 - AI kit: `attritect-install` asks before changing the project's files, changes nothing outside the project, and
   suggests the rest of the kit to the user instead of installing it (kit 0.3.3).
 - Site: the homepage now leads with the job (30 lines instead of about 650 per screen), shows a real page beside the

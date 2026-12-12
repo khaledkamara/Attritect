@@ -2,12 +2,18 @@
 
 **The architecture engine for attribute-driven .NET apps.**
 
+[![NuGet](https://img.shields.io/nuget/v/Attritect.Core?label=NuGet)](https://www.nuget.org/packages/Attritect.Core)
+[![NuGet downloads](https://img.shields.io/nuget/dt/Attritect.Core?label=downloads)](https://www.nuget.org/packages/Attritect.Core)
+[![CI](https://github.com/khaledkamara/Attritect/actions/workflows/ci.yml/badge.svg)](https://github.com/khaledkamara/Attritect/actions/workflows/ci.yml)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Dependencies: Microsoft only](https://img.shields.io/badge/dependencies-Microsoft%20only-blue)
 
 Describe a model with attributes. Attritect gives you the full API to list, search, sort, page, create, update
 and delete it, with validation, permissions, multi-tenancy and soft delete, plus a JSON page schema that any UI
 can render. You write no controller and no per-page view.
+
+**One screen is about 30 lines of attributes instead of an estimated 650 lines across 6 to 8 hand-written files.**
+See [how we counted](docs/why-attritect.md).
 
 ```csharp
 [CrudPage("nationalities", Entity = typeof(Nationality), Title = "Nationalities")]
@@ -42,6 +48,19 @@ DELETE /api/crud/nationalities/5
 GET    /api/crud/nationalities/schema   columns, fields, search, choices, permissions: for any UI
 ```
 
+## Try it in two minutes
+
+Needs the .NET 10 SDK.
+
+```bash
+dotnet new install Attritect.Templates
+dotnet new attritect-cleanarch -n MyApp
+dotnet run --project MyApp/src/MyApp.Web
+```
+
+Templates for N-tier (`attritect-ntier`), DDD (`attritect-ddd`) and a one-project start (`attritect-minimal`) are
+listed in [Templates](docs/templates.md).
+
 ## Features
 
 - **Queries in SQL.** Search with 11 operators, filters, sorting and paging, all translated to parameterized SQL.
@@ -65,6 +84,19 @@ GET    /api/crud/nationalities/schema   columns, fields, search, choices, permis
   generator writes typed names (`CrudPages.Course.Fields.Name`) and a page catalog, so startup doesn't scan types.
 - **Read replicas and read models.** Separate read and write stores, and pages that read from a view.
 - **No third-party dependencies.** Only .NET and Microsoft packages.
+
+## How it compares
+
+| | Attritect | ABP Framework | ASP.NET Zero | Scaffolders |
+|---|---|---|---|---|
+| A CRUD page is | One class with attributes; the engine runs it | Generated or hand-written code | Generated or hand-written code | Generated code, once |
+| When the model changes | Change the attribute | Regenerate or edit the code | Regenerate or edit the code | Edit the code by hand |
+| Architecture | Yours | ABP's | ASP.NET Zero's | Yours |
+| UI, users, sign-in | None: bring your own | Included | Included | None |
+| Price | Free (MIT) | Free Community edition; paid editions | Paid | Free |
+
+They solve different problems. The [full comparison](docs/compare.md) says when we would pick each one, with
+sources and the date they were checked.
 
 ## Packages
 
@@ -135,6 +167,14 @@ Point a `nuget.config` in your app at `artifacts/packages` to use the local buil
 | `src/` | The packages, plus the analyzers and code fixes |
 | `tests/` | Unit and integration tests |
 | `docs/` | The guide and the design |
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and look for issues
+labelled **good first issue**. Please report security problems privately, as [SECURITY.md](SECURITY.md) explains.
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+If Attritect saves you time, a star on GitHub helps other .NET developers find it.
 
 ## License
 
