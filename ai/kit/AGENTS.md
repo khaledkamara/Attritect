@@ -19,7 +19,7 @@ code. Cursor, GitHub Copilot, Windsurf, Codex, Gemini and Claude Code all load i
 | Schema changes | who adds migrations (anyone, or one owner), and how |
 | Custom data access | how custom code filters by tenant and checks permissions (see "Where the engine's guarantees end") |
 | Who the host is | the host role, and whether it may see tenant data |
-| Build and test | `dotnet build` while working; `dotnet test` once at the end |
+| Build and test | `dotnet build` while working; `dotnet test` once at the end, with no other options |
 
 ## How Attritect works (30 seconds)
 
@@ -48,6 +48,11 @@ The entity stays a plain class. The page model maps to it **by property name**; 
 - Build when you need the compiler's answer (`dotnet build`: the compile-time checks CRUD001–CRUD019 run here). Run
   `dotnet test` once, when the whole change is written, and again only to confirm a fix; not after every file or step.
   Run commands as they are, without pipes, redirects or log files: their output is short enough to read.
+- Run tests with exactly `dotnet test`, and nothing after it except `--no-build` right after a successful build.
+  Options such as `--nologo`, `--logger` and `--output` are not understood by this project's test runner: they fail
+  or run no tests, and each wasted run costs a turn.
+- Change files with your edit tool. Don't use `sed -i`, scripts or heredocs to edit them: they are usually refused,
+  and then the edit is done twice.
 
 **Don't**
 

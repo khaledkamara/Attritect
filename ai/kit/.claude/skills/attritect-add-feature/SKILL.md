@@ -16,8 +16,8 @@ doesn't cover:
 
 | Only when you need | Skill |
 |---|---|
-| Every `[CrudPage]` / property option | `attritect-crud-page` |
-| Master-detail (`[Parent]`), row actions, computed values (`PageMapper`) | `attritect-relations` |
+| An option not shown below (`Delete`, `ReadEntity`, `[Filter]`, `[Unique(Within = ...)]`, `Format`) | `attritect-crud-page` |
+| Row actions, computed values (`PageMapper`) | `attritect-relations` |
 | Handlers for many pages, behaviors, several saves in one transaction | `attritect-rules` |
 | Roles and permissions, restricted fields, row rules, custom data access | `attritect-security` |
 | Arabic search, right to left, dates | `attritect-localization` |
@@ -88,6 +88,15 @@ public class CourseModel
 - Names match the entity, or start with a navigation (`CategoryName`). Only `[Field]` properties are written; never
   the key, audit fields or `TenantId`.
 - Enum labels: `[Display(Name = "Beginner")]` on the members (namespace `System.ComponentModel.DataAnnotations`).
+- Search operators: `Contains` / `StartsWith` (text only), `Eq`, `NotEq`, `Gt`, `Gte`, `Lt`, `Lte`, `Between`, `In`,
+  `IsNull`. Use `In` for an enum or status list, `Eq` for a lookup, `Between` for numbers and dates.
+- **Master-detail**: a child page points at its parent with `[Parent]` in place of `[Lookup]`. It always needs
+  `[Field]`, and a child can't move to another parent. The parent page gets an action that opens its children.
+
+  ```csharp
+  [Parent(typeof(CourseModel)), Field(Label = "Course"), Required]
+  public int CourseId { get; set; }          // list the children with ?f.courseId=3
+  ```
 - The API filters only on `[Search]` properties (lookups and parents count): `?f.title=web`, `?f.price.from=10`,
   `?f.level=Beginner,Advanced`. Any other `f.*` key is a 400, like a sort on a column that isn't `Sortable`.
 - The engine already does: paging, sorting, filtering in SQL, 404 for other tenants' rows, 400 for a missing,
@@ -119,6 +128,16 @@ public class CategoryEvents(ICrudReader<CourseModel> courses) : CrudPageEvents<C
 ```
 
 - Other hooks: `OnCreatingAsync` / `OnUpdatingAsync` (change `e.Model`; `e.Original` on update), `OnListingAsync`.
+- A rule between two fields goes in `OnValidatingAsync` (add the error to the field that is wrong), for example a
+  price that is required when the course is paid and not allowed when it is free:
+
+  ```csharp
+  if (e.Model.Access == Access.Paid && e.Model.Price is null) e.AddError("price", "A paid course needs a price.");
+  if (e.Model.Access == Access.Free && e.Model.Price is not null) e.AddError("price", "A free course has no price.");
+  ```
+- A rule that needs another page's rows (a course can't be published without a lesson) injects that page's
+  `ICrudReader<T>` and filters on a `[Parent]` or `[Search]` property, as in the delete example above. Put it in
+  `OnUpdatingAsync` and compare `e.Model` with `e.Original` when only a change should trigger it.
 - `ICrudReader<T>` reads as the caller (tenant and rules apply). `FindAsync(id)` returns null for a row the caller
   can't see: leave that case to the engine's lookup check. `ListAsync` filters like the API: `[Search]` fields only.
 - Error field names are camelCase JSON names. Messages are English translation keys; values go in as arguments
