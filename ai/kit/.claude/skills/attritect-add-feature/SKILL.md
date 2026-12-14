@@ -157,13 +157,37 @@ Escape `&` as `&amp;`. The engine already translates its own messages and valida
 
 ## 5. Tests
 
-Follow the existing tests' style and factory (the project's `AppFactory` / tenant clients). Per page, keep it short:
+Projects from the clean architecture, DDD and N-tier templates have `PageApi` (`tests/<App>.Tests/PageApi.cs`): one page's API as one signed-in client. Use
+it and don't write your own `HttpClient` helpers; you don't need to open the file. A project without it follows its existing tests' style instead:
+
+```csharp
+public class CourseTests(AppFactory factory) : IClassFixture<AppFactory>
+{
+    private readonly PageApi _courses = factory.Page("courses");        // tenant projects: factory.Page("courses", tenantId: 2)
+
+    [Fact]
+    public async Task Courses_round_trip_and_rules()
+    {
+        var id = await _courses.CreateAsync(new { title = "Web", access = 1 });          // 201, returns the id
+        var rows = await _courses.ListAsync("f.title=web&sort=title:asc");               // the items
+        await _courses.UpdateAsync(id, new { id, title = "Web 2", access = 1 });         // 200
+        await _courses.ExpectInvalidAsync(new { title = "" }, "title");                  // 400 naming a camelCase field
+        await _courses.ExpectAsync(HttpStatusCode.Conflict, HttpMethod.Delete, id);      // any status: (status, method, id, body, query)
+        await _courses.DeleteAsync(id);                                                  // 2xx; GetAsync(id) is 200 and returns the row
+    }
+
+    [Fact]
+    public Task Courses_are_isolated() =>                                                // tenant pages, once each
+        PageApi.AssertIsolatedAsync(factory.Page("courses", 1), factory.Page("courses", 2), new { title = "Secret", access = 1 });
+}
+```
+
+Per page, keep it short:
 
 - create → get → list (one filter, one sort) → update → delete;
 - a missing required field → 400 naming it; a duplicate `[Unique]` → 400;
 - each rule: one test that breaks it (400 or 409) and, where useful, one that passes;
-- tenant pages: another tenant gets 404 on get, update and delete and doesn't see the row in lists (the template's
-  `TenancyTests` has a helper for this; call it for every tenant page).
+- tenant pages: the `AssertIsolatedAsync` line above for every page, and a lookup to another tenant's row is a 400.
 
 ## 6. Prove it, once
 
