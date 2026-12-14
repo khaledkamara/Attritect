@@ -198,7 +198,7 @@ Per page, keep it short:
 
 1. `dotnet build` when the whole change is written (and earlier only when you need the compiler's answer). Fix every
    error and CRUD0xx diagnostic; never suppress one.
-2. `dotnet test`, run as it is: no pipes, redirects or log files. Failures print the test name, Expected and Actual.
+2. `dotnet test` (see `AGENTS.md` for the options your runner accepts), with no pipes, redirects or log files. Failures print the test name, Expected and Actual.
 3. Fix, then run `dotnet test` again. If a failure is outside this feature, report it instead of changing unrelated code.
 
 ## 7. Report
