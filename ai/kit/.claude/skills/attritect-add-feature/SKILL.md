@@ -31,6 +31,23 @@ For each page: id (plural, lowercase, dashes: `session-types`), entity (`Session
 length, unique, default), tenancy (`Tenant`, `Shared`, `SharedWithTenantRows`), lookups, rules. If something unclear
 matters, ask; otherwise choose the safe default (`Tenant`, required text with `SafeText(100)`) and say so in the report.
 
+<!-- EXPERIMENT-1 (benchmark 7): this table. Keep it only if the full benchmark shows less reasoning (output tokens minus
+     the code written) with the same rules done right. See plans/comparison/method.md. -->
+What a requirement becomes, so you don't have to work it out:
+
+| The requirement says | Write |
+|---|---|
+| required / optional | `[Required]` / a nullable type (non-nullable numbers, enums and dates are required already) |
+| maximum length, no HTML | `[SafeText(n)]` |
+| unique (per tenant) / unique inside a parent | `[Unique]` / `[Unique(Within = nameof(ParentId))]` |
+| a value from a fixed list, with a starting value | an enum and a property initializer |
+| a new row always starts as X | `OnCreatingAsync`: `e.Model.Status = X` |
+| a field is required (or not allowed) when another field has a value | `OnValidatingAsync`: `e.AddError("field", "message")` |
+| a rule that looks at other rows (one open enrollment per email per course; can't publish without a lesson) | inject `ICrudReader<OtherModel>` and `ListAsync` with `Filters` on a `[Search]` or `[Parent]` property; refuse in `OnValidatingAsync` |
+| can't delete while children exist | `OnDeletingAsync`: `e.Cancel("message")` (409) |
+| belongs to another page's row | `[Lookup]` (a pick) or `[Parent]` (master-detail) |
+<!-- /EXPERIMENT-1 -->
+
 ## 1. Entities (Domain) and EF (Infrastructure)
 
 ```csharp
@@ -192,6 +209,11 @@ Per page, keep it short:
 - create → get → list (one filter, one sort) → update → delete;
 - a missing required field → 400 naming it; a duplicate `[Unique]` → 400;
 - each rule: one test that breaks it (400 or 409) and, where useful, one that passes;
+<!-- EXPERIMENT-2 (benchmark 7): the next line. Keep it only if test lines fall and the rules and the tenant checks are
+     still all covered. See plans/comparison/method.md. -->
+- put a page's refusals (required, unique, a rule that says no) in one test that calls `ExpectInvalidAsync` or
+  `ExpectAsync` several times, not one test method per refusal; one test per rule that needs its own setup;
+<!-- /EXPERIMENT-2 -->
 - tenant pages: the `AssertIsolatedAsync` line above for every page, and a lookup to another tenant's row is a 400.
 
 ## 6. Prove it, once
