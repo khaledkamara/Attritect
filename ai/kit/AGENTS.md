@@ -53,6 +53,8 @@ The entity stays a plain class. The page model maps to it **by property name**; 
   project had no match). Its test runner does not understand options such as
   `--nologo`, `--logger` and `--output`: they fail or run no tests, and each wasted run costs a turn. In another project,
   use the options its runner accepts.
+- Write all the files of a feature in one message (several Write calls together), not one file per turn; every turn
+  re-reads the whole conversation. Then build and test in one command (`dotnet build && dotnet test --no-build`).
 - Prefer your edit tool for changing files. `sed -i`, scripts and heredocs are often refused, and then the edit is done
   twice; use them only for a bulk change the edit tool can't do.
 
