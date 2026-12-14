@@ -59,7 +59,8 @@ public class OrderModel
 
 ## Computed values (in SQL)
 
-`PageMapper` is in `Attritect.Core`, so the Application project needs that package for this.
+`PageMapper` is in the namespace `Attritect.Core.Mapping` (package `Attritect.Core`, which the template's Application
+project already references). Add `using Attritect.Core.Mapping;`.
 
 ```csharp
 public class CategoryMapper : PageMapper<CategoryModel, Category>       // found automatically
