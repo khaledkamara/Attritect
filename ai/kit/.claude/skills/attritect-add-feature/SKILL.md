@@ -87,6 +87,7 @@ public class CourseModel
 
 - Names match the entity, or start with a navigation (`CategoryName`). Only `[Field]` properties are written; never
   the key, audit fields or `TenantId`.
+- Long text: `Field(Type = FieldType.TextArea)`. Other types (`Number`, `Date`, ...) follow the property type.
 - Enum labels: `[Display(Name = "Beginner")]` on the members (namespace `System.ComponentModel.DataAnnotations`).
 - Search operators: `Contains` / `StartsWith` (text only), `Eq`, `NotEq`, `Gt`, `Gte`, `Lt`, `Lte`, `Between`, `In`,
   `IsNull`. Use `In` for an enum or status list, `Eq` for a lookup, `Between` for numbers and dates.
@@ -127,7 +128,11 @@ public class CategoryEvents(ICrudReader<CourseModel> courses) : CrudPageEvents<C
 }
 ```
 
-- Other hooks: `OnCreatingAsync` / `OnUpdatingAsync` (change `e.Model`; `e.Original` on update), `OnListingAsync`.
+- The hooks and their event types (each override takes `(EventType<T> e, CancellationToken ct)`): `OnValidatingAsync`
+  (`Validating<T>`), `OnCreatingAsync` (`Creating<T>`) and `OnUpdatingAsync` (`Updating<T>`), which may change
+  `e.Model` (`e.Original` on update), `OnDeletingAsync` (`Deleting<T>`), `OnListingAsync` (`Listing<T>`, changes the
+  query) and `OnViewingAsync` (`Viewing<T>`, cancel = 403). Each has an `...ed` version after the save (`OnCreatedAsync`
+  with `Created<T>`); `Restoring` and `Purging` exist too.
 - A rule between two fields goes in `OnValidatingAsync` (add the error to the field that is wrong), for example a
   price that is required when the course is paid and not allowed when it is free:
 
