@@ -3,7 +3,7 @@
 # Theme: Just the Docs (sidebar menu + search). Each page's place in the menu comes from its front matter
 # (title, nav_order, parent); a page without a title doesn't appear in the menu.
 title: Attritect
-description: The architecture engine for attribute-driven .NET apps. One C# class gives a secure CRUD API.
+description: The architecture engine for attribute-driven apps in C#, TypeScript, PHP and Python. One class per screen gives a secure CRUD API.
 url: https://attritect.io
 lang: en
 remote_theme: just-the-docs/just-the-docs@v0.10.1

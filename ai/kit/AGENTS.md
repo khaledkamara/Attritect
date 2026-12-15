@@ -12,7 +12,7 @@ Look at the project file closest to the files you're changing (the same folder, 
 | You find | Engine | Read | Build and test |
 |---|---|---|---|
 | A `.csproj` (or `.sln` / `.slnx`) with a `PackageReference` or `ProjectReference` to `Attritect.*` | Attritect for .NET (C#, attributes) | `.attritect/dotnet.md`, and the skills in `.claude/skills/attritect-*` | `dotnet build`, `dotnet test` |
-| A `package.json` with `attritect` in `dependencies` or `devDependencies`, or TypeScript code that imports from `"attritect"` | Attritect for TypeScript (decorators) | `.attritect/typescript.md` | `npm run build`, `npm test` |
+| A `package.json` with `attritect` (or `attritect-ts`) in `dependencies` or `devDependencies`, or TypeScript code that imports from `"attritect"` | Attritect for TypeScript (decorators) | `.attritect/typescript.md` | `npm run build`, `npm test` |
 | A `composer.json` that requires `khaledkamara/attritect`, or PHP code that uses the `Attritect\` namespace | Attritect for PHP (attributes) | `.attritect/php.md` | `composer test` |
 | A `pyproject.toml` or `requirements.txt` that lists `attritect`, or Python code that imports `attritect` | Attritect for Python (`Annotated` markers) | `.attritect/python.md` | `python -m pytest -q` |
 

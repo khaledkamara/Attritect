@@ -132,7 +132,7 @@ Security: [what the engine enforces](docs/security-by-design.md) and [how to rep
 Where it's going: the [roadmap](docs/roadmap.md).
 The full design and roadmap are in [docs/design.md](docs/design.md); changes are in the [changelog](CHANGELOG.md).
 Example apps (Clean Architecture, database-first, minimal) are in the **Attritect.Examples** repository.
-The same pattern in TypeScript, with tests and a sample app, is in the **[Attritect.TypeScript](https://github.com/khaledkamara/Attritect.TypeScript)** repository.
+The same pattern in TypeScript, PHP and Python, each with tests and a sample app, is in the **[Attritect.TypeScript](https://github.com/khaledkamara/Attritect.TypeScript)**, **[Attritect.PHP](https://github.com/khaledkamara/Attritect.PHP)** and **[Attritect.Python](https://github.com/khaledkamara/Attritect.Python)** repositories ([one pattern, four languages](https://attritect.io/languages.html)).
 
 ## AI-ready
 
