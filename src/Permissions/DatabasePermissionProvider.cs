@@ -14,6 +14,14 @@ namespace Attritect.Permissions
         /// <summary>Also honor permission claims (as without this package), on top of the database roles. Default true.</summary>
         public virtual bool IncludeClaims { get; set; } = true;
 
+        /// <summary>
+        /// Ignore role assignments that have no tenant (they apply in every tenant). Default false. Set it where a
+        /// person can hold different roles in different tenants and works in one at a time: only the roles assigned
+        /// to the active tenant then count, and a caller with no active tenant gets no database roles. Combine it
+        /// with <see cref="IncludeClaims"/> = false when claims carry permissions too.
+        /// </summary>
+        public virtual bool IgnoreTenantlessRoles { get; set; }
+
         /// <summary>The claim type of permission claims. Default <c>permission</c> (like the HTTP API).</summary>
         public virtual string PermissionClaimType { get; set; } = "permission";
 
@@ -140,13 +148,30 @@ namespace Attritect.Permissions
             return _granted = granted;
         }
 
+        /// <summary>
+        /// Narrows the caller's role assignments (already limited to the user and the active tenant) before their
+        /// permissions are read. Override it to keep only the role the person is acting in, for example the one
+        /// they chose at sign-in. The default keeps all of them.
+        /// </summary>
+        protected virtual IQueryable<CrudUserRole> NarrowRoles(IQueryable<CrudUserRole> assignments) => assignments;
+
         /// <summary>The permission texts of the caller's roles that apply in the active tenant.</summary>
         protected virtual async Task<IReadOnlyList<string>> LoadAsync(CancellationToken cancellationToken)
         {
             var userId = user.Id!;
             var tenantText = tenant.TenantId is { } id ? Convert.ToString(id, CultureInfo.InvariantCulture) : null;
-            return await db.Set<CrudUserRole>().AsNoTracking()
-                .Where(r => r.UserId == userId && (r.Tenant == null || r.Tenant == "" || r.Tenant == tenantText))
+            var assignments = db.Set<CrudUserRole>().AsNoTracking().Where(r => r.UserId == userId);
+            if (options.IgnoreTenantlessRoles)
+            {
+                if (tenantText is null) return [];
+                assignments = assignments.Where(r => r.Tenant == tenantText);
+            }
+            else
+            {
+                assignments = assignments.Where(r => r.Tenant == null || r.Tenant == "" || r.Tenant == tenantText);
+            }
+
+            return await NarrowRoles(assignments)
                 .Join(db.Set<CrudRolePermission>(), r => r.RoleId, p => p.RoleId, (r, p) => p.Permission)
                 .Distinct()
                 .ToListAsync(cancellationToken).ConfigureAwait(false);

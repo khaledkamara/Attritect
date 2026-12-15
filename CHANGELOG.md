@@ -5,6 +5,9 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- Database permissions: `IgnoreTenantlessRoles` (default false) counts only roles assigned to the active tenant, and
+  `DatabasePermissionProvider.NarrowRoles` can be overridden to keep only the role the person is acting in. Nothing
+  changes unless you use them (issue 4).
 - Menu: `AddHttpApi(o => o.SplitMenuByTenant = true)` gives a caller with no active tenant (the host) a menu of only the
   pages that don't belong to tenants; a caller inside a tenant still sees every page they may view. The pages list
   gains a `tenancy` field, and `CrudPagesController.IsInMenu` can be overridden. Off by default, so nothing changes

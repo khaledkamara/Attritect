@@ -49,6 +49,22 @@ public sealed class TestTenant : ITenantContext
     public bool IsHost { get; set; }
 }
 
+public sealed class ActingRole
+{
+    public int RoleId { get; set; }
+}
+
+/// <summary>An app's provider that counts only the role the person is acting in.</summary>
+public sealed class ActingRoleProvider(TestDb db, ICrudUser user, ITenantContext tenant, DatabasePermissionOptions options, ActingRole acting)
+    : DatabasePermissionProvider<TestDb>(db, user, tenant, options)
+{
+    protected override IQueryable<CrudUserRole> NarrowRoles(IQueryable<CrudUserRole> assignments)
+    {
+        var role = acting.RoleId;
+        return assignments.Where(a => a.RoleId == role);
+    }
+}
+
 public sealed class DatabasePermissionTests : IAsyncDisposable
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -59,7 +75,9 @@ public sealed class DatabasePermissionTests : IAsyncDisposable
 
     public DatabasePermissionTests() : this(includeClaims: true) { }
 
-    private DatabasePermissionTests(bool includeClaims)
+    private DatabasePermissionTests(bool includeClaims) : this(o => o.IncludeClaims = includeClaims) { }
+
+    private DatabasePermissionTests(Action<DatabasePermissionOptions> configure, Action<IServiceCollection>? replace = null)
     {
         _connection.Open();
         var services = new ServiceCollection();
@@ -69,7 +87,8 @@ public sealed class DatabasePermissionTests : IAsyncDisposable
         services.AddDbContext<TestDb>(o => o.UseSqlite(_connection));
         services.AddCrudEngine(o => o.AddPagesFrom(typeof(DatabasePermissionTests).Assembly).AddPermissionPages().UseMultiTenancy<int>())
             .UseEntityFrameworkCore<TestDb>()
-            .UseDatabasePermissions<TestDb>(o => o.IncludeClaims = includeClaims);
+            .UseDatabasePermissions<TestDb>(configure);
+        replace?.Invoke(services);
         _services = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         using var scope = _services.CreateScope();
         scope.ServiceProvider.GetRequiredService<TestDb>().Database.EnsureCreated();
@@ -139,6 +158,43 @@ public sealed class DatabasePermissionTests : IAsyncDisposable
         Assert.False(await Allowed("cities", CrudAction.View));   // active tenant is 1
         _tenant.TenantId = 2;
         Assert.True(await Allowed("cities", CrudAction.View));
+    }
+
+    [Fact]
+    public async Task Tenantless_roles_count_in_every_tenant_unless_ignored()
+    {
+        await Grant("u1", null, "crud:cities:view");                      // no tenant: applies everywhere
+        Assert.True(await Allowed("cities", CrudAction.View));
+
+        await using var strict = new DatabasePermissionTests(o => { o.IncludeClaims = false; o.IgnoreTenantlessRoles = true; });
+        await strict.Grant("u1", null, "crud:cities:view");
+        await strict.Grant("u1", "2", "crud:cities:update");
+        Assert.False(await strict.Allowed("cities", CrudAction.View));    // tenant 1: the tenant-less role is ignored
+        strict._tenant.TenantId = 2;
+        Assert.True(await strict.Allowed("cities", CrudAction.Update));   // the role for tenant 2 counts
+        Assert.False(await strict.Allowed("cities", CrudAction.View));
+        strict._tenant.TenantId = null;
+        Assert.False(await strict.Allowed("cities", CrudAction.Update));  // no active tenant: no database roles
+    }
+
+    [Fact]
+    public async Task The_roles_can_be_narrowed_to_the_one_acted_in()
+    {
+        await Grant("u1", null, "crud:cities:view");
+        await Grant("u1", null, "crud:cities:delete");
+        Assert.True(await Allowed("cities", CrudAction.Delete));   // by default every role counts
+
+        var choice = new ActingRole();
+        await using var narrowed = new DatabasePermissionTests(o => o.IncludeClaims = false, services =>
+        {
+            services.AddSingleton(choice);
+            services.AddScoped<ICrudPermissionProvider, ActingRoleProvider>();
+        });
+        var viewer = await narrowed.Grant("u1", null, "crud:cities:view");
+        await narrowed.Grant("u1", null, "crud:cities:delete");
+        choice.RoleId = viewer;
+        Assert.True(await narrowed.Allowed("cities", CrudAction.View));
+        Assert.False(await narrowed.Allowed("cities", CrudAction.Delete));
     }
 
     [Fact]

@@ -121,6 +121,13 @@ The database permission provider keeps a caller's grants until the role pages ch
 it) or `MaxCacheAge` passes (default 1 minute), so a Blazor circuit open for hours sees new and removed roles. When
 your own code writes the role tables, call `CrudPermissionChanges.Notify()`.
 
+**One person, different roles in different tenants.** By default a role assignment with no tenant applies in every
+tenant, and the person holds the union of all their roles. If someone is, say, an owner at one tenant and a trainer at
+another and works in one at a time, set `UseDatabasePermissions<AppDb>(o => { o.IgnoreTenantlessRoles = true; o.IncludeClaims = false; })`:
+only roles assigned to the active tenant count, and a caller with no active tenant gets no database roles. To keep only
+the role the person is acting in (for example the one chosen at sign-in), subclass `DatabasePermissionProvider<TContext>`
+and override `NarrowRoles`, which receives the user's assignments for the active tenant before their permissions are read.
+
 ### Options belong to the classes that read them
 
 `AddHttpApi(o => ...)` options are read by the default HTTP classes: `HostRole` and `PermissionClaimType` by
