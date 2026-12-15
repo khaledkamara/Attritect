@@ -31,3 +31,35 @@ jobs:
         with:
           name: packages
           path: artifacts/packages/*.nupkg
+
+  # The engine's own tests on a real PostgreSQL: tenant isolation, unique checks, soft delete, case-insensitive and
+  # Arabic search, the audit-field columns, and restoring a row under its old key (the key sequence must move on).
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ATTRITECT_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres;Timeout=15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: EF Core tests on PostgreSQL
+        run: dotnet test tests/EntityFrameworkCore.Tests
+
+      - name: HTTP API tests on PostgreSQL (tenant isolation, soft delete, search)
+        run: dotnet test tests/AspNetCore.Tests
+

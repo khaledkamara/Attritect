@@ -53,7 +53,7 @@ and kit rules for reading other pages and child-page security.
 ## Toward 1.0
 
 1.0 promises a stable API (breaking changes only in 2.0). It comes when the launch feedback is handled and a few apps
-built by others are running, the API-shaping items below are done, PostgreSQL is in the test runs, the breaking-change
+built by others are running, the API-shaping items below are done, the breaking-change
 check stays clean for a release or two, and the docs and support policy are complete.
 
 ## Next
@@ -61,7 +61,6 @@ check stays clean for a release or two, and the docs and support policy are comp
 - **The acting user and tenant outside HTTP requests**: Blazor circuits and background jobs.
 - **A complete unit of work**: retries for multi-save operations, after-commit hooks.
 - **Bilingual display fields**: lookups and grids show `NameAr` or `NameEn` by the user's language.
-- **PostgreSQL** in the engine's test runs, and restoring rows under their old key there.
 - Smaller items: composite unique checks, cascade delete for owned child rows, display text for link pages, behaviors
   around every service call, a correlation id on audit entries.
 

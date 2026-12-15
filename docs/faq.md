@@ -31,7 +31,7 @@ faq_extra:
   - q: "Does Attritect replace my entities or my database?"
     a: "No. The entity stays untouched. The page model says what the API shows and accepts, and the engine maps between the page model and your EF Core entity."
   - q: "Which databases does Attritect work with?"
-    a: "Attritect saves through EF Core. The engine is tested on SQL Server and SQLite, and the templates use SQLite by default, with --db sqlserver for SQL Server. PostgreSQL is planned for the engine's test runs."
+    a: "Attritect saves through EF Core. The engine is tested on SQL Server, SQLite and PostgreSQL (the HTTP API tests, including tenant isolation, also run on a real PostgreSQL), and the templates use SQLite by default, with --db sqlserver for SQL Server."
   - q: "Can I add Attritect to an existing .NET project?"
     a: "Yes. Add Attritect.EntityFrameworkCore and Attritect.AspNetCore for a web app or API, and Attritect.Abstractions to the layer that holds your page models. The AI kit also has an install skill that does this for an existing project."
   - q: "Which .NET version does Attritect need?"

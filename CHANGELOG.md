@@ -5,6 +5,11 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- PostgreSQL: restoring a row under its old key (`CreateWithKeyAsync`) now moves the key's sequence past that key
+  (`EfCrudStore.AdvanceKeySequenceAsync`), so a later normal insert can't get a used key. The sequence never moves back.
+  The CI has a PostgreSQL job (a `postgres` service) that runs the HTTP API tests, with tenant isolation, soft delete,
+  unique checks and search, plus new PostgreSQL tests; run them yourself with `ATTRITECT_TEST_POSTGRES` set to a
+  connection string for a server you may create databases on (issues 5 and 6).
 - Database permissions: `IgnoreTenantlessRoles` (default false) counts only roles assigned to the active tenant, and
   `DatabasePermissionProvider.NarrowRoles` can be overridden to keep only the role the person is acting in. Nothing
   changes unless you use them (issue 4).

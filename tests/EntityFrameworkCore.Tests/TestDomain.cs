@@ -133,7 +133,9 @@ public class TestDb : DbContext
         modelBuilder.Entity<ProductView>().ToView("ProductView").HasKey(v => v.Id);
         modelBuilder.Entity<Product>().HasIndex(p => p.Name).IsUnique();
         modelBuilder.Entity<Product>().HasOne(p => p.Category).WithMany(c => c.Products).OnDelete(DeleteBehavior.Restrict);
-        modelBuilder.Entity<Brand>().HasIndex(b => b.Name).IsUnique().HasFilter("IsDeleted = 0");   // deleted rows free the name
+        // The app's own index filter (SQLite and SQL Server syntax: a number as the flag); the convention adds its own beside it.
+        var index = modelBuilder.Entity<Brand>().HasIndex(b => b.Name).IsUnique();
+        if (Database.ProviderName?.Contains("Npgsql", StringComparison.OrdinalIgnoreCase) != true) index.HasFilter("IsDeleted = 0");
         modelBuilder.Entity<Gadget>().HasOne(g => g.Brand).WithMany().OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Supplier>().HasIndex(s => s.Name).IsUnique();   // ApplyCrudConventions makes it ignore deleted rows
         // An app's own filter (like a tenant filter): it hides some rows from every query of the app.

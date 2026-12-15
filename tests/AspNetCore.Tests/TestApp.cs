@@ -354,16 +354,18 @@ public sealed class NoGadgetDeletes : ICrudPermissionProvider
 /// <summary>An in-memory test server running the engine over SQLite.</summary>
 public sealed class TestApp : IAsyncDisposable
 {
-    private readonly SqliteConnection _connection;
+    private readonly SqliteConnection? _connection;
+    private readonly string? _postgres;
     private readonly WebApplication _app;
 
     /// <summary>A signed-in client with every permission and no tenant.</summary>
     public HttpClient Client { get; }
 
-    private TestApp(WebApplication app, SqliteConnection connection)
+    private TestApp(WebApplication app, SqliteConnection? connection, string? postgres)
     {
         _app = app;
         _connection = connection;
+        _postgres = postgres;
         Client = CreateClient();
     }
 
@@ -390,9 +392,21 @@ public sealed class TestApp : IAsyncDisposable
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
 
-        var connection = new SqliteConnection("DataSource=:memory:");
-        await connection.OpenAsync();
-        builder.Services.AddDbContext<TestDb>(o => o.UseSqlite(connection));
+        // SQLite in memory, or a throwaway PostgreSQL database when ATTRITECT_TEST_POSTGRES holds a connection string.
+        SqliteConnection? connection = null;
+        string? postgres = null;
+        if (Environment.GetEnvironmentVariable("ATTRITECT_TEST_POSTGRES") is { Length: > 0 } server)
+        {
+            postgres = new Npgsql.NpgsqlConnectionStringBuilder(server) { Database = "ae_http_" + Guid.NewGuid().ToString("N") }.ConnectionString;
+            builder.Services.AddDbContext<TestDb>(o => o.UseNpgsql(postgres));
+        }
+        else
+        {
+            connection = new SqliteConnection("DataSource=:memory:");
+            await connection.OpenAsync();
+            builder.Services.AddDbContext<TestDb>(o => o.UseSqlite(connection));
+        }
+
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, TestAuthHandler>("Test", null);
         builder.Services.AddLocalization();
         builder.Services.AddSingleton<Microsoft.Extensions.Localization.IStringLocalizerFactory, TestLocalizerFactory>();
@@ -422,13 +436,18 @@ public sealed class TestApp : IAsyncDisposable
             await scope.ServiceProvider.GetRequiredService<TestDb>().Database.EnsureCreatedAsync();
 
         await app.StartAsync();
-        return new TestApp(app, connection);
+        return new TestApp(app, connection, postgres);
     }
 
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
         await _app.DisposeAsync();
-        await _connection.DisposeAsync();
+        if (_connection is not null) await _connection.DisposeAsync();
+        if (_postgres is not null)
+        {
+            await using var db = new TestDb(new DbContextOptionsBuilder<TestDb>().UseNpgsql(_postgres).Options);
+            await db.Database.EnsureDeletedAsync();
+        }
     }
 }

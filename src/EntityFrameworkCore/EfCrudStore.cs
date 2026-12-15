@@ -96,6 +96,7 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
         if (IdentityInsertTable<TEntity>() is not { } table)
         {
             await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await AdvanceKeySequenceAsync(entity, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -122,6 +123,32 @@ public class EfCrudStore<TContext>(TContext context) : ICrudWriteStore
         }
     }
 #pragma warning restore EF1003
+
+    /// <summary>
+    /// After an insert with an explicit key on PostgreSQL, moves the key's sequence past that key, so a later normal
+    /// insert doesn't get a key that is already used. The sequence is never moved back. Other providers: nothing.
+    /// </summary>
+    protected virtual async Task AdvanceKeySequenceAsync<TEntity>(TEntity entity, CancellationToken cancellationToken) where TEntity : class
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        if (DbContext.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL") return;
+        var type = DbContext.Model.FindEntityType(typeof(TEntity));
+        if (type?.FindPrimaryKey() is not { Properties: [var key] } || key.ValueGenerated != Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.OnAdd)
+            return;
+        var clr = Nullable.GetUnderlyingType(key.ClrType) ?? key.ClrType;
+        if (clr != typeof(int) && clr != typeof(long) && clr != typeof(short)) return;
+        if (type.GetTableName() is not { } name) return;
+
+        var column = key.GetColumnName(Microsoft.EntityFrameworkCore.Metadata.StoreObjectIdentifier.Table(name, type.GetSchema()));
+        static string Quote(string identifier) => "\"" + identifier.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+        var table = type.GetSchema() is { } schema ? Quote(schema) + "." + Quote(name) : Quote(name);
+        var value = Convert.ToInt64(DbContext.Entry(entity).Property(key.Name).CurrentValue, System.Globalization.CultureInfo.InvariantCulture);
+
+        // nextval keeps the sequence from moving back: it is at least as far as it already was.
+        await DbContext.Database.ExecuteSqlAsync(
+            $"SELECT setval(pg_get_serial_sequence({table}, {column}), GREATEST({value}, nextval(pg_get_serial_sequence({table}, {column}))))",
+            cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// The quoted table name when explicit keys need <c>IDENTITY_INSERT</c>: SQL Server and a single-column key

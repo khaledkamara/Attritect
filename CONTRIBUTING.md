@@ -23,6 +23,11 @@ CI runs the same script on Ubuntu and Windows, plus a check that the AI kit down
 (`./scripts/pack-ai-kit.ps1 -Check`). If you change anything under `ai/`, run `./scripts/pack-ai-kit.ps1` and commit
 the result.
 
+CI also has a PostgreSQL job. To run those tests yourself, point `ATTRITECT_TEST_POSTGRES` at a server where you may create
+databases (each test makes and drops its own), for example
+`$env:ATTRITECT_TEST_POSTGRES = "Host=localhost;Username=postgres;Password=..."`, then run `dotnet test`. Without it,
+the PostgreSQL tests are skipped and the HTTP API tests use SQLite.
+
 | Path | What it is |
 |---|---|
 | `src/` | The packages, plus the analyzers and code fixes |
