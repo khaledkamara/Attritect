@@ -50,6 +50,15 @@ public class CrudHttpOptions
     /// <summary>Request header selecting the active tenant when a user belongs to several. Default <c>X-Tenant</c>.</summary>
     public virtual string TenantHeader { get; set; } = "X-Tenant";
 
+    /// <summary>
+    /// Split the page menu (<c>GET {RoutePrefix}/pages</c>) by the caller's tenant: a caller with no active tenant (the host)
+    /// is offered only pages that don't belong to tenants (<c>Shared</c> and untenanted), while a caller inside a tenant
+    /// sees every page their permissions allow. Default false: the host's menu lists every page it may open, as
+    /// before, because the host may read tenant pages across tenants. For finer control override
+    /// <c>CrudPagesController.IsInMenu</c>.
+    /// </summary>
+    public virtual bool SplitMenuByTenant { get; set; }
+
     /// <summary>App exception types mapped to HTTP status codes (e.g. domain rule violations → 409).</summary>
     public virtual IDictionary<Type, int> ExceptionStatusCodes { get; } = new Dictionary<Type, int>();
 
@@ -272,17 +281,35 @@ public class CrudPagesController(
         return page.Group ?? (page.ParentProperty is { } parent ? registry.GetReferencedPage(parent).Group : null);
     }
 
+    /// <summary>
+    /// Whether a page may appear in the caller's menu, before permissions are checked. With
+    /// <see cref="CrudHttpOptions.SplitMenuByTenant"/> a caller with no active tenant gets only pages that don't
+    /// belong to tenants. Override to decide it your own way.
+    /// </summary>
+    protected virtual bool IsInMenu(PageMetadata page, ITenantContext? tenant, CrudHttpOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(options);
+        if (!options.SplitMenuByTenant || tenant is null || tenant.TenantId is not null) return true;
+        return page.Tenancy is PageTenancy.None or PageTenancy.Shared;
+    }
+
     /// <summary>Lists visible pages.</summary>
     [HttpGet("")]
     public virtual async Task<IActionResult> List(CancellationToken cancellationToken)
     {
         var visible = new List<object>();
+        var services = HttpContext.RequestServices;
+        var tenant = services.GetService<ITenantContext>();
+        var httpOptions = services.GetRequiredService<CrudHttpOptions>();
         foreach (var page in registry.Pages)
         {
+            if (!IsInMenu(page, tenant, httpOptions)) continue;
             if (await permissions.IsAllowedAsync(page.Permission, CrudAction.View, cancellationToken).ConfigureAwait(false))
                 visible.Add(new
                 {
                     id = page.Id,
+                    tenancy = page.Tenancy.ToString(),
                     title = text.Translate(page.Title),
                     itemTitle = text.Translate(page.ItemTitle),
                     group = page.Group is null ? null : text.Translate(page.Group),

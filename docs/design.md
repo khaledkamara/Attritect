@@ -114,7 +114,7 @@ changes `EngineName` and rewrites namespaces in one step. A rename costs users o
 |---|---|---|---|
 | `Abstractions` | BCL + DataAnnotations only | Attributes, enums, `PageSchema` model, and extension interfaces: `ICrudHooks<T>`, `IQueryCustomizer<T>`, `ICrudPermissionProvider`, `ITenantResolver`. Page models need **only this package**. | MIT |
 | `Core` | Abstractions (no EF Core, no ASP.NET Core) | Metadata, query engine, mapping, tenant isolation, and the overridable base classes `CrudService<TModel,TEntity>`, `CrudQueryBuilder<,>`, `PageMapper<,>`, `PageSchemaBuilder` (§7.1). Framework-free, so an app's Application layer may reference it to subclass services (§13.2). | MIT |
-| `EntityFrameworkCore` | Core, EF Core 10 | `ICrudStore` implementation: entity resolution, queries, save/delete, unique checks, soft delete and tenant query filters | MIT |
+| `EntityFrameworkCore` | Core, EF Core 10 | `ICrudStore` implementation: entity resolution, queries, save/delete, unique checks, soft delete (with its query filter) and tenant scoping through the engine's queries | MIT |
 | `AspNetCore` | Core | Generic controllers, routing, authorization, schema endpoint, ProblemDetails errors | MIT |
 | `Analyzers` *(phase 5)* | — | Roslyn analyzers + source generator: compile-time checks, reflection-free accessors | MIT |
 | `Pro.*` packages *(§14)* | free packages | UI renderers, audit & history, import/export, database-per-tenant. Activated by an offline license key. Live in a separate private repo. | Commercial |
@@ -254,8 +254,11 @@ Pipeline for `GET /api/crud/{page}?page=2&size=20&sort=name:asc&f.name=ali&f.cit
    `Expression.Property(param, "Name")` + `string.Contains` (EF translates it to `LIKE`), typed
    constants for equality and ranges, combined with **`AndAlso`/`OrElse`**.
    (The earlier engine used bitwise `And`/`Or` + `Expression.Invoke`, which EF can't translate.)
-4. **Fixed filters** (`[Filter]`) are added the same way. **Tenant and soft-delete filters** come from
-   EF Core named global query filters (§9), so they can't be bypassed by forgetting a line.
+4. **Fixed filters** (`[Filter]`) are added the same way. **The tenant filter** is added by the engine itself
+   (`CrudQueryBuilder.ApplyTenantScope`, §9.3), not by an EF Core global query filter, so it works with any
+   `DbContext`. **The soft-delete filter** is an EF Core named query filter (`"SoftDelete"`, §6.8). The app's own
+   hand-written EF queries are therefore filtered for soft delete but not for tenants, unless the app adds its own
+   tenant filter.
 5. **Sort.** Only `Sortable` columns are allowed. Multi-column sort works, with a stable tie-break on the key.
 6. **Project** to the model in SQL (§6.1), so only the needed columns are selected.
 7. **Page.** `CountAsync` and `Skip/Take` + `ToListAsync`, both async. Maximum page size is configurable (default 100).
@@ -314,7 +317,7 @@ every extension class, its read and write methods are virtual (§7.1).
 The engine only needs a `DbContext` and entity types. It doesn't care how they were produced.
 
 - **Code-first:** entities + migrations in C#. Tenancy and soft delete can be applied with a convention:
-  `modelBuilder.ApplyCrudConventions()` adds `TenantId`/`IsDeleted` columns, indexes and query filters.
+  `modelBuilder.ApplyCrudConventions()` adds `TenantId`/`IsDeleted` columns, indexes and the soft-delete query filter (not a tenant filter, §9.3).
 - **Database-first:** `dotnet ef dbcontext scaffold` from an existing database. Page models sit in a
   separate project from the scaffolded entities, so re-scaffolding never overwrites them. Query filters
   are registered from a partial `OnModelCreatingPartial`, or by the engine at runtime via

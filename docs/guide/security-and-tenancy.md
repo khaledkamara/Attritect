@@ -38,6 +38,15 @@ With `AddHttpApi()`, permissions come from the signed-in user's claims (type `pe
 
 **The host role** (`AddHttpApi(o => o.HostRole = "admin")`) may do everything, including purge, across tenants.
 
+**One menu for the host, another for the tenants.** `GET /api/crud/pages` (the menu behind `CrudNav` in Attritect Pro)
+lists every page the caller may view, and each entry has a `tenancy` (`None`, `Tenant`, `Shared` or
+`SharedWithTenantRows`). The host may open tenant pages without a tenant (it reads across tenants), so by default its
+menu lists them. If your platform staff must not work with tenant data, set `AddHttpApi(o => o.SplitMenuByTenant = true)`:
+a caller with no active tenant (the host) then gets only the pages that don't belong to tenants (`Shared` and
+untenanted), while a caller inside a tenant, including the host after choosing one, gets every page their permissions
+allow. For another rule, override `CrudPagesController.IsInMenu`. The option changes the menu only; it doesn't change
+what the host may call.
+
 ### Roles in the database (`Attritect.Permissions`)
 
 Keep roles in your own database and manage them from screens instead of issuing claims:

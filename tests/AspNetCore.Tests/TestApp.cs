@@ -384,7 +384,7 @@ public sealed class TestApp : IAsyncDisposable
         return client;
     }
 
-    public static async Task<TestApp> StartAsync(Action<IServiceCollection>? configure = null, Action<CrudEngineBuilder>? engine = null)
+    public static async Task<TestApp> StartAsync(Action<IServiceCollection>? configure = null, Action<CrudEngineBuilder>? engine = null, Action<CrudHttpOptions>? http = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(TestApp).Assembly.GetName().Name });
         builder.WebHost.UseTestServer();
@@ -402,6 +402,7 @@ public sealed class TestApp : IAsyncDisposable
             {
                 o.HostRole = "host";
                 o.MapException<DomainRuleException>(StatusCodes.Status422UnprocessableEntity);
+                http?.Invoke(o);
             });
         engine?.Invoke(engineBuilder);
         configure?.Invoke(builder.Services);

@@ -5,6 +5,12 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- Menu: `AddHttpApi(o => o.SplitMenuByTenant = true)` gives a caller with no active tenant (the host) a menu of only the
+  pages that don't belong to tenants; a caller inside a tenant still sees every page they may view. The pages list
+  gains a `tenancy` field, and `CrudPagesController.IsInMenu` can be overridden. Off by default, so nothing changes
+  for existing apps. Attritect Pro's `CrudNav` needs no change (issue 10).
+- Docs: `design.md` section 6 now agrees with 9.3: the tenant filter is the engine's own, only soft delete is an EF
+  query filter, and an app's hand-written queries are not tenant-filtered (issue 7).
 - Dependencies: Microsoft packages move from 10.0.15 to 10.0.16. The test-only ASP.NET Core Identity packages at
   10.0.15 are affected by GHSA-fq9x-gv3c-8fxr and GHSA-47j5-f64q-w7xc, which failed the build; the engine packages
   don't use Identity.
