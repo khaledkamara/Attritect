@@ -115,6 +115,37 @@ update, delete, restore, purge and lookups itself. Code that runs without a user
 permission provider that allows it. Your own EF queries are never checked or tenant-filtered by the engine: filter
 and check them yourself.
 
+### Acting as a user without a request: jobs and Blazor circuits
+
+A background job has no `HttpContext`, and neither does a Blazor Server circuit's click events, so the engine sees nobody:
+no tenant, no user in the audit fields, every permission refused. `CrudActing` sets who is acting for a block of work,
+and the engine's user, tenant and permission classes use it before they look at the request:
+
+```csharp
+await CrudActing.RunAsync(ActingIdentity.ForUser("job:nightly", tenantId: 7, "crud:orders:*"), async () =>
+{
+    await orders.CreateAsync(model, ct);       // stamped with tenant 7 and the user "job:nightly"
+});
+
+using (CrudActing.Begin(ActingIdentity.ForSystem(tenantId: 7))) { ... }   // the host: every permission
+```
+
+Blocks nest and restore what was acting before; the identity flows through `await`, and into tasks you start inside the
+block, so await your work inside it. Nothing sets it from a request: only your code can, so a caller can't promote
+itself. With no identity set, everything behaves as before.
+
+For **Blazor Server**, register the circuit handler and every event of the circuit acts as the signed-in user, with their
+claims as permissions, in the tenant they belong to (or the one you choose):
+
+```csharp
+builder.Services.AddCrudEngine(...).AddHttpApi().AddCircuitActing();
+
+// a tenant switcher: inject CircuitActingHandler and set it
+handler.ChosenTenant = "7";   // a user who isn't the host and doesn't belong to tenant 7 is refused
+```
+
+Attritect Pro's audit history records the acting user too once Pro ships against this engine version.
+
 ### Permissions stay current
 
 The database permission provider keeps a caller's grants until the role pages change (saves through them signal

@@ -46,6 +46,18 @@ public static class CrudEngineAspNetCoreExtensions
         return builder;
     }
 
+    /// <summary>
+    /// Blazor Server: makes every event of a circuit act as the circuit's signed-in user and chosen tenant (see
+    /// <see cref="CircuitActingHandler"/>). Inject the handler to set <c>ChosenTenant</c> from a tenant switcher.
+    /// </summary>
+    public static CrudEngineBuilder AddCircuitActing(this CrudEngineBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.Services.AddScoped<CircuitActingHandler>();
+        builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler>(sp => sp.GetRequiredService<CircuitActingHandler>());
+        return builder;
+    }
+
     private static void ReplaceDefault<TService, TDefault>(IServiceCollection services, ServiceDescriptor replacement)
     {
         var existing = services.FirstOrDefault(d => d.ServiceType == typeof(TService));

@@ -19,6 +19,7 @@ public class ClaimsPermissionProvider(IHttpContextAccessor accessor, CrudHttpOpt
     /// <inheritdoc />
     public virtual ValueTask<bool> IsAllowedAsync(string permission, CrudAction action, CancellationToken cancellationToken)
     {
+        if (CrudActing.Current is { } acting) return ValueTask.FromResult(IsAllowed(acting, permission, action));
         var user = accessor.HttpContext?.User;
         return ValueTask.FromResult(user is not null && IsAllowed(user, permission, action));
     }
@@ -29,12 +30,28 @@ public class ClaimsPermissionProvider(IHttpContextAccessor accessor, CrudHttpOpt
     /// </summary>
     public virtual ValueTask<bool> IsAllowedAsync(string permission, string right, CancellationToken cancellationToken)
     {
+        if (CrudActing.Current is { } acting)
+            return ValueTask.FromResult(acting.IsHost || Granted(acting).Contains($"crud:{permission}:{right}"));
         var user = accessor.HttpContext?.User;
         if (user?.Identity?.IsAuthenticated != true) return ValueTask.FromResult(false);
         if (options.HostRole is { } hostRole && user.IsInRole(hostRole)) return ValueTask.FromResult(true);
         var claim = $"crud:{permission}:{right}";
         return ValueTask.FromResult(user.FindAll(options.PermissionClaimType).Any(c => string.Equals(c.Value, claim, StringComparison.OrdinalIgnoreCase)));
     }
+
+    /// <summary>Checks the ambient acting identity (a job or a circuit event) against one permission, with the same rules.</summary>
+    protected virtual bool IsAllowed(ActingIdentity acting, string permission, CrudAction action)
+    {
+        ArgumentNullException.ThrowIfNull(acting);
+        if (acting.IsHost) return true;
+        var granted = Granted(acting);
+        return CandidateValues(permission, action).Any(granted.Contains);
+    }
+
+    private HashSet<string> Granted(ActingIdentity acting) =>
+        acting.Claims.TryGetValue(options.PermissionClaimType, out var values)
+            ? new HashSet<string>(values, StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Checks one user against one permission.</summary>
     protected virtual bool IsAllowed(ClaimsPrincipal user, string permission, CrudAction action)
@@ -72,10 +89,17 @@ public class HttpTenantContext(IHttpContextAccessor accessor, CrudHttpOptions ht
     private (object? TenantId, bool IsHost)? _resolved;
 
     /// <inheritdoc />
-    public virtual object? TenantId => (_resolved ??= Resolve()).TenantId;
+    public virtual object? TenantId => CrudActing.Current is { } acting ? Typed(acting.TenantId) : (_resolved ??= Resolve()).TenantId;
 
     /// <inheritdoc />
-    public virtual bool IsHost => (_resolved ??= Resolve()).IsHost;
+    public virtual bool IsHost => CrudActing.Current is { } acting ? acting.IsHost : (_resolved ??= Resolve()).IsHost;
+
+    /// <summary>The ambient identity's tenant in the configured key type (a number or text that parses to it is accepted).</summary>
+    protected virtual object? Typed(object? tenantId)
+    {
+        if (tenantId is null || engineOptions.TenantKeyType is not { } keyType || tenantId.GetType() == keyType) return tenantId;
+        return parser.Parse(Convert.ToString(tenantId, System.Globalization.CultureInfo.InvariantCulture)!, keyType, "tenant");
+    }
 
     /// <summary>Resolves tenant and host status from the current request.</summary>
     protected virtual (object? TenantId, bool IsHost) Resolve()
@@ -119,13 +143,15 @@ public class HttpTenantContext(IHttpContextAccessor accessor, CrudHttpOptions ht
 public class HttpCrudUser(IHttpContextAccessor accessor) : ICrudUser
 {
     /// <inheritdoc />
-    public virtual string? Id => accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user
+    public virtual string? Id => CrudActing.Current is { } acting ? acting.UserId : accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user
         ? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? user.FindFirst("sub")?.Value ?? user.Identity?.Name
         : null;
 
     /// <inheritdoc />
     public virtual IReadOnlyList<string> ClaimValues(string claimType) =>
-        accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user
+        CrudActing.Current is { } acting
+            ? (acting.Claims.TryGetValue(claimType, out var acted) ? acted : [])
+            : accessor.HttpContext?.User is { Identity.IsAuthenticated: true } user
             ? user.FindAll(claimType).SelectMany(c => c.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToList()
             : [];
 }

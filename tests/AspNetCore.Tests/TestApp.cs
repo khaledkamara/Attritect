@@ -361,6 +361,9 @@ public sealed class TestApp : IAsyncDisposable
     /// <summary>A signed-in client with every permission and no tenant.</summary>
     public HttpClient Client { get; }
 
+    /// <summary>The app's services, for code that runs without a request (jobs).</summary>
+    public IServiceProvider Services => _app.Services;
+
     private TestApp(WebApplication app, SqliteConnection? connection, string? postgres)
     {
         _app = app;

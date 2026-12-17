@@ -5,6 +5,12 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- Acting without a request: `CrudActing.Begin` / `RunAsync` set the user, tenant and claims for a block of work
+  (`ActingIdentity`), and `NoCrudUser`, `NoTenantContext`, `HttpCrudUser`, `HttpTenantContext` and
+  `ClaimsPermissionProvider` use it before the HTTP request, so background jobs act as a user in a tenant without
+  replacing those classes. `AddCircuitActing()` does the same for every event of a Blazor Server circuit, from the
+  circuit's signed-in user and a chosen tenant (`CircuitActingHandler`). Nothing changes when no identity is set (issue 3).
+
 - PostgreSQL: restoring a row under its old key (`CreateWithKeyAsync`) now moves the key's sequence past that key
   (`EfCrudStore.AdvanceKeySequenceAsync`), so a later normal insert can't get a used key. The sequence never moves back.
   The CI has a PostgreSQL job (a `postgres` service) that runs the HTTP API tests, with tenant isolation, soft delete,
