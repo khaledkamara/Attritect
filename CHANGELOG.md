@@ -5,6 +5,11 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+## 0.3.3 (2026-12-17)
+
+Additive: every new option is off by default, so nothing changes for an existing app. Public APIs are compatible with
+0.3.0 (package validation).
+
 - Acting without a request: `CrudActing.Begin` / `RunAsync` set the user, tenant and claims for a block of work
   (`ActingIdentity`), and `NoCrudUser`, `NoTenantContext`, `HttpCrudUser`, `HttpTenantContext` and
   `ClaimsPermissionProvider` use it before the HTTP request, so background jobs act as a user in a tenant without
