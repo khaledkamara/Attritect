@@ -18,7 +18,7 @@ faq:
 <div class="hero">
   <img class="hero-icon" src="/assets/attritect-icon-512.png" alt="Attritect logo">
   <div>
-    <p class="hero-kicker">Attritect · free, MIT · .NET 10</p>
+    <p class="hero-kicker">Attritect · free, MIT · C#, TypeScript, PHP and Python</p>
     <p class="hero-title">30 lines instead of 650</p>
     <p class="hero-tagline">One C# class per screen. The engine does the rest of the CRUD.</p>
     <p class="hero-text">Describe a screen once, with attributes, and the engine runs the secure API: search, sorting,
@@ -27,6 +27,7 @@ faq:
     <div class="hero-buttons">
       <a class="btn btn-gold" href="/templates.html">Get started</a>
       <a class="btn btn-outline" href="#the-same-screen-two-ways">See the same screen both ways</a>
+      <a class="btn btn-outline" href="/languages.html">4 languages</a>
       <a class="btn btn-outline" href="/ai.html">AI kit</a>
     </div>
     <div class="hero-stats">
@@ -108,6 +109,36 @@ public class CourseModel
   <div class="check"><strong>Lookups and languages</strong><span>The Category drop-down, every text translatable, right to left, Arabic search and the Hijri calendar.</span></div>
 </div>
 
+## One pattern, four languages
+
+The same pattern, one annotated class per screen and one engine for the rest, in four languages. Each has its own
+repository, tests and sample app, and one [AI kit](ai.md) covers all four.
+
+<div class="cards">
+  <a class="card navy" href="https://github.com/khaledkamara/Attritect" target="_blank" rel="noopener">
+    <span class="card-icon">C#</span>
+    <span class="card-title">Attritect for .NET</span>
+    <span class="card-text">C# attributes, .NET 10. In an AI benchmark: 2.6× less code, 2× faster.</span>
+  </a>
+  <a class="card" href="https://github.com/khaledkamara/Attritect.TypeScript" target="_blank" rel="noopener">
+    <span class="card-icon">TS</span>
+    <span class="card-title">Attritect.TypeScript</span>
+    <span class="card-text">Decorators, Node.js. In an AI benchmark: 2.0× less code, 1.4× faster.</span>
+  </a>
+  <a class="card gold" href="https://github.com/khaledkamara/Attritect.PHP" target="_blank" rel="noopener">
+    <span class="card-icon">PHP</span>
+    <span class="card-title">Attritect.PHP</span>
+    <span class="card-text">PHP 8.2+ attributes. In an AI benchmark: 5.4× less code, 2.3× faster.</span>
+  </a>
+  <a class="card navy" href="https://github.com/khaledkamara/Attritect.Python" target="_blank" rel="noopener">
+    <span class="card-icon">Py</span>
+    <span class="card-title">Attritect.Python</span>
+    <span class="card-text">Python 3.11+, Annotated markers. In an AI benchmark: 4.8× less code, 3.1× faster.</span>
+  </a>
+</div>
+
+The same screen in each language, and how each benchmark was run: [one pattern, four languages](languages.md).
+
 ## Why not a template, or an AI?
 
 Fair question: a template or an AI can write that CRUD in seconds. What it hands you is the 650 lines. Then you own
@@ -149,7 +180,7 @@ The same app, the same prompt and the same assistant, once on plain .NET and onc
       <tr><td>Tests the AI wrote</td><td>104</td><td>52 (the engine already tests paging, search and tenants)</td></tr>
     </tbody>
   </table>
-  <p class="versus-foot">Claude Sonnet 5.5, one run each: a pilot, not yet the published benchmark. Input tokens were about the
+  <p class="versus-foot">Claude Sonnet 5.5, one run each: a pilot. The TypeScript, PHP and Python benchmarks are on <a href="/languages.html">one pattern, four languages</a>. Input tokens were about the
   same, because the assistant reads the <a href="/ai.html">AI kit</a>. The saving is in what it has to write.</p>
 </div>
 
@@ -169,7 +200,7 @@ The same app, the same prompt and the same assistant, once on plain .NET and onc
     <p class="versus-label">Probably not</p>
     <ul>
       <li>Apps that are mostly custom workflows, with only a few CRUD screens.</li>
-      <li>Anything that isn't .NET.</li>
+      <li>A language other than C#, TypeScript, PHP or Python.</li>
       <li>You want a ready-made UI today: the engine is the API only. The admin screens are Attritect Pro, coming soon.</li>
       <li>You want no learning at all: it takes a day or two to learn the attributes.</li>
     </ul>
@@ -232,6 +263,7 @@ dotnet run --project MyApp/src/MyApp.Web
 
 - [Our story](story.md): why we built it, twice
 - [Why Attritect](why-attritect.md): how much code and time it saves, and [how it compares](compare.md) with ABP, ASP.NET Zero and scaffolders
+- [One pattern, four languages](languages.md): C#, TypeScript, PHP and Python, with the benchmark for each
 - [Start a project](templates.md): your architecture, a running app in minutes
 - [Packages](guide/packages.md): what to install
 - [AI and vibe coding](ai.md): fewer tokens, fewer mistakes, and the free AI kit to download

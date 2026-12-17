@@ -34,7 +34,9 @@ The line counts come from [Why Attritect](why-attritect.md).
 ## The AI kit
 
 Free rules and skills that teach your assistant how Attritect works, what the engine already guarantees and where its
-guarantees end, so it writes the small class, not the 900 lines.
+guarantees end, so it writes the small class, not the 900 lines. One kit covers all four libraries: C#, TypeScript, PHP
+and Python. Its `AGENTS.md` looks at the project file nearest the code and sends the assistant to that language's guide
+only ([one pattern, four languages](languages.md)).
 
 [Download the AI kit (zip)](https://github.com/khaledkamara/attritect-ai-kit/releases/latest/download/attritect-ai-kit.zip){: .btn .btn-primary }
 [See it on GitHub](https://github.com/khaledkamara/attritect-ai-kit){: .btn }
@@ -82,7 +84,7 @@ later to update the kit.
 Then:
 
 1. Open `AGENTS.md` and fill in the **This project** table: your folders, tenant column, translation files and build
-   command.
+   command. Leave out the rows of languages you don't use.
 2. Commit. Every developer's assistant now follows the same rules.
 3. Project not on Attritect yet? Ask your assistant: *"Add Attritect to this project using the attritect-install
    skill."*
@@ -91,15 +93,19 @@ Then:
 
 | File | Used by |
 |---|---|
-| `AGENTS.md` | The rules: how Attritect works, do's and don'ts, where the engine's guarantees end, fixes for CRUDxxx build errors. Read by most AI tools. |
+| `AGENTS.md` | Which guide to read for which project (C#, TypeScript, PHP or Python), and the **This project** table. Read by most AI tools. |
+| `.attritect/dotnet.md` | Attritect for .NET: how it works, do's and don'ts, where the engine's guarantees end, fixes for CRUDxxx build errors |
+| `.attritect/typescript.md`, `.attritect/php.md`, `.attritect/python.md` | The same for TypeScript, PHP and Python |
 | `CLAUDE.md` | Claude Code (imports `AGENTS.md`) |
 | `.github/copilot-instructions.md` | GitHub Copilot |
 | `.github/prompts/add-crud-feature.prompt.md` | Copilot prompt `/add-crud-feature` |
 | `.cursor/rules/attritect.mdc` | Cursor |
 | `.windsurf/rules/attritect.md` | Windsurf |
-| `.claude/skills/attritect-*/SKILL.md` | The skills below. Claude Code loads them as skills; other tools read them as instructions. |
+| `.claude/skills/attritect-*/SKILL.md` | The .NET skills below. Claude Code loads them as skills; other tools read them as instructions. |
 
 ### The skills
+
+The skills are for .NET (C#) projects. The TypeScript, PHP and Python guides each hold their examples in one file.
 
 | Skill | What it does |
 |---|---|
