@@ -1429,9 +1429,12 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         return Context.Writes.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Reloads the saved row through the projection, so computed values are current (no events).</summary>
+    /// <summary>The saved row as a model: reloaded through the projection so computed values are current, or (ReadBackAfterSave = false) mapped from the entity in memory. No events.</summary>
     protected virtual async Task<TModel> MapToModelAsync(TEntity entity, CancellationToken cancellationToken)
     {
+        if (!PageMetadata.ReadBackAfterSave)
+            return Context.Mapper.ToModel(entity);   // opt-in: no SELECT, the page has nothing the database adds
+
         var key = Context.Mapper.GetEntityKey(entity);
         return await LoadModelAsync(key, consistent: true, cancellationToken).ConfigureAwait(false) ?? throw NotFound(key);
     }

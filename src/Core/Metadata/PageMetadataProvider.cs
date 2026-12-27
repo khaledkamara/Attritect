@@ -58,6 +58,7 @@ public class PageMetadataProvider
             DeletedAtProperty = deletedAt,
             DeletedByProperty = deletedBy,
             ApiReadOnly = page.ApiReadOnly || options.ApiReadOnlyPages.Contains(page.Id),
+            ReadBackAfterSave = page.ReadBackAfterSave,
             OwnRows = modelType.IsDefined(typeof(OwnRowsAttribute), false),
             ScopeBy = modelType.GetCustomAttributes<ScopeByAttribute>(false).Select(s => (s.Property, s.ClaimType)).ToList(),
             Warnings = options.AuditFields.Resolve(entityType).Warnings.Select(w => $"Page '{page.Id}': {w}").ToList(),
@@ -65,6 +66,7 @@ public class PageMetadataProvider
 
         Validate(metadata);
         ValidateAccess(metadata, options);
+        ValidateNoReadBack(metadata);
         return metadata;
     }
 
@@ -309,6 +311,31 @@ public class PageMetadataProvider
                 return new SortSpec(tokens[0], descending);
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// <c>ReadBackAfterSave = false</c> maps the saved entity in memory, so every property must be a plain property of the
+    /// entity itself. Anything else needs the SELECT, and the page fails at startup instead of returning blanks.
+    /// </summary>
+    public virtual void ValidateNoReadBack(PageMetadata page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        if (page.ReadBackAfterSave)
+            return;
+
+        string Why(string reason) =>
+            $"Page '{page.Id}': ReadBackAfterSave = false {reason} Remove it, or use the default (the saved row is read back).";
+
+        if (page.ReadEntityType is not null)
+            throw new InvalidOperationException(Why("can't be used with a ReadEntity (the model is built from the read type)."));
+
+        foreach (var property in page.Properties)
+        {
+            if (property.IsComputed)
+                throw new InvalidOperationException(Why($"can't be used: '{property.Name}' is [Computed] and only the database can compute it."));
+            if (property.EntityPath is { Count: > 1 })
+                throw new InvalidOperationException(Why($"can't be used: '{property.Name}' is a flattened column ({string.Join('.', property.EntityPath.Select(p => p.Name))}) that needs the join."));
+        }
     }
 
     /// <summary>Checks the page is consistent; throws a clear startup error otherwise.</summary>

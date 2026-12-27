@@ -7,6 +7,8 @@ faq:
     a: "Little. In the project's own harness (SQLite in memory, 5,000 rows), a list call allocates about 10% more than the same query written by hand, and a get by id about 3% more. The engine sends the fewest statements the operation needs: 1 for a get, 2 for a list (count and page), 3 for a create and 4 for an update."
   - q: "What is the biggest speed-up I can get?"
     a: "Register your DbContext with AddDbContextPool. In the harness it cut allocations per call by 70 to 80 percent (a get from 85 KB to 15 KB) and roughly halved the time of reads."
+  - q: "Can I save the extra SELECT after a create or update?"
+    a: "Yes, per page: [CrudPage(ReadBackAfterSave = false)]. The engine maps the entity it already holds to the model instead of reading the row back. Pages with flattened columns, computed values or a ReadEntity are refused at startup."
   - q: "When can't I pool the DbContext?"
     a: "When the context needs per-request state: a context that takes scoped services in its constructor, or one connection per tenant (UseTenantDatabases). Pooled contexts are reused and only receive the options."
 ---
@@ -37,6 +39,17 @@ builder.Services.AddDbContextPool<AppDbContext>(o => o.UseSqlServer(connectionSt
 | Update | about 127 KB | about 51 KB |
 
 The engine's tests pass with a pooled context. Don't pool when the context takes scoped services in its constructor or when you use `UseTenantDatabases` (one connection per tenant).
+
+## Skip the read-back on writes (opt-in)
+
+After a create, update or restore, the engine reads the saved row back with one more SELECT, so the answer holds what the database stored: flattened columns like `CategoryName`, computed values, defaults, triggers, row versions. When a page has none of those, turn it off for that page:
+
+```csharp
+[CrudPage("tags", Entity = typeof(Tag), ReadBackAfterSave = false)]
+public class TagModel { ... }
+```
+
+The engine then maps the entity it already holds to the model: one statement less per write. It only works when every property is a plain property of the entity. A page with a flattened column, `[Computed]`, a `Compute(...)` in its mapper or a `ReadEntity` fails at startup with a message naming the property. It is not for pages where the database sets a value the caller needs back (a default, a trigger, a row version).
 
 ## Other costs worth knowing
 

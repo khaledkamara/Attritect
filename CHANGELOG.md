@@ -5,6 +5,11 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- `[CrudPage(ReadBackAfterSave = false)]`: after a create, update or restore the engine maps the entity it holds to the model
+  instead of reading the row back, one SELECT less per write. Off by default. Pages with flattened columns, `[Computed]`,
+  `Compute(...)` or a `ReadEntity` are refused at startup. `PageMetadata.ReadBackAfterSave`, `PageMapper<,>.ToModel`.
+- `benchmarks/Perf` (time and allocations per operation) and the Performance guide page.
+
 ## 0.3.3 (2026-12-17)
 
 Additive: every new option is off by default, so nothing changes for an existing app. Public APIs are compatible with

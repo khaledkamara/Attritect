@@ -54,4 +54,14 @@ public sealed class CrudPageAttribute(string id) : Attribute
     /// data, jobs) still writes it. For pages changed only by trusted code, such as role assignments.
     /// </summary>
     public bool ApiReadOnly { get; set; }
+
+    /// <summary>
+    /// True (default): after a create, update or restore the engine reads the saved row back through the page's
+    /// projection, so the answer holds what the database stored (flattened columns, computed values, defaults,
+    /// triggers, row versions). False: it maps the entity it already holds to the model and saves that SELECT,
+    /// one round trip per write. Only for pages where every property is a plain property of the entity: no
+    /// flattened column like <c>CityName</c>, no <c>[Computed]</c>, no <see cref="ReadEntity"/>, and nothing the
+    /// database sets itself that the caller needs back. A page that can't be mapped that way fails at startup.
+    /// </summary>
+    public bool ReadBackAfterSave { get; set; } = true;
 }

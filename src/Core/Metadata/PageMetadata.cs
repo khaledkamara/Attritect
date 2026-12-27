@@ -92,6 +92,12 @@ public sealed class PageMetadata
     /// </summary>
     public bool ApiReadOnly { get; init; }
 
+    /// <summary>
+    /// False: a saved row is mapped from the entity in memory instead of being read back with a SELECT
+    /// (<c>[CrudPage(ReadBackAfterSave = false)]</c>). Only valid for pages whose properties are all plain entity properties.
+    /// </summary>
+    public bool ReadBackAfterSave { get; init; } = true;
+
     /// <summary><c>[OwnRows]</c>: callers see only rows they created (unless <c>crud:{page}:all</c>).</summary>
     public bool OwnRows { get; init; }
 

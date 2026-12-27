@@ -454,3 +454,16 @@ public sealed class TestApp : IAsyncDisposable
         }
     }
 }
+
+/// <summary>The reminders table again, saved without the read-back SELECT.</summary>
+[CrudPage("reminders-quick", Entity = typeof(Reminder), ReadBackAfterSave = false)]
+public class QuickReminderModel
+{
+    public int Id { get; set; }
+
+    [Grid, Field, Required]
+    public string Title { get; set; } = "";
+
+    [Grid, Field]
+    public bool Archived { get; set; }
+}

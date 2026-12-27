@@ -62,6 +62,26 @@ public class ItemModel
     public string? CategoryName { get; set; }
 }
 
+/// <summary>The same table, saved without the read-back SELECT (no flattened column).</summary>
+[CrudPage("items-quick", Entity = typeof(Item), ReadBackAfterSave = false)]
+public class QuickItemModel
+{
+    [Key, Grid(Sortable = true)]
+    public int Id { get; set; }
+
+    [Grid(Sortable = true), Search(Op.Contains), Field, Required, MaxLength(60)]
+    public string Name { get; set; } = "";
+
+    [Grid(Sortable = true), Field]
+    public decimal Price { get; set; }
+
+    [Grid, Field]
+    public bool Active { get; set; }
+
+    [Field]
+    public int? CategoryId { get; set; }
+}
+
 public class PerfDb(DbContextOptions<PerfDb> options) : DbContext(options)
 {
     public DbSet<Item> Items => Set<Item>();
@@ -151,6 +171,13 @@ public static class Program
             if (Environment.GetEnvironmentVariable("PERF_SQL") == "1") foreach (var c in CommandCounter.Seen) Console.WriteLine("    " + c);
         }
 
+        CommandCounter.Count = 0; CommandCounter.Seen.Clear();
+        await InScope(app, identity, (ICrudService<QuickItemModel> s) => s.CreateAsync(new QuickItemModel { Name = "Q " + Guid.NewGuid().ToString("N"), Price = 5, CategoryId = 3 }, default));
+        Console.WriteLine($"SQL commands in one Create (ReadBackAfterSave = false): {CommandCounter.Count}");
+        CommandCounter.Count = 0;
+        await InScope(app, identity, (ICrudService<QuickItemModel> s) => s.UpdateAsync(102, new QuickItemModel { Name = "Q " + Guid.NewGuid().ToString("N"), Price = 5, CategoryId = 3 }, default));
+        Console.WriteLine($"SQL commands in one Update (ReadBackAfterSave = false): {CommandCounter.Count}");
+
         var query = new PageQuery { Page = 3, Size = 20 };
         var search = new PageQuery { Page = 1, Size = 20, Filters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["name"] = "Item 12" } };
         var sorted = new PageQuery { Page = 2, Size = 20, Sort = [new SortSpec("price", true)] };
@@ -186,6 +213,10 @@ public static class Program
         await Measure("service.Get (by id)", iterations, () => InScope(app, identity, s => s.GetAsync(2500, default)));
         await Measure("service.Create", iterations, () => InScope(app, identity, s =>
             s.CreateAsync(new ItemModel { Name = "New " + Guid.NewGuid().ToString("N"), Price = 5, Active = true, CategoryId = 3 }, default)));
+        await Measure("service.Create (no read-back)", iterations, () => InScope(app, identity, (ICrudService<QuickItemModel> s) =>
+            s.CreateAsync(new QuickItemModel { Name = "New " + Guid.NewGuid().ToString("N"), Price = 5, Active = true, CategoryId = 3 }, default)));
+        await Measure("service.Update (no read-back)", iterations, () => InScope(app, identity, (ICrudService<QuickItemModel> s) =>
+            s.UpdateAsync(100, new QuickItemModel { Name = "Renamed " + Guid.NewGuid().ToString("N"), Price = 9, Active = true, CategoryId = 4 }, default)));
         await Measure("service.Update", iterations, () => InScope(app, identity, s =>
             s.UpdateAsync(100, new ItemModel { Name = "Renamed " + Guid.NewGuid().ToString("N"), Price = 9, Active = true, CategoryId = 4 }, default)));
 
@@ -223,10 +254,15 @@ public static class Program
         return 0;
     }
 
-    private static async Task<T> InScope<T>(WebApplication app, ActingIdentity identity, Func<ICrudService<ItemModel>, Task<T>> work)
+    private static Task<T> InScope<T>(WebApplication app, ActingIdentity identity, Func<ICrudService<ItemModel>, Task<T>> work) =>
+        InScope<ItemModel, T>(app, identity, work);
+
+    private static Task<T> InScope<TModel, T>(WebApplication app, ActingIdentity identity, Func<ICrudService<TModel>, Task<T>> work) where TModel : class => InScopeCore(app, identity, work);
+
+    private static async Task<T> InScopeCore<TModel, T>(WebApplication app, ActingIdentity identity, Func<ICrudService<TModel>, Task<T>> work) where TModel : class
     {
         await using var scope = app.Services.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<ICrudService<ItemModel>>();
+        var service = scope.ServiceProvider.GetRequiredService<ICrudService<TModel>>();
         return await CrudActing.RunAsync(identity, () => work(service));
     }
 

@@ -42,6 +42,28 @@ public class PageMapper<TModel, TEntity> : PageMapper
     private readonly Dictionary<string, LambdaExpression> _computed = new(StringComparer.Ordinal);
     private Expression<Func<TEntity, TModel>>? _projection;
 
+    private Func<TEntity, TModel>? _inMemory;
+
+    /// <inheritdoc />
+    public override void Initialize(PageMetadata page)
+    {
+        base.Initialize(page);
+        if (!page.ReadBackAfterSave && _computed.Count > 0)
+            throw new InvalidOperationException(
+                $"Page '{page.Id}': ReadBackAfterSave = false can't be used with Compute(...) in {GetType().Name}; the values come from SQL. " +
+                "Remove ReadBackAfterSave = false, or the Compute calls.");
+    }
+
+    /// <summary>
+    /// The model for an entity already in memory: the read projection run on the entity instead of in SQL. Only valid
+    /// for pages with <c>ReadBackAfterSave = false</c>, whose properties are all plain entity properties.
+    /// </summary>
+    public virtual TModel ToModel(TEntity entity)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return (_inMemory ??= Projection.Compile())(entity);
+    }
+
     /// <summary>The read projection, built once and cached.</summary>
     public virtual Expression<Func<TEntity, TModel>> Projection => _projection ??= BuildProjection();
 
