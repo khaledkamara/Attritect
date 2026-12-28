@@ -39,7 +39,7 @@ first four steps happen once, before the first publish.
 1. Update `CHANGELOG.md` (engine and pro): move "unreleased" to the version and date.
 2. Tag: `git tag v0.2.0 && git push --tags`.
 3. The **Release** workflow builds, tests, packs and verifies that version, then waits in the `nuget` environment.
-4. Review and **approve** the publish job; it pushes the six free packages.
+4. Review and **approve** the publish job; it pushes the seven free packages.
 5. After the release, set `PackageValidationBaselineVersion` (`src/Directory.Build.props`) to it, so later versions
    are checked for breaking changes against it. At the same time raise the development versions above it (they
    must not be lower than the baseline): `VersionPrefix` in `Directory.Build.props`, the default in `build.ps1`, the

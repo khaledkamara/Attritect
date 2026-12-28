@@ -34,6 +34,7 @@ app.MapCrudEngine();   // GET/POST /api/crud/nationalities, GET/PUT/DELETE /api/
 | `Attritect.EntityFrameworkCore` | Infrastructure | EF Core store, audit-field interceptor, soft-delete filter |
 | `Attritect.AspNetCore` | Api | HTTP API, claims permissions, tenant from the request |
 | `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
+| `Attritect.SignIn` | Web/API (optional) | Phones and other apps sign in once: JWT access tokens and refresh tokens |
 
 Also built in: Arabic and multi-language support (translations, right to left, Hijri dates, Arabic-aware search),
 compile-time checks, and an AI kit so coding assistants follow Attritect's rules.

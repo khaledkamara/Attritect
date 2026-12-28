@@ -7,7 +7,7 @@ faq:
     a: "Usually two or three. For a new project use Attritect.Templates and every package is already referenced. For an existing web app add Attritect.EntityFrameworkCore and Attritect.AspNetCore, and the others come along automatically."
   - q: "Are all Attritect packages free?"
     a: "Yes. All packages are free and open source (MIT) on NuGet."
-  - q: "Why are there six packages for four layers?"
+  - q: "Why are there seven packages for four layers?"
     a: "Packages aren't layers. They are split by what each layer may depend on, which is the core rule of Clean Architecture, so the Domain can take only the dependency-free Contracts package."
   - q: "Does Attritect have third-party dependencies?"
     a: "No. It uses only Microsoft's own packages."
@@ -25,6 +25,7 @@ All free and open source (MIT), on NuGet. You usually install two or three; the 
 | [**Attritect.AspNetCore**](https://www.nuget.org/packages/Attritect.AspNetCore) | The HTTP API at `/api/crud/{page}`, permissions from claims, tenant from the request | For web apps and APIs | [![NuGet](https://img.shields.io/nuget/v/Attritect.AspNetCore?label=)](https://www.nuget.org/packages/Attritect.AspNetCore) |
 | [**Attritect.Contracts**](https://www.nuget.org/packages/Attritect.Contracts) | Two interfaces (`ISoftDelete`, `IFullAudited`) for your Domain entities, no dependencies | Optional | [![NuGet](https://img.shields.io/nuget/v/Attritect.Contracts?label=)](https://www.nuget.org/packages/Attritect.Contracts) |
 | [**Attritect.Permissions**](https://www.nuget.org/packages/Attritect.Permissions) | Roles and permissions stored in your database, with their admin pages | Optional | [![NuGet](https://img.shields.io/nuget/v/Attritect.Permissions?label=)](https://www.nuget.org/packages/Attritect.Permissions) |
+| [**Attritect.SignIn**](https://www.nuget.org/packages/Attritect.SignIn) | Phones and other apps sign in once and stay signed in: JWT access tokens and refresh tokens | Optional | [![NuGet](https://img.shields.io/nuget/v/Attritect.SignIn?label=)](https://www.nuget.org/packages/Attritect.SignIn) |
 
 ## Install
 
@@ -69,14 +70,16 @@ Attritect.EntityFrameworkCore   Attritect.AspNetCore
           |
 Attritect.Permissions
  (roles in the database)
+
+Attritect.SignIn  (stands alone: tokens for phones)
 ```
 
 When you install a package, NuGet brings the ones above it automatically.
 
-## Why six packages for four layers?
+## Why seven packages for four layers?
 
 Packages aren't layers. They are split by **what each layer may depend on**, which is the core rule of Clean
-Architecture. Four of them match the four layers; the other two have different jobs.
+Architecture. Four of them match the four layers; the other three have different jobs.
 
 | Layer | Package | Why it's separate |
 |---|---|---|
@@ -85,13 +88,15 @@ Architecture. Four of them match the four layers; the other two have different j
 | Infrastructure | `Attritect.EntityFrameworkCore` | All database code stays in this layer |
 | Web/API | `Attritect.AspNetCore` | All HTTP code stays at the outer edge |
 
-The other two:
+The other three:
 
 - **`Attritect.Core` is the engine**, not a layer: queries, mapping, validation and the save pipeline. It comes in
   automatically with EntityFrameworkCore or AspNetCore. It isn't merged into Abstractions so that the inner layers stay
   light; reference it directly only to override an engine step.
 - **`Attritect.Permissions` is an optional feature**, not a layer: roles stored in the database, with their admin
   pages. Apps that take permissions from their sign-in system's claims don't need it, its tables or its pages.
+- **`Attritect.SignIn` is an optional feature** too: tokens for apps that can't use cookies. Web apps with cookie
+  sign-in don't need it.
 
 One big package would make the Domain and Application layers reference EF Core and ASP.NET Core, breaking Clean
 Architecture from the start. The CleanArchitecture example has architecture tests that fail the build when a layer
@@ -107,6 +112,7 @@ references the wrong package. See also [Clean Architecture](clean-architecture.m
 | **Attritect.AspNetCore** | The HTTP API at `/api/crud/{page}`: list, get, create, update, delete, schema, lookups, unique-checks. Permissions come from the user's claims, the tenant from the request. `.AddHttpApi()` + `app.MapCrudEngine()` | **Required for a web app or API.** Not needed if you only call `ICrudService` from code (e.g. a background job). | Web / API |
 | **Attritect.Contracts** | Interfaces only (`ISoftDelete`, `IFullAudited`), no logic, no dependencies, so Domain entities can be soft-deletable and audited without depending on the engine. | **Optional.** For automatic soft delete and created/modified/deleted fields. | Domain |
 | **Attritect.Permissions** | Roles and permissions in your database, with admin pages: Roles, Role permissions, User roles. `.UseDatabasePermissions<AppDbContext>()` + `.AddPermissionPages()` | **Optional.** Without it, permissions come only from claims (`crud:{page}:view`…). | Infrastructure |
+| **Attritect.SignIn** | Sign-in, refresh and sign-out endpoints over ASP.NET Core Identity or your own users. `.AddCrudSignIn<AppDbContext, ...>()` + `app.MapCrudSignIn()`. See [Phones](security-and-tenancy.md#phones-sign-in-once-attritectsignin). | **Optional.** For phones and other apps that can't use cookies. | Web / API |
 
 ## The Pro packages (coming soon: paid, all optional)
 
@@ -139,6 +145,6 @@ and Contracts come with them.
 **Rule of thumb**
 
 - Required: Abstractions + EntityFrameworkCore, plus AspNetCore for a web app (Core comes along).
-- Optional: Contracts (soft delete and audit fields), Permissions (roles in the database), Pro (admin screens, history, Excel).
+- Optional: Contracts (soft delete and audit fields), Permissions (roles in the database), SignIn (tokens for phones), Pro (admin screens, history, Excel).
 
 {% include faq.html %}

@@ -47,6 +47,34 @@ untenanted), while a caller inside a tenant, including the host after choosing o
 allow. For another rule, override `CrudPagesController.IsInMenu`. The option changes the menu only; it doesn't change
 what the host may call.
 
+### Phones: sign in once (`Attritect.SignIn`)
+
+A phone app can't use the cookies of a web app. This package gives it a short access token (a JWT, 15 minutes) and a
+refresh token that gets the next one, so a person signs in once and stays signed in while they use the app.
+
+```csharp
+// DbContext.OnModelCreating
+modelBuilder.AddCrudSignIn();                  // CrudSignIns: one row per signed-in device (add a migration)
+
+// Program.cs, after AddIdentity or AddIdentityCore<AppUser>()....AddSignInManager()
+builder.Services.AddCrudSignIn<AppDbContext, IdentitySignInUsers<AppUser>>(o => o.Key = builder.Configuration["SignIn:Key"]!);
+app.MapCrudSignIn();                           // POST api/auth/sign-in, /refresh, /sign-out
+```
+
+Keep the key (32 characters or more) in user secrets or the server's settings, never in the repository.
+
+- `sign-in` reads `{ "userName", "password", "code" }`; it and `refresh` (`{ "refreshToken" }`) answer
+  `{ "accessToken", "expiresIn", "refreshToken" }`. Send the access token as `Authorization: Bearer ...`. With an
+  authenticator app, an answer 401 with `"code": "codeRequired"` asks for the code.
+- **The refresh token changes at every use.** If a copy is used as well, the session ends for both and a warning is logged.
+  An answer lost on a bad connection doesn't sign anyone out. The database holds only hashes.
+- Roles, permissions and tenants are read again at every refresh. A new password or a user locked for more than a day
+  ends their sessions at the next refresh. `ISignInService.EndAllAsync(userId)` ends them yourself, such as for a lost
+  phone. An access token already given works until it ends, 15 minutes at most (`AccessLifetime`).
+- Users in your own table: implement `ISignInUsers` (two methods). Count wrong passwords there, as Identity does.
+- Cookie sign-in keeps working next to it: only requests with a bearer token use the token.
+- Add `.RequireRateLimiting("...")` to `MapCrudSignIn()` against password guessing across many users.
+
 ### Roles in the database (`Attritect.Permissions`)
 
 Keep roles in your own database and manage them from screens instead of issuing claims:

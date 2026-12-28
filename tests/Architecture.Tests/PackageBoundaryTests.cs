@@ -76,6 +76,7 @@ public class PackageBoundaryTests
     [InlineData("EntityFrameworkCore")]
     [InlineData("AspNetCore")]
     [InlineData("Permissions")]
+    [InlineData("SignIn")]
     public void Free_package_never_depends_on_pro_packages(string role)
     {
         var proPrefix = $"{EnginePackages.EngineName}.Pro";

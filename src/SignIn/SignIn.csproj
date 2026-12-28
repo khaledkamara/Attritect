@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Sign-in for apps that can't use cookies (phones, other servers): short JWT access tokens and refresh tokens
+    that change at every use, kept as one row per signed-in device in the app's database.
+  -->
+  <PropertyGroup>
+    <Description>Stay-signed-in tokens for $(EngineName): short JWT access tokens, refresh tokens that change at every use with theft detection, over ASP.NET Core Identity or your own users.</Description>
+    <!-- New package: nothing published to compare with yet. -->
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+
+</Project>

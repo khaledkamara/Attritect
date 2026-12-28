@@ -40,3 +40,4 @@ body:
       options:
         - label: Multi-tenancy is on
         - label: Attritect.Permissions is used
+        - label: Attritect.SignIn is used

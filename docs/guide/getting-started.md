@@ -26,6 +26,7 @@ faq:
 | `Attritect.EntityFrameworkCore` | Infrastructure | The EF Core store |
 | `Attritect.AspNetCore` | Api | The HTTP API, permissions from claims, tenant from the request |
 | `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
+| `Attritect.SignIn` | Web/API (optional) | Phones and other apps sign in once: JWT access tokens and refresh tokens |
 
 Built for and tested on .NET 10 (.NET 11 is planned). No third-party dependencies (only Microsoft's own packages).
 

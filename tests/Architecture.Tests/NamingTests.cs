@@ -18,6 +18,7 @@ public class NamingTests
     [InlineData("Core")]
     [InlineData("EntityFrameworkCore")]
     [InlineData("AspNetCore")]
+    [InlineData("SignIn")]
     public void Package_assembly_is_named_EngineName_dot_role(string role)
     {
         var assembly = EnginePackages.Load(role);
@@ -31,6 +32,7 @@ public class NamingTests
     [InlineData("Core")]
     [InlineData("EntityFrameworkCore")]
     [InlineData("AspNetCore")]
+    [InlineData("SignIn")]
     public void Public_types_live_under_the_engine_namespace(string role)
     {
         var prefix = $"{EnginePackages.EngineName}.{role}";

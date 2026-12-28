@@ -5,6 +5,9 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 
 ## Unreleased
 
+- New optional package `Attritect.SignIn`: phones and other apps sign in once. JWT access tokens (15 minutes) and refresh
+  tokens that change at every use, with theft detection, over ASP.NET Core Identity (lockout, authenticator codes) or your
+  own users. `AddCrudSignIn<TContext, TUsers>()`, `modelBuilder.AddCrudSignIn()`, `app.MapCrudSignIn()`.
 - `[CrudPage(ReadBackAfterSave = false)]`: after a create, update or restore the engine maps the entity it holds to the model
   instead of reading the row back, one SELECT less per write. Off by default. Pages with flattened columns, `[Computed]`,
   `Compute(...)` or a `ReadEntity` are refused at startup. `PageMetadata.ReadBackAfterSave`, `PageMapper<,>.ToModel`.

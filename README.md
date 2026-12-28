@@ -108,6 +108,7 @@ sources and the date they were checked.
 | `Attritect.EntityFrameworkCore` | Infrastructure | The EF Core store |
 | `Attritect.AspNetCore` | API | The HTTP API, permissions from claims, tenant from the request |
 | `Attritect.Permissions` | Infrastructure (optional) | Roles and permissions in your database, with pages to manage them |
+| `Attritect.SignIn` | Web/API (optional) | Phones and other apps sign in once: JWT access tokens and refresh tokens |
 
 Install from NuGet, for example `dotnet add package Attritect.AspNetCore` and `dotnet add package Attritect.EntityFrameworkCore`,
 or start from a template: `dotnet new install Attritect.Templates`.
