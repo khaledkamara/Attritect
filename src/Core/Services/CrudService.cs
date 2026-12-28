@@ -429,9 +429,12 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         foreach (var filter in listing.Filters)
             projected = projected.Where(filter);
 
-        var total = await Context.Reader.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
         var items = await Context.Reader.Store.ToListAsync(Context.Query.ApplyPaging(projected, page, size), cancellationToken)
             .ConfigureAwait(false);
+        // A page that isn't full is the last one, so its size gives the total without a COUNT.
+        var total = items.Count < size && (items.Count > 0 || page == 1)
+            ? (page - 1) * size + items.Count
+            : await Context.Reader.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
         foreach (var item in items) Redact(item);
         var result = new PagedResult<TModel>(items, total, page, size);
 
@@ -868,7 +871,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
     protected virtual void EnsureInRowScope(TEntity entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        if (Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter && !ReadsThroughNavigation(filter) && !filter.Compile()(entity))
+        if (Context.Access.RowFilter<TEntity>(PageMetadata) is { } filter && !ReadsThroughNavigation(filter) && !filter.Compile(preferInterpretation: true)(entity))   // runs once: compiling costs far more than it saves
             throw OutsideRowScope();
     }
 

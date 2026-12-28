@@ -8,6 +8,11 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
 - `[CrudPage(ReadBackAfterSave = false)]`: after a create, update or restore the engine maps the entity it holds to the model
   instead of reading the row back, one SELECT less per write. Off by default. Pages with flattened columns, `[Computed]`,
   `Compute(...)` or a `ReadEntity` are refused at startup. `PageMetadata.ReadBackAfterSave`, `PageMapper<,>.ToModel`.
+- Lists skip the COUNT when the page itself shows it is the last one (it has fewer rows than the page size): 1 statement
+  instead of 2 for every short list.
+- Fixed: a huge `page` value wrapped around and returned the first rows; it now returns an empty page.
+- Pages with row rules (`[OwnRows]`, `[ScopeBy]`, `ICrudRowRule<T>`): the in-memory check on create and update no longer
+  compiles the rule each time (about 380 us to 5 us per check).
 - `benchmarks/Perf` (time and allocations per operation) and the Performance guide page.
 
 ## 0.3.3 (2026-12-17)

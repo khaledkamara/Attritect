@@ -299,7 +299,7 @@ public class CrudQueryBuilder<TModel, TEntity>
 
     /// <summary>Applies Skip/Take for a 1-based page.</summary>
     public virtual IQueryable<TResult> ApplyPaging<TResult>(IQueryable<TResult> query, int page, int size) =>
-        query.Skip((page - 1) * size).Take(size);
+        query.Skip((int)Math.Min((page - 1L) * size, int.MaxValue)).Take(size);   // long: a huge page number must not wrap around
 
     /// <summary>Predicate: key equals <paramref name="key"/>.</summary>
     public virtual Expression<Func<TEntity, bool>> KeyEquals(object key) => BuildComparison(PageMetadata.Key, Op.Eq, key);
