@@ -10,7 +10,7 @@ faq:
   - q: "Can I save the extra SELECT after a create or update?"
     a: "Yes, per page: [CrudPage(ReadBackAfterSave = false)]. The engine maps the entity it already holds to the model instead of reading the row back. Pages with flattened columns, computed values or a ReadEntity are refused at startup."
   - q: "When can't I pool the DbContext?"
-    a: "When the context needs per-request state: a context that takes scoped services in its constructor, or one connection per tenant (UseTenantDatabases). Pooled contexts are reused and only receive the options."
+    a: "When the context needs per-request state, such as scoped services in its constructor: pooled contexts are reused and only receive the options. With UseTenantDatabases pooling is safe but gives pages no gain, because the engine opens its own context per tenant database."
 ---
 
 # Performance
@@ -38,7 +38,9 @@ builder.Services.AddDbContextPool<AppDbContext>(o => o.UseSqlServer(connectionSt
 | List (20 of 5,000) | about 114 KB | about 33 KB |
 | Update | about 127 KB | about 51 KB |
 
-The engine's tests pass with a pooled context. Don't pool when the context takes scoped services in its constructor or when you use `UseTenantDatabases` (one connection per tenant).
+The engine's tests pass with a pooled context. Don't pool when the context takes scoped services in its constructor. With `UseTenantDatabases` pooling is safe, but pages gain nothing from it: the engine opens its own context per tenant database.
+
+A test that swaps the database must also use `AddDbContextPool`: after a pooled registration, `AddDbContext` doesn't replace it.
 
 ## Skip the read-back on writes (opt-in)
 

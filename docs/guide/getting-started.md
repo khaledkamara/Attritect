@@ -58,7 +58,7 @@ public class NationalityModel
 ## Wire it up
 
 ```csharp
-builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
+builder.Services.AddDbContextPool<AppDbContext>(o => o.UseSqlServer(connectionString));
 builder.Services
     .AddCrudEngine(o => o.AddPagesFrom(typeof(NationalityModel).Assembly))
     .UseEntityFrameworkCore<AppDbContext>()
