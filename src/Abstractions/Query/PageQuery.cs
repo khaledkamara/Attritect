@@ -15,6 +15,12 @@ public sealed record PageQuery
     /// <summary>Search filters keyed by property name (case-insensitive), e.g. <c>name</c>, <c>population.from</c>.</summary>
     public IReadOnlyDictionary<string, string> Filters { get; init; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The total, when the caller already has it (code that reads one page after another): the rows aren't counted again
+    /// and the result carries this number. Not read from HTTP requests.
+    /// </summary>
+    public int? KnownTotal { get; init; }
 }
 
 /// <summary>One sort column.</summary>

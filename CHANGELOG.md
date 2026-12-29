@@ -13,6 +13,8 @@ All notable changes to the free engine packages. Versions follow [Semantic Versi
   `Compute(...)` or a `ReadEntity` are refused at startup. `PageMetadata.ReadBackAfterSave`, `PageMapper<,>.ToModel`.
 - Lists skip the COUNT when the page itself shows it is the last one (it has fewer rows than the page size): 1 statement
   instead of 2 for every short list.
+- `PageQuery.KnownTotal`: code that reads one page after another passes the total it already has, and the engine doesn't
+  count the rows again for every page. Never read from an HTTP request.
 - Fixed: a huge `page` value wrapped around and returned the first rows; it now returns an empty page.
 - Pages with row rules (`[OwnRows]`, `[ScopeBy]`, `ICrudRowRule<T>`): the in-memory check on create and update no longer
   compiles the rule each time (about 380 us to 5 us per check).

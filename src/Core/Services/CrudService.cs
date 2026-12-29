@@ -434,7 +434,7 @@ public class CrudService<TModel, TEntity>(CrudServiceContext<TModel, TEntity> co
         // A page that isn't full is the last one, so its size gives the total without a COUNT.
         var total = items.Count < size && (items.Count > 0 || page == 1)
             ? (page - 1) * size + items.Count
-            : await Context.Reader.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
+            : query.KnownTotal ?? await Context.Reader.Store.CountAsync(projected, cancellationToken).ConfigureAwait(false);
         foreach (var item in items) Redact(item);
         var result = new PagedResult<TModel>(items, total, page, size);
 

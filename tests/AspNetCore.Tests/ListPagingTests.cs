@@ -1,5 +1,8 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Attritect.Abstractions;
+using Attritect.Core.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Attritect.AspNetCore.Tests;
 
@@ -23,5 +26,24 @@ public sealed class ListPagingTests
 
         Assert.Equal(rows, list.GetProperty("items").GetArrayLength());
         Assert.Equal(3, list.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_known_total_is_used_by_code_and_ignored_in_requests()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await TestApp.StartAsync();
+        for (var i = 0; i < 3; i++)
+            (await app.Client.PostAsJsonAsync("api/crud/reminders", new { title = $"r{i}" }, ct)).EnsureSuccessStatusCode();
+
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var service = scope.ServiceProvider.GetRequiredService<ICrudService<ReminderModel>>();
+            Assert.Equal(77, (await service.ListAsync(new PageQuery { Size = 2, KnownTotal = 77 }, ct)).Total);   // not counted
+            Assert.Equal(3, (await service.ListAsync(new PageQuery { Size = 2 }, ct)).Total);
+        }
+
+        var tried = await app.Client.GetAsync("api/crud/reminders?page=1&size=2&knownTotal=77", ct);
+        Assert.DoesNotContain("77,", await tried.Content.ReadAsStringAsync(ct));
     }
 }
